@@ -1,0 +1,204 @@
+# MargDarshak
+
+**AI-powered mobile urban intelligence using public transport fleets.**
+
+MargDarshak turns public transport buses into mobile sensing units. AI models process bus-camera footage locally, identify road, traffic, infrastructure and safety-related events, and send compact event metadata to a centralized platform. The platform combines reports from multiple buses and presents them through a GIS dashboard for transport and civic authorities.
+
+> **Project status:** Architecture and documentation baseline for a prototype. Features described as planned are not automatically implemented. Update this README as components become runnable and verified.
+
+## Why MargDarshak?
+
+Urban authorities often depend on fixed CCTV cameras, manual inspections and citizen complaints to identify road defects, congestion, missing infrastructure and unsafe situations. These methods can leave gaps in coverage and delay action.
+
+Public buses already travel through large parts of a city. MargDarshak proposes using their cameras as a distributed, mobile sensing network—without continuously uploading raw video.
+
+## How it works
+
+1. **Capture:** Front, rear and side cameras provide video streams to an onboard edge computer.
+2. **Analyze locally:** Four specialized AI modules inspect only the relevant camera feeds and regions.
+3. **Create events:** Detection, tracking and rule-based logic produce structured events with confidence, timestamp, bus identity and GPS location.
+4. **Store offline:** Events are persisted in a local SQLite queue when connectivity is unavailable.
+5. **Synchronize:** When connectivity returns, queued events are transmitted securely to the central service.
+6. **Aggregate:** FastAPI validates and ingests events; PostgreSQL/PostGIS stores event and spatial data.
+7. **Visualize:** A web dashboard displays event locations, road-condition reports, traffic indicators, heatmaps and operational summaries.
+
+```text
+Bus cameras + GPS
+       |
+       v
+Edge capture and preprocessing
+       |
+       +--> Road Defect module
+       +--> Traffic & Safety module
+       +--> Infrastructure module
+       +--> On-demand ALPR module
+       |
+       v
+Event validation + evidence selection
+       |
+       v
+SQLite offline queue --> Sync client --> Network
+                                      |
+                                      v
+                              FastAPI ingestion
+                                      |
+                                      v
+                             PostgreSQL + PostGIS
+                                      |
+                         Aggregation / GIS queries
+                                      |
+                                      v
+                              Web dashboard
+```
+
+## Four AI modules
+
+| Module | Primary responsibility | Typical input |
+|---|---|---|
+| Road Defect Detection | Potholes, damaged road surfaces, faded/missing zebra crossings and waterlogging | Front camera; road-focused crop |
+| Traffic & Safety | Vehicle and pedestrian detection, vehicle classification/counting, tracking and traffic indicators | Front/rear cameras |
+| Infrastructure Detection | Road dividers, signboards and other roadside infrastructure conditions | Side/front camera feeds as configured |
+| ALPR / OCR | Detect and read a vehicle registration plate when an incident workflow requests it | Selected frame/crop after a trigger |
+
+ALPR is designed as an **on-demand** module, not a continuously running OCR workload. A trigger should be produced by a separately validated incident/risk rule. A detector alone does not prove rash driving or responsibility for a collision.
+
+## Proposed technology stack
+
+| Area | Proposed technology |
+|---|---|
+| Edge video capture | OpenCV; RTSP/GStreamer where supported by cameras |
+| Detection models | YOLO-family compact models (model/version to be selected and benchmarked) |
+| Tracking | ByteTrack or an equivalent tracker |
+| Model deployment | ONNX Runtime; hardware-specific providers only after testing |
+| Edge local queue | SQLite |
+| Edge-to-server transport | MQTT for telemetry, with HTTPS/REST for management or controlled fallback |
+| Backend | Python + FastAPI |
+| Database | PostgreSQL + PostGIS |
+| Dashboard | React |
+| GIS | Leaflet or MapLibre/Mapbox-compatible mapping, subject to licensing and deployment choice |
+| Packaging | Docker for reproducible services; edge packaging validated for target hardware |
+
+This is a proposed stack, not a claim that every dependency is already integrated.
+
+## Repository layout
+
+```text
+MargDarshak/
+├── README.md
+├── PROJECT_OVERVIEW.md
+├── SYSTEM_ARCHITECTURE.md
+├── API_CONTRACT.md
+├── REPOSITORY_PROFILE.md
+├── .gitignore
+├── docs/
+│   └── (future design notes, diagrams and decisions)
+├── edge/
+│   ├── capture/
+│   ├── modules/
+│   │   ├── road_defect/
+│   │   ├── traffic_safety/
+│   │   ├── infrastructure/
+│   │   └── alpr/
+│   ├── tracking/
+│   ├── event_builder/
+│   ├── storage/
+│   └── sync/
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── workers/
+│   └── migrations/
+├── dashboard/
+├── infrastructure/
+│   ├── docker/
+│   └── broker/
+├── tests/
+│   ├── contract/
+│   ├── edge/
+│   └── backend/
+└── scripts/
+```
+
+The folders above are a suggested target structure. Create only the folders needed by the current implementation; do not add empty scaffolding just to match the diagram.
+
+## Getting started
+
+### Current state
+
+This repository documentation defines the intended system and integration contract. It does not assume that source code, trained model weights, credentials, camera hardware or deployment infrastructure are already present.
+
+### Prerequisites (when implementing)
+
+- Python 3.11+ for the edge and backend services (pin the actual version in project configuration).
+- Node.js LTS for the React dashboard.
+- PostgreSQL with PostGIS for centralized spatial storage.
+- An MQTT broker such as Mosquitto if MQTT transport is enabled.
+- Git and Docker Compose for local multi-service development.
+- Sample videos or accessible RTSP camera streams for edge testing.
+
+### Local development sequence
+
+1. Clone the repository.
+2. Create and activate a Python virtual environment.
+3. Install dependencies from the backend and edge dependency files once those files are committed.
+4. Start PostgreSQL/PostGIS and the MQTT broker using the repository's Compose configuration, when available.
+5. Apply database migrations.
+6. Start the FastAPI service.
+7. Start the dashboard.
+8. Run edge processing against a permitted sample video or test camera stream.
+9. Verify that generated events pass the API contract and appear in the dashboard.
+
+Example clone command (replace the URL with the actual GitHub repository URL):
+
+```bash
+git clone https://github.com/<YOUR-ORG-OR-USERNAME>/MargDarshak.git
+cd MargDarshak
+```
+
+There is intentionally no fabricated `pip install` or `npm run` command here: those commands should be added after the actual package files and scripts exist.
+
+## Configuration
+
+Do not commit secrets. Use environment variables or a local, ignored `.env` file. Expected configuration categories include:
+
+- Backend database URL and migration settings.
+- MQTT broker host, port, username, password and TLS settings.
+- Device identity and authentication credentials.
+- Dashboard API base URL.
+- Evidence-storage configuration, if evidence upload is enabled.
+- Logging level and retention limits.
+
+Commit a `.env.example` containing placeholder values after the configuration keys are finalized. Never put real bus credentials, API keys, plate images or private deployment endpoints in Git.
+
+## Data and privacy principles
+
+- Process video on the bus wherever practical.
+- Transmit event metadata by default, not continuous raw video.
+- Upload a still image or short evidence clip only when required by an authorized event workflow and policy.
+- Apply access control, encryption in transit, retention limits and audit logging.
+- Restrict access to registration-plate data and incident evidence.
+- Avoid identifying a person's age from appearance. The system should describe pedestrian presence and observable crossing-risk conditions; any school-zone rule should use location/context data rather than asserting that a detected person is a child.
+- Treat model confidence as an estimate, not proof. Human review is required for consequential enforcement decisions.
+
+## Scope boundaries
+
+The prototype should demonstrate a complete, testable path from a video frame to a validated event, offline persistence, server ingestion, spatial storage and dashboard visualization. Fleet-scale deployment, legal enforcement, guaranteed incident attribution, citywide origin-destination inference and production-grade hardware certification require separate validation.
+
+## Documentation
+
+- [Project scope and requirements](docs/PROJECT_OVERVIEW.md)
+- [System architecture and component communication](docs/SYSTEM_ARCHITECTURE.md)
+- [API and JSON event contract](docs/API_CONTRACT.md)
+- [GitHub repository profile](docs/REPOSITORY_PROFILE.md)
+
+## Contributing
+
+Contributions should include a clear problem statement, reproducible steps, tests for changed behavior and updates to the relevant contract/documentation. Do not silently change event field names or semantics; update `API_CONTRACT.md` and coordinate the change with edge, backend and dashboard developers.
+
+## License
+
+No license is declared by this documentation. Add a `LICENSE` file only after the project owners choose the intended license and confirm that model weights, datasets, maps and third-party assets are compatible with it.
