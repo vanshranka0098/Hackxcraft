@@ -28,6 +28,35 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-25] Orchestra / Tech Lead — Frontend Bug Audit, GIS Map Split Analysis (`HO-004`) & Backend CRUD Extension
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Merged `origin/vansh` (`frontend/projectbroad/` Next.js 6-page municipal dashboard UI) into local `main`.
+  - Extended Central Backend (`backend/app/`) with full database persistence for all dashboard CRUD features:
+    - Work Orders CRUD (`GET/POST/PATCH/DELETE /api/v1/work-orders`) with automatic linked-defect status progression (`New -> In progress -> Resolved`).
+    - Dynamic 0–100 Road Health Score (`health_score`, `health_rating: Good | Fair | Poor`) in `GET /api/v1/analytics/road-condition` and `PATCH /api/v1/events/{event_id}/status`.
+    - Fleet Bus Edit & Delete CRUD (`PATCH` & `DELETE /api/v1/devices/{device_id}` with `route` and `license_plate`).
+    - Persisted Reports CRUD (`GET/POST/DELETE /api/v1/reports`).
+  - Conducted comprehensive Tech Lead UI & architecture audit of `frontend/` and `frontend/projectbroad/`:
+    - Identified why the real Leaflet GIS map is missing from `frontend/projectbroad/`: Kshitij built the real Leaflet + OpenStreetMap GIS maps inside the root Vite app (`frontend/src/components/map/` & `frontend/src/maps/`), whereas Vansh created a separate Next.js app in `frontend/projectbroad/` with a hardcoded static SVG placeholder (`CityMap` in `dashboard.tsx`).
+    - Documented all page-by-page bugs, dead buttons (`Actionable Insights` buttons, zoom `+`/`-` buttons, topbar date filter), hardcoded fake arrays (`metrics`, `defects`, `corridors`, `chartPoints`, `initialReports`, `workOrders`), 1-line CSV download bug, and the 2.38 MB uncompressed `road-pothole.png` lag bottleneck in `frontend/LOG.md` (Section 4.1), `docs/team/DASHBOARD_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, and Handoff `HO-004` in `docs/team/INTEGRATION_HANDOFF.md`.
+- **Files Changed**:
+  - `backend/app/database/models.py`, `backend/app/schemas/event.py`, `backend/app/services/event_service.py` (Updated)
+  - `backend/app/api/v1/work_orders.py` (Created), `events.py`, `devices.py`, `analytics.py`, `main.py` (Updated)
+  - `backend/tests/test_backend_api.py` (Updated to 13 tests)
+  - `frontend/projectbroad/next.config.mjs`, `work-order-store.ts`, `road-conditions-page.tsx`, `fleet-page.tsx`, `reports-page.tsx` (Updated)
+  - `frontend/LOG.md`, `docs/team/DASHBOARD_STATUS.md`, `docs/team/INTEGRATION_HANDOFF.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `python -m unittest discover -s backend/tests -v` -> 13 tests executed, 13 PASSED.
+  - `python -m unittest discover -s tests/integration -v` -> 3 tests executed, 3 PASSED.
+- **Pending Tasks**:
+  - Dashboard Engineers (Kshitij & Vansh) execute Handoff `HO-004` to embed the real Leaflet GIS maps into `projectbroad` and remove all hardcoded fake arrays and dead buttons.
+- **Handoffs Created / Updated**:
+  - `HO-004` (PENDING — Frontend Unification, Real Leaflet GIS Map Embedding & Bug/Fake-Data Remediation)
+- **Commit Reference**: Pending
+
+---
+
 ### [2026-11-25] Orchestra & AGI / Backend Engineer — Full Central Backend, Outbox Sync Bridge, Shared Fixtures & E2E Integration
 - **Role**: Orchestra / Tech Lead & System Architect (with AGI / Backend & Integration)
 - **Completed Work**:

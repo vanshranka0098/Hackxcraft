@@ -32,6 +32,32 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 
 ## Active & Historical Handoffs
 
+### [HO-004] Frontend Unification, Real Leaflet GIS Map Embedding & Bug/Fake-Data Remediation
+- **Handoff ID**: HO-004
+- **From Role**: Orchestra / Tech Lead & System Architect
+- **To Role**: Dashboard Engineer (Kshitij & Vansh)
+- **Date**: 2026-11-25
+- **Task Description**: Fix the split-frontend issue (`frontend/src/` Vite GIS app vs `frontend/projectbroad/` Next.js dashboard app), replace the fake static SVG `<CityMap />` in `projectbroad` with Kshitij's real interactive Leaflet GIS maps (`OperationsMap`, `AnalyticsMap`, `FleetMap`), wire all dead buttons and filters, remove hardcoded fake arrays (2018–2025 sample rows, static KPI numbers, static charts), and fix UI lag caused by the 2.38 MB uncompressed modal image.
+- **Current Implementation**:
+  - `frontend/src/` contains Kshitij's working Leaflet GIS map components (`DashboardMapPanel`, `EventMarkersLayer`, `LiveBusLayer`, `MapLayerControls`), `FilterPanel`, `EventDetailsModal`, and `services/api.ts`.
+  - `frontend/projectbroad/` contains Vansh's 6-page Next.js UI shell, but renders a non-interactive static SVG map (`CityMap` in `dashboard.tsx`), has 6 dead buttons in `Actionable Insights`, uses hardcoded numbers on `Dashboard` and `TrafficCongestionPage`, exports only a 1-row header CSV in `ReportsPage`, and mixes hardcoded fake rows into `RoadConditionsPage`, `ReportsPage`, and `WorkOrderPage`.
+  - All required Backend CRUD & Analytics endpoints (`/api/v1/events`, `/api/v1/devices`, `/api/v1/work-orders`, `/api/v1/analytics/*`, `/api/v1/reports/*`) are 100% implemented and verified in `backend/`.
+- **Required Implementation**:
+  1. Embed real interactive Leaflet GIS maps (`OperationsMap`, `AnalyticsMap`, `FleetMap`) inside the dashboard pages in place of the static SVG `CityMap`.
+  2. Connect all KPI cards, charts (`DefectsChart`, `CongestionChart`, donut chart), and tables (`TrafficCongestionPage` corridors/overview, `RoadConditionsPage` summary, `Dashboard` metrics) to the live Backend APIs.
+  3. Add working `onClick` handlers for all `Actionable Insights` buttons, status update controls (`PATCH /api/v1/work-orders/{id}` and `PATCH /api/v1/events/{id}/status`), and real CSV export (`GET /api/v1/reports/export.csv`).
+  4. Compress `road-pothole.png` (2.38 MB -> <100 KB) and unify the frontend package structure to eliminate lag.
+- **API/Event Contract Requirements**: Consume the live Backend endpoints documented in `docs/team/DASHBOARD_STATUS.md` Section 2.
+- **Dependencies**: Backend CRUD & Analytics endpoints (Completed in `1c51c1e` & `56696f5`).
+- **Acceptance Criteria**:
+  - [ ] Interactive Leaflet GIS Map with real zoom/pan, OpenStreetMap tiles, live markers, and bus positions renders inside the dashboard.
+  - [ ] Zero hardcoded fake data arrays or dead buttons remain across all 6 dashboard pages.
+  - [ ] Work orders and defect statuses can be updated (`Pending` -> `Completed`, `New` -> `Resolved`) from the UI.
+  - [ ] Modal and page transitions operate smoothly without lag.
+- **Status**: PENDING
+
+---
+
 ### [HO-001] Canonical Sample Event Fixture Alignment
 - **Handoff ID**: HO-001
 - **From Role**: AI Model Engineer
