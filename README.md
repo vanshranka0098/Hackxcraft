@@ -194,6 +194,13 @@ The prototype should demonstrate a complete, testable path from a video frame to
 - [System architecture and component communication](docs/SYSTEM_ARCHITECTURE.md)
 - [API and JSON event contract](docs/API_CONTRACT.md)
 - [GitHub repository profile](docs/REPOSITORY_PROFILE.md)
+- [Team Coordination & Role Workflows](docs/README.md#2-team-workflow--role-status-docsteam)
+  - [AI Model Status](docs/team/AI_MODEL_STATUS.md) (`edge-ai/`)
+  - [Dashboard Status](docs/team/DASHBOARD_STATUS.md) (`frontend/`)
+  - [Backend & Integration Status](docs/team/AGI_BACKEND_STATUS.md) (`backend/`)
+  - [Integration Handoffs](docs/team/INTEGRATION_HANDOFF.md)
+  - [Development Log](docs/team/DEVELOPMENT_LOG.md)
+  - [Technical Decisions (ADRs)](docs/team/TECHNICAL_DECISIONS.md)
 
 ## Contributing
 
