@@ -15,13 +15,14 @@ Whenever an AI coding agent begins a new conversation or session in this reposit
    - `docs/PROJECT_OVERVIEW.md` (Scope, BEL Problem Statement 26124 requirements)
    - `docs/SYSTEM_ARCHITECTURE.md` (System components, data flows, deduplication)
    - `docs/API_CONTRACT.md` (Schema v1.0.0, event envelopes, payloads, enums)
-   - Relevant team status file in `docs/team/` (`AI_MODEL_STATUS.md`, `DASHBOARD_STATUS.md`, or `AGI_BACKEND_STATUS.md`)
+   - Relevant team status file in `docs/team/` (`AI_MODEL_STATUS.md`, `DASHBOARD_STATUS.md`, `AGI_BACKEND_STATUS.md`, or `ORCHESTRA_STATUS.md`)
 3. **Ask the user**:
    > *"Who are you working as?"*
-4. **Offer exactly these three roles**:
+4. **Offer exactly these four roles**:
    - **1. AI Model Engineer**
    - **2. Dashboard Engineer**
    - **3. AGI / Backend & Integration Engineer**
+   - **4. Orchestra / Tech Lead & System Architect**
 5. **Load the selected role's responsibilities and restrictions** (defined in Section 1 below).
 6. **Identify the task and inspect the relevant code** before editing any file.
 
@@ -79,6 +80,20 @@ The project is structured around three specialized engineering roles. Every agen
 - **Cross-Role Rules**:
   - Act as the integration gatekeeper for all shared contracts.
   - Coordinate contract compatibility across edge-ai and frontend.
+
+### 1.4 Orchestra / Tech Lead & System Architect
+- **Ownership**: Monorepo integration, cross-cutting system architecture, multi-branch review & merge governance, end-to-end integration across Edge AI, Backend, and Frontend.
+- **Scope of Work**:
+  - Multi-branch git coordination and conflict resolution across team feature branches.
+  - End-to-end data pipeline validation from camera/GPS ingestion -> SQLite outbox -> Backend REST/MQTT -> PostGIS -> Frontend GIS dashboard.
+  - Overall system architecture governance, performance benchmark reviews, and release readiness.
+  - Mentoring and unblocking domain engineers (AI Model, Dashboard, Backend).
+- **Documentation Responsibilities**:
+  - Maintain `docs/team/ORCHESTRA_STATUS.md` tracking overall monorepo health, cross-cutting roadmap, and release milestones.
+  - Coordinate updates to `docs/SYSTEM_ARCHITECTURE.md` and `docs/team/TECHNICAL_DECISIONS.md`.
+- **Cross-Role Rules**:
+  - Review all cross-module handoffs in `docs/team/INTEGRATION_HANDOFF.md`.
+  - Ensure API contracts and schemas remain synchronized across all three client layers.
 
 ---
 
