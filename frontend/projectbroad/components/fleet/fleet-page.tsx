@@ -1,0 +1,148 @@
+'use client'
+
+import { useState, type FormEvent } from 'react'
+import {
+  Bell,
+  Bus,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ChevronDown,
+  Cpu,
+  HardDrive,
+  Pencil,
+  Search,
+  Trash2,
+  Video,
+  X,
+} from 'lucide-react'
+import { AppSidebar } from '@/components/app-sidebar'
+
+type BusRecord = {
+  id: string
+  route: string
+  licensePlate: string
+  isOnline: boolean
+  lastSeen: string
+}
+
+const initialBuses: BusRecord[] = [
+  { id: 'BUS_101', route: 'Route 1 - City Center', licensePlate: 'GJ05 LC 3525', isOnline: true, lastSeen: '10 Sep 2026, 16:22' },
+  { id: 'BUS_102', route: 'Route 2 - Airport', licensePlate: 'GJ05 LM 1728', isOnline: false, lastSeen: '19 Jan 2025, 08:55' },
+]
+
+const cameras = [
+  { id: 'CAM_001', busId: 'BUS_101', location: 'Front', isOnline: true },
+  { id: 'CAM_002', busId: 'BUS_102', location: 'Rear', isOnline: false },
+  { id: 'CAM_003', busId: 'BUS_103', location: 'Left', isOnline: true },
+]
+
+const models = [
+  { name: 'Road Surface Detection', version: '1.134.21' },
+  { name: 'ALPR (License Plate)', version: '1.11.873' },
+  { name: 'Incident Detection', version: '1.423.22' },
+]
+
+const fleetSections = [
+  { id: 'bus-management', label: 'Bus Management', icon: Bus },
+  { id: 'camera-system', label: 'Camera System', icon: Video },
+  { id: 'ai-models', label: 'AI Models', icon: Cpu },
+  { id: 'alert-settings', label: 'Alert Settings', icon: Bell },
+  { id: 'data-management', label: 'Data Management', icon: ChartNoAxesColumn },
+]
+
+const initialAlertSettings = [
+  { id: 'critical', label: 'Critical incidents ( hit and run, rash driving )', enabled: true },
+  { id: 'congestion', label: 'High Congestion Hotspots', enabled: true },
+  { id: 'defects', label: 'Severe road defects (high severity)', enabled: true },
+  { id: 'health', label: 'System health alerts (cameras / bus official)', enabled: true },
+  { id: 'summary', label: 'Daily Summary Report (email)', enabled: true },
+]
+
+export function FleetPage() {
+  const [buses, setBuses] = useState(initialBuses)
+  const [activeSection, setActiveSection] = useState('bus-management')
+  const [alertSettings, setAlertSettings] = useState(initialAlertSettings)
+  const [retention, setRetention] = useState('6 months')
+  const [backupNotice, setBackupNotice] = useState('')
+  const [editingBus, setEditingBus] = useState<BusRecord | null>(null)
+  const [draftLicensePlate, setDraftLicensePlate] = useState('')
+  const [deleteBusId, setDeleteBusId] = useState<string | null>(null)
+
+  function navigateToSection(id: string) {
+    setActiveSection(id)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  function openBusEditor(bus: BusRecord) {
+    setEditingBus(bus)
+    setDraftLicensePlate(bus.licensePlate)
+  }
+
+  function saveBus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingBus) return
+    setBuses((currentBuses) => currentBuses.map((bus) => bus.id === editingBus.id ? { ...bus, licensePlate: draftLicensePlate.trim() || bus.licensePlate } : bus))
+    setEditingBus(null)
+  }
+
+  function confirmBusDeletion() {
+    if (!deleteBusId) return
+    setBuses((currentBuses) => currentBuses.filter((bus) => bus.id !== deleteBusId))
+    setDeleteBusId(null)
+  }
+
+  return (
+    <main className="dashboard-shell">
+      <AppSidebar activeItem="Fleet" />
+      <section className="dashboard-main fleet-main">
+        <header className="topbar fleet-topbar">
+          <label className="city-search"><Search aria-hidden="true" /><input aria-label="Search city" defaultValue="Ahmedabad" /></label>
+          <button className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown aria-hidden="true" /></button>
+        </header>
+
+        <div className="fleet-content">
+          <nav className="fleet-tabs" aria-label="Fleet management sections">
+            {fleetSections.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`fleet-tab ${activeSection === id ? 'is-active' : ''}`} aria-pressed={activeSection === id} onClick={() => navigateToSection(id)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
+          </nav>
+
+          <section id="bus-management" className={`fleet-bus-section ${activeSection === 'bus-management' ? 'is-selected' : ''}`} aria-label="Bus management">
+            <div className="fleet-bus-table-scroll">
+              <table className="fleet-table fleet-bus-table">
+                <caption className="sr-only">Fleet buses and their current status</caption>
+                <thead><tr><th scope="col">Bus_ID</th><th scope="col">Route</th><th scope="col">License Plate</th><th scope="col">Status</th><th scope="col">Last seen</th><th scope="col">Actions</th></tr></thead>
+                <tbody>{buses.map((bus) => <tr key={bus.id}><td>{bus.id}</td><td>{bus.route}</td><td>{bus.licensePlate}</td><td><span className={`fleet-live-status ${bus.isOnline ? 'is-online' : 'is-offline'}`}><i aria-hidden="true" />{bus.isOnline ? 'Online' : 'Offline'}</span></td><td>{bus.lastSeen}</td><td><div className="fleet-row-actions"><button type="button" aria-label={`Edit ${bus.id}`} title={`Edit ${bus.id}`} onClick={() => openBusEditor(bus)}><Pencil aria-hidden="true" /></button><button type="button" aria-label={`Delete ${bus.id}`} title={`Delete ${bus.id}`} onClick={() => setDeleteBusId(bus.id)}><Trash2 aria-hidden="true" /></button></div></td></tr>)}</tbody>
+              </table>
+              {buses.length === 0 && <p className="fleet-empty-state">No buses are currently listed.</p>}
+            </div>
+          </section>
+
+          <div className="fleet-info-grid">
+            <section id="camera-system" className={`fleet-panel fleet-data-panel ${activeSection === 'camera-system' ? 'is-selected' : ''}`} aria-label="Camera system">
+              <div className="fleet-table-scroll"><table className="fleet-table fleet-camera-table"><caption className="sr-only">Camera status by bus and location</caption><thead><tr><th scope="col">Camera_ID</th><th scope="col">Bus_ID</th><th scope="col">Location</th><th scope="col">Status</th></tr></thead><tbody>{cameras.map((camera) => <tr key={camera.id}><td>{camera.id}</td><td>{camera.busId}</td><td>{camera.location}</td><td><span className={`fleet-live-status ${camera.isOnline ? 'is-online' : 'is-offline'}`}><i aria-hidden="true" />{camera.isOnline ? 'Online' : 'Offline'}</span></td></tr>)}</tbody></table></div>
+            </section>
+            <section id="ai-models" className={`fleet-panel fleet-data-panel ${activeSection === 'ai-models' ? 'is-selected' : ''}`} aria-label="AI models">
+              <div className="fleet-table-scroll"><table className="fleet-table fleet-model-table"><caption className="sr-only">Installed AI model versions</caption><thead><tr><th scope="col">Model Name</th><th scope="col">Version</th></tr></thead><tbody>{models.map((model) => <tr key={model.name}><td>{model.name}</td><td>{model.version}</td></tr>)}</tbody></table></div>
+            </section>
+          </div>
+
+          <div className="fleet-settings-grid">
+            <section id="alert-settings" className={`fleet-panel fleet-alert-panel ${activeSection === 'alert-settings' ? 'is-selected' : ''}`} aria-labelledby="fleet-alert-title">
+              <h2 id="fleet-alert-title">Alert Settings</h2>
+              <div className="fleet-alert-list">{alertSettings.map((setting) => <label key={setting.id} className="fleet-alert-option"><input type="checkbox" role="switch" checked={setting.enabled} onChange={() => setAlertSettings((current) => current.map((item) => item.id === setting.id ? { ...item, enabled: !item.enabled } : item))} /><span className="fleet-switch" aria-hidden="true" /><span>{setting.label}</span></label>)}</div>
+            </section>
+            <section id="data-management" className={`fleet-panel fleet-management-panel ${activeSection === 'data-management' ? 'is-selected' : ''}`} aria-label="Data management">
+              <div className="fleet-management-row fleet-backup-row"><div><h2>Database Backup</h2><p>Last backup: 10 Sep 2026, 2:30 pm</p></div><button type="button" onClick={() => setBackupNotice('Demo backup completed.')}>Backup now</button></div>
+              {backupNotice && <p className="fleet-backup-notice" role="status">{backupNotice}</p>}
+              <div className="fleet-management-row fleet-retention-row"><div><h2>Data Retention</h2><p>Keep data for</p></div><label className="sr-only" htmlFor="data-retention">Data retention period</label><select id="data-retention" value={retention} onChange={(event) => setRetention(event.target.value)}><option>3 months</option><option>6 months</option><option>12 months</option><option>24 months</option></select></div>
+              <div className="fleet-storage"><div><HardDrive aria-hidden="true" /><h2>Storage Usage</h2></div><div className="fleet-storage-progress"><progress value={42} max={100} aria-label="Storage usage: 42 percent" /><span>42% (210 GB / 500 GB)</span></div></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      {editingBus && <div className="fleet-modal-backdrop"><section className="fleet-dialog" role="dialog" aria-modal="true" aria-labelledby="fleet-edit-title"><header><div><Bus aria-hidden="true" /><h2 id="fleet-edit-title">Edit {editingBus.id}</h2></div><button type="button" aria-label="Close edit dialog" onClick={() => setEditingBus(null)}><X aria-hidden="true" /></button></header><form onSubmit={saveBus}><label htmlFor="fleet-license-plate">License plate</label><input id="fleet-license-plate" value={draftLicensePlate} onChange={(event) => setDraftLicensePlate(event.target.value)} /><div className="fleet-dialog-actions"><button type="button" onClick={() => setEditingBus(null)}>Cancel</button><button type="submit">Save changes</button></div></form></section></div>}
+
+      {deleteBusId && <div className="fleet-modal-backdrop"><section className="fleet-dialog" role="alertdialog" aria-modal="true" aria-labelledby="fleet-delete-title" aria-describedby="fleet-delete-description"><header><div><Trash2 aria-hidden="true" /><h2 id="fleet-delete-title">Delete bus?</h2></div><button type="button" aria-label="Close delete dialog" onClick={() => setDeleteBusId(null)}><X aria-hidden="true" /></button></header><p id="fleet-delete-description">Remove {deleteBusId} from this demo fleet list?</p><div className="fleet-dialog-actions"><button type="button" onClick={() => setDeleteBusId(null)}>Cancel</button><button className="is-destructive" type="button" onClick={confirmBusDeletion}>Delete bus</button></div></section></div>}
+    </main>
+  )
+}
