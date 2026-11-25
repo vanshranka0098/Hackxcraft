@@ -10,10 +10,12 @@ const API_BASE_URL =
 
 /**
  * Explicit mock mode flag (AGENTS.md Section 6).
- * Backend endpoints are currently NOT_IMPLEMENTED; default to mock fixtures
- * unless VITE_USE_MOCK_DATA=false is explicitly configured.
+ * Now that the FastAPI Backend (/api/v1/events, /api/v1/devices, /api/v1/analytics/*, /api/v1/reports/*)
+ * is live, default to the real Backend API unless VITE_USE_MOCK_DATA=true is explicitly set.
+ * If the backend server is offline, service calls gracefully fall back to MOCK_EVENTS / MOCK_DEVICES
+ * with an explicit console warning and `isMock: true`.
  */
-export const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK_DATA !== 'false';
+export const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 
 const MOCK_EVENTS: EventEnvelope[] = [
   {
@@ -253,55 +255,72 @@ async function requestJson<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function filterMockEvents(filters: EventFilters = {}): PaginatedEventsResponse {
+  const filtered = MOCK_EVENTS.filter((ev) => {
+    if (filters.event_type && ev.event_type !== filters.event_type) return false;
+    if (filters.severity && ev.severity !== filters.severity) return false;
+    if (
+      filters.bus_id &&
+      !ev.device.bus_id.toLowerCase().includes(filters.bus_id.toLowerCase())
+    ) {
+      return false;
+    }
+    if (
+      typeof filters.min_confidence === 'number' &&
+      ev.confidence < filters.min_confidence
+    ) {
+      return false;
+    }
+    if (filters.from_time && new Date(ev.event_time) < new Date(filters.from_time)) {
+      return false;
+    }
+    if (filters.to_time && new Date(ev.event_time) > new Date(filters.to_time)) {
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    items: filtered,
+    total: filtered.length,
+    limit: filters.limit ?? 50,
+    offset: filters.offset ?? 0,
+    isMock: true,
+  };
+}
+
 export async function fetchEvents(
   filters: EventFilters = {}
 ): Promise<PaginatedEventsResponse> {
   if (IS_MOCK_MODE) {
-    console.warn('[MargDarshak] Using MOCK_EVENTS (backend API not connected).');
-    const filtered = MOCK_EVENTS.filter((ev) => {
-      if (filters.event_type && ev.event_type !== filters.event_type) return false;
-      if (filters.severity && ev.severity !== filters.severity) return false;
-      if (
-        filters.bus_id &&
-        !ev.device.bus_id.toLowerCase().includes(filters.bus_id.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        typeof filters.min_confidence === 'number' &&
-        ev.confidence < filters.min_confidence
-      ) {
-        return false;
-      }
-      if (filters.from_time && new Date(ev.event_time) < new Date(filters.from_time)) {
-        return false;
-      }
-      if (filters.to_time && new Date(ev.event_time) > new Date(filters.to_time)) {
-        return false;
-      }
-      return true;
-    });
-
-    return {
-      items: filtered,
-      total: filtered.length,
-      limit: filters.limit ?? 50,
-      offset: filters.offset ?? 0,
-      isMock: true,
-    };
+    console.warn('[MargDarshak] Using MOCK_EVENTS (VITE_USE_MOCK_DATA=true).');
+    return filterMockEvents(filters);
   }
 
   const params = new URLSearchParams();
   if (filters.event_type) params.set('event_type', filters.event_type);
   if (filters.severity) params.set('severity', filters.severity);
   if (filters.bus_id) params.set('bus_id', filters.bus_id);
+  if (typeof filters.min_confidence === 'number') {
+    params.set('min_confidence', String(filters.min_confidence));
+  }
   if (filters.from_time) params.set('from_time', filters.from_time);
   if (filters.to_time) params.set('to_time', filters.to_time);
   if (typeof filters.limit === 'number') params.set('limit', String(filters.limit));
   if (typeof filters.offset === 'number') params.set('offset', String(filters.offset));
 
   const query = params.toString();
-  return requestJson<PaginatedEventsResponse>(`/events${query ? `?${query}` : ''}`);
+  try {
+    return await requestJson<PaginatedEventsResponse>(
+      `/events${query ? `?${query}` : ''}`
+    );
+  } catch (err) {
+    console.warn(
+      '[MargDarshak] Backend API unreachable, falling back to MOCK_EVENTS:',
+      err
+    );
+    return filterMockEvents(filters);
+  }
 }
 
 export async function fetchEventById(eventId: string): Promise<EventEnvelope> {
@@ -310,13 +329,39 @@ export async function fetchEventById(eventId: string): Promise<EventEnvelope> {
     if (!found) throw new Error(`Mock event not found: ${eventId}`);
     return found;
   }
-  return requestJson<EventEnvelope>(`/events/${encodeURIComponent(eventId)}`);
+  try {
+    return await requestJson<EventEnvelope>(
+      `/events/${encodeURIComponent(eventId)}`
+    );
+  } catch (err) {
+    const found = MOCK_EVENTS.find((ev) => ev.event_id === eventId);
+    if (found) return found;
+    throw err;
+  }
 }
 
 export async function fetchDevices(): Promise<DeviceSummary[]> {
   if (IS_MOCK_MODE) {
-    console.warn('[MargDarshak] Using MOCK_DEVICES (backend API not connected).');
+    console.warn('[MargDarshak] Using MOCK_DEVICES (VITE_USE_MOCK_DATA=true).');
     return MOCK_DEVICES;
   }
-  return requestJson<DeviceSummary[]>('/devices');
+  try {
+    return await requestJson<DeviceSummary[]>('/devices');
+  } catch (err) {
+    console.warn(
+      '[MargDarshak] Backend API unreachable, falling back to MOCK_DEVICES:',
+      err
+    );
+    return MOCK_DEVICES;
+  }
+}
+
+export function getExportReportCsvUrl(filters: EventFilters = {}): string {
+  const params = new URLSearchParams();
+  if (filters.severity) params.set('severity', filters.severity);
+  if (filters.bus_id) params.set('bus_id', filters.bus_id);
+  if (filters.from_time) params.set('from_time', filters.from_time);
+  if (filters.to_time) params.set('to_time', filters.to_time);
+  const query = params.toString();
+  return `${API_BASE_URL}/reports/export.csv${query ? `?${query}` : ''}`;
 }

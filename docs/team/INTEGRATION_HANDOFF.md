@@ -47,10 +47,10 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **API/Event Contract Requirements**: Conformance to `docs/API_CONTRACT.md` v1.0.0.
 - **Dependencies**: None.
 - **Acceptance Criteria**:
-  - [ ] Four valid JSON fixtures committed to `shared/examples/`.
-  - [ ] Payloads parse successfully in Pydantic schema validator.
-  - [ ] Coordinate ranges and ISO-8601 UTC timestamps adhere to spec.
-- **Status**: PENDING
+  - [x] Four valid JSON fixtures committed to `shared/examples/`.
+  - [x] Payloads parse successfully in Pydantic schema validator.
+  - [x] Coordinate ranges and ISO-8601 UTC timestamps adhere to spec.
+- **Status**: COMPLETED
 
 ---
 
@@ -60,8 +60,8 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AGI / Backend & Integration Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Define the exact pagination envelope and filter parameters for `GET /api/v1/events` so the frontend service layer and TypeScript types can be built without relying on guessed API formats.
-- **Current Implementation**: Endpoint proposed in `docs/API_CONTRACT.md` Section 8, but no backend implementation or pagination schema exists.
-- **Required Implementation**: Backend role implements `GET /api/v1/events` supporting `limit`, `offset`, `event_type`, `severity`, and returns:
+- **Current Implementation**: Implemented in `backend/app/api/v1/events.py` and connected in `frontend/src/services/api.ts`.
+- **Required Implementation**: Backend role implements `GET /api/v1/events` supporting `limit`, `offset`, `event_type`, `module`, `severity`, `bus_id`, `device_id`, `min_confidence`, `from_time`, `to_time`, `min_lat`, `max_lat`, `min_lon`, `max_lon`, and returns:
   ```json
   {
     "items": [],
@@ -73,10 +73,10 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **API/Event Contract Requirements**: Update `docs/API_CONTRACT.md` Section 8 with the finalized query schema.
 - **Dependencies**: Backend FastAPI app initialization.
 - **Acceptance Criteria**:
-  - [ ] Query parameter contract finalized and documented.
-  - [ ] Response JSON envelope defined in Pydantic schema and exported to `docs/API_CONTRACT.md`.
-  - [ ] Status updated to COMPLETED once backend route is testable.
-- **Status**: PENDING
+  - [x] Query parameter contract finalized and documented.
+  - [x] Response JSON envelope defined in Pydantic schema and exported to `docs/API_CONTRACT.md`.
+  - [x] Status updated to COMPLETED once backend route is testable.
+- **Status**: COMPLETED
 
 ---
 
@@ -86,12 +86,12 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AI Model Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Confirm the local SQLite outbox schema and acknowledgement behavior so the Edge AI sync worker does not delete pending events until receiving a confirmed HTTP 200 / MQTT QoS 1 ACK from the backend.
-- **Current Implementation**: Architectural design in `docs/SYSTEM_ARCHITECTURE.md` Section 3.6; `edge-ai/storage/` is empty.
+- **Current Implementation**: Implemented in `edge-ai/storage/outbox.py` and bridged to Backend via `edge-ai/storage/sync_worker.py`.
 - **Required Implementation**: AI Model Engineer implements SQLite outbox table (`events_outbox`) tracking `event_id`, `payload`, `state` (`pending`, `in_flight`, `acknowledged`), and retry timestamps.
 - **API/Event Contract Requirements**: `event_id` reuse on retries as specified in `docs/API_CONTRACT.md` Section 10.
 - **Dependencies**: None.
 - **Acceptance Criteria**:
-  - [ ] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
-  - [ ] Sync worker retains `event_id` across retries.
-  - [ ] Acknowledgement transition tested with mock responses.
-- **Status**: PENDING
+  - [x] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
+  - [x] Sync worker retains `event_id` across retries.
+  - [x] Acknowledgement transition tested with mock responses.
+- **Status**: COMPLETED
