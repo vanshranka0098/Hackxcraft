@@ -13,8 +13,8 @@
 
 | Feature Area | Components / Directory | Description | Status | Integration Status |
 |---|---|---|---|---|
-| **GIS Map View** | `frontend/src/pages/MapPage.tsx` | Interactive Leaflet map rendering event markers | `IN_PROGRESS` | Mock Data Flagged |
-| **Event Live Feed** | `frontend/src/pages/MapPage.tsx` | Starter event feed list with severity & confidence | `IN_PROGRESS` | Mock Data Flagged |
+| **GIS Map View** | `frontend/src/components/map/`, `MapPage.tsx` | Modular Leaflet map with clustering, module layers, severity colors, live sync, and bus/camera layer | `IMPLEMENTED` | Mock Data Flagged |
+| **Event Live Feed** | `frontend/src/components/feed/EventFeedList.tsx` | Live event feed synced with map selection and GPS-unavailable badges | `IMPLEMENTED` | Mock Data Flagged |
 | **Filter Panel** | `frontend/src/hooks/useFilterStore.ts` | Zustand filter state ready; UI panel pending | `NOT_STARTED` | Standalone UI |
 | **Event Details Modal** | `frontend/src/components/` | Detailed view: bounding boxes, telemetry, GPS quality, snapshot | `NOT_STARTED` | No Backend API |
 | **Traffic Analytics** | `frontend/src/pages/AnalyticsPage.tsx` | Placeholder page ready for Recharts visualizations | `IN_PROGRESS` | No Backend API |

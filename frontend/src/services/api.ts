@@ -102,6 +102,100 @@ const MOCK_EVENTS: EventEnvelope[] = [
       contains_personal_data: false,
     },
   },
+  {
+    schema_version: '1.0.0',
+    event_id: '01935f2e-9b22-7d33-9a2c-112233445566',
+    event_type: 'road.waterlogging.detected',
+    event_time: '2026-11-25T09:19:10.000Z',
+    device: { device_id: 'BUS-102-EDGE-01', bus_id: 'BUS-102' },
+    source: {
+      camera_id: 'CAM-FRONT',
+      module: 'road_defect',
+      model_name: 'road-defect-yolo',
+      model_version: '0.1.0',
+    },
+    location: {
+      latitude: 21.1708,
+      longitude: 72.8318,
+      accuracy_m: 7.0,
+      speed_kmh: 19.5,
+      heading_deg: 90.0,
+    },
+    severity: 'critical',
+    confidence: 0.91,
+    detections: [
+      {
+        detection_id: 'det-0002',
+        class_name: 'waterlogging',
+        confidence: 0.91,
+        bbox: {
+          x: 0.15,
+          y: 0.58,
+          width: 0.55,
+          height: 0.25,
+          coordinate_space: 'normalized_frame',
+        },
+        track_id: 'track-front-00091',
+      },
+    ],
+    evidence: {
+      available: false,
+      image_ref: null,
+      clip_ref: null,
+      sha256: null,
+    },
+    privacy: {
+      contains_license_plate: false,
+      contains_personal_data: false,
+    },
+  },
+  {
+    schema_version: '1.0.0',
+    event_id: '01935f2e-ac33-7e44-8b3d-223344556677',
+    event_type: 'infrastructure.signboard.damaged',
+    event_time: '2026-11-25T09:20:05.000Z',
+    device: { device_id: 'BUS-309-EDGE-01', bus_id: 'BUS-309' },
+    source: {
+      camera_id: 'CAM-SIDE-LEFT',
+      module: 'infrastructure',
+      model_name: 'infra-yolo',
+      model_version: '0.1.0',
+    },
+    location: {
+      latitude: 21.1625,
+      longitude: 72.7924,
+      accuracy_m: 4.5,
+      speed_kmh: 28.0,
+      heading_deg: 270.0,
+    },
+    severity: 'low',
+    confidence: 0.82,
+    detections: [
+      {
+        detection_id: 'det-0003',
+        class_name: 'damaged_signboard',
+        confidence: 0.82,
+        bbox: {
+          x: 0.72,
+          y: 0.25,
+          width: 0.14,
+          height: 0.22,
+          coordinate_space: 'normalized_frame',
+        },
+        track_id: 'track-side-00014',
+      },
+    ],
+    evidence: {
+      available: false,
+      image_ref: null,
+      clip_ref: null,
+      sha256: null,
+    },
+    privacy: {
+      contains_license_plate: false,
+      contains_personal_data: false,
+    },
+  },
 ];
 
 const MOCK_DEVICES: DeviceSummary[] = [
@@ -111,6 +205,13 @@ const MOCK_DEVICES: DeviceSummary[] = [
     status: 'active',
     last_seen: '2026-11-25T09:20:00Z',
     pending_queue_count: 0,
+    location: {
+      latitude: 21.1708,
+      longitude: 72.8318,
+      speed_kmh: 19.5,
+      heading_deg: 90.0,
+    },
+    camera_preview_url: null,
   },
   {
     device_id: 'BUS-204-EDGE-01',
@@ -118,6 +219,27 @@ const MOCK_DEVICES: DeviceSummary[] = [
     status: 'active',
     last_seen: '2026-11-25T09:19:45Z',
     pending_queue_count: 2,
+    location: {
+      latitude: 21.1959,
+      longitude: 72.8302,
+      speed_kmh: 8.4,
+      heading_deg: 180.0,
+    },
+    camera_preview_url: null,
+  },
+  {
+    device_id: 'BUS-309-EDGE-01',
+    bus_id: 'BUS-309',
+    status: 'degraded',
+    last_seen: '2026-11-25T09:16:10Z',
+    pending_queue_count: 5,
+    location: {
+      latitude: 21.1625,
+      longitude: 72.7924,
+      speed_kmh: 28.0,
+      heading_deg: 270.0,
+    },
+    camera_preview_url: null,
   },
 ];
 

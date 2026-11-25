@@ -112,4 +112,8 @@ export interface DeviceSummary {
   status: 'active' | 'offline' | 'degraded';
   last_seen: string;
   pending_queue_count?: number;
+  /** Optional latest GPS reported by device or its most recent event */
+  location?: LocationInfo | null;
+  /** Optional camera/snapshot stream URL when connected on backend */
+  camera_preview_url?: string | null;
 }

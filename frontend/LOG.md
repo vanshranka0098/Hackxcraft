@@ -83,13 +83,30 @@ Before finishing your turn/PR:
 | Project Bootstrap (Vite, TS, Tailwind, `package.json`) | Kshitij | `kshitij` | `package.json`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `src/App.tsx`, `src/layouts/DashboardLayout.tsx` | `DONE` |
 | TypeScript Types (`src/types/event.ts`) | Kshitij | `kshitij` | `src/types/event.ts` | `DONE` |
 | API Service Layer (`src/services/`) | Kshitij | `kshitij` | `src/services/api.ts` (mock mode flagged) | `DONE (MOCK)` |
-| GIS Map View & Live Event Feed | *Unassigned* | — | `src/pages/MapPage.tsx` (starter) | `IN_PROGRESS` |
+| GIS Map View & Live Event Feed | Kshitij | `kshitij` | `src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx` | `IMPLEMENTED (MOCK)` |
 | Filter Panel & Event Details Modal | *Unassigned* | — | `src/hooks/useFilterStore.ts` (starter) | `NOT_STARTED` |
 | Traffic Analytics & Fleet Device Status | *Unassigned* | — | `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx` (starters) | `IN_PROGRESS` |
 
 ---
 
 ## 5. Session Activity Log (Frontend)
+
+### [2026-11-25] Dashboard Engineer — Dedicated `src/maps/` Directory
+- **Action**: Created `frontend/src/maps/` (`OperationsMap.tsx`, `AnalyticsMap.tsx`, `FleetMap.tsx`, `index.ts`) and wired each dashboard page (`MapPage`, `AnalyticsPage`, `DevicesPage`) to its own dedicated map component.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+
+### [2026-11-25] Dashboard Engineer — Page-Specific Map Presets (`operations`, `analytics`, `fleet`)
+- **Action**: Added `MAP_PRESETS` in `src/config/mapFeatures.ts` and `preset` / per-prop overrides on `DashboardMapPanel` so each page renders its own tailored map (`MapPage`: full `operations`, `AnalyticsPage`: `analytics` hotspot map, `DevicesPage`: `fleet` bus/camera map).
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+
+### [2026-11-25] Dashboard Engineer — Made GIS Map Embeddable (`DashboardMapPanel`)
+- **Action**: Added `DashboardMapPanel` + `src/components/map/index.ts` barrel export and `onInspectEvent` hook on `EventMarkersLayer` so any dashboard layout, Filter Panel (`useFilterStore`), or Event Details Modal can integrate directly with the map without modifying map internals.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+
+### [2026-11-25] Dashboard Engineer — Modular GIS Map, Clustering, Live Sync & Bus/Camera Layer
+- **Action**: Built modular, feature-flagged GIS map components (`MapView`, `EventMarkersLayer` with zoom-aware clustering & severity colors, `LiveBusLayer` with camera preview slot, `MapLayerControls`, `MapLegend`), `EventFeedList` with map-to-feed sync, and `useLiveEvents` / `useLiveDevices` polling hooks.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+- **Next**: Teammate can build Filter Panel UI, Event Details Modal, Analytics charts, and Fleet Status enhancements in their separate files without touching `src/components/map/*`.
 
 ### [2026-11-25] Dashboard Engineer — Bootstrapped `frontend/` React + TypeScript + Tailwind App
 - **Action**: Initialized Vite, React 18, TypeScript, Tailwind CSS, TanStack Query, Zustand, Leaflet (`react-leaflet`), and Recharts; created contract types (`src/types/event.ts`), encapsulated API client with explicit `IS_MOCK_MODE` flag (`src/services/api.ts`), Zustand filter store (`src/hooks/useFilterStore.ts`), app layout (`src/layouts/DashboardLayout.tsx`), and starter pages (`MapPage`, `AnalyticsPage`, `DevicesPage`).
