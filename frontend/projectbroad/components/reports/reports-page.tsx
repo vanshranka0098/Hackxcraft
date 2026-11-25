@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   CalendarDays,
@@ -51,6 +51,27 @@ export function ReportsPage() {
   const [viewingReport, setViewingReport] = useState<ReportRow | null>(null)
   const [notice, setNotice] = useState('')
 
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const resp = await fetch(`${apiBase}/reports`)
+        if (resp.ok) {
+          const items = (await resp.json()) as ReportRow[]
+          if (Array.isArray(items) && items.length > 0) {
+            setReports((current) => {
+              const existingIds = new Set(items.map((r) => r.id))
+              return [...items, ...current.filter((c) => !existingIds.has(c.id))]
+            })
+          }
+        }
+      } catch {
+        // Retain initialReports fallback when backend is offline
+      }
+    })()
+  }, [apiBase])
+
   const filteredReports = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
     return reports.filter((report) => {
@@ -61,8 +82,9 @@ export function ReportsPage() {
   }, [query, reports, typeFilter])
 
   function generateReport() {
+    const optimisticId = `R-${nextReportNumber}`
     const report: ReportRow = {
-      id: `R-${nextReportNumber}`,
+      id: optimisticId,
       name: `${city} (${ward})`,
       type: selectedType,
       date: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date()),
@@ -70,6 +92,29 @@ export function ReportsPage() {
     setReports((current) => [report, ...current])
     setNextReportNumber((current) => current + 10)
     setNotice(`${selectedType} report generated for ${city}.`)
+
+    void (async () => {
+      try {
+        const resp = await fetch(`${apiBase}/reports`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: selectedType,
+            city,
+            ward,
+            dateRange,
+          }),
+        })
+        if (resp.ok) {
+          const saved = (await resp.json()) as ReportRow
+          setReports((current) =>
+            current.map((r) => (r.id === optimisticId ? saved : r))
+          )
+        }
+      } catch {
+        // Keep optimistic report if backend is unreachable
+      }
+    })()
   }
 
   function downloadReport(report: ReportRow) {

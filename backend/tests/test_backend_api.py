@@ -314,6 +314,107 @@ class TestBackendAPI(unittest.TestCase):
         csv_lines = [line for line in csv_resp.text.strip().splitlines() if line]
         self.assertEqual(len(csv_lines), 5)  # 1 header + 4 events
 
+    def test_11_work_orders_crud_and_road_health_score_recovery(self) -> None:
+        """
+        Work Orders CRUD (POST/GET/PATCH/DELETE) advances linked defect status
+        (New -> In progress -> Resolved) and updates the 0-100 Road Health Score.
+        """
+        pothole = self._load_fixture("pothole_event.json")
+        signboard = self._load_fixture("infrastructure_defect_event.json")
+        self.client.post("/api/v1/events", json=pothole)
+        self.client.post("/api/v1/events", json=signboard)
+
+        # Check initial road health score (< 100 because 2 unresolved defects exist)
+        rc_before = self.client.get("/api/v1/analytics/road-condition").json()
+        self.assertLess(rc_before["health_score"], 100)
+        self.assertEqual(rc_before["by_status"]["New"], 2)
+
+        # Create a work order linked to the pothole event
+        wo_draft = {
+            "issue": "Pothole",
+            "location": "CG Road, Ward 5",
+            "gps": "21.1702, 72.8311",
+            "severity": "High",
+            "recommendedWork": "Repair / Fill Pothole",
+            "priority": "High",
+            "assignedTo": "Road Maintenance Dept",
+            "dueDate": "2026-12-01",
+            "notes": "Urgent repair",
+            "related_event_id": pothole["event_id"],
+        }
+        create_resp = self.client.post("/api/v1/work-orders", json=wo_draft)
+        self.assertEqual(create_resp.status_code, 201)
+        wo = create_resp.json()
+        self.assertEqual(wo["status"], "Pending")
+
+        # Linked pothole event should now be 'In progress'
+        ev_mid = self.client.get(f"/api/v1/events/{pothole['event_id']}").json()
+        self.assertEqual(ev_mid["review_status"], "In progress")
+
+        # Complete the work order -> linked pothole becomes 'Resolved' and health_score improves
+        patch_resp = self.client.patch(
+            f"/api/v1/work-orders/{wo['id']}",
+            json={"status": "Completed"},
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.json()["status"], "Completed")
+
+        rc_after = self.client.get("/api/v1/analytics/road-condition").json()
+        self.assertGreater(rc_after["health_score"], rc_before["health_score"])
+        self.assertEqual(rc_after["by_status"]["Resolved"], 1)
+
+        # Delete work order
+        del_resp = self.client.delete(f"/api/v1/work-orders/{wo['id']}")
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(len(self.client.get("/api/v1/work-orders").json()), 0)
+
+    def test_12_fleet_bus_edit_and_delete_crud(self) -> None:
+        """PATCH and DELETE /api/v1/devices/{id} support FleetPage bus management."""
+        pothole = self._load_fixture("pothole_event.json")
+        self.client.post("/api/v1/events", json=pothole)
+
+        # Edit BUS-102 license plate and route
+        patch_resp = self.client.patch(
+            "/api/v1/devices/BUS-102",
+            json={
+                "license_plate": "GJ01 XX 9999",
+                "route": "Route 9 - Express Airport",
+            },
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        updated = patch_resp.json()
+        self.assertEqual(updated["license_plate"], "GJ01 XX 9999")
+        self.assertEqual(updated["route"], "Route 9 - Express Airport")
+
+        # Delete BUS-102
+        del_resp = self.client.delete("/api/v1/devices/BUS-102")
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(len(self.client.get("/api/v1/devices").json()), 0)
+
+    def test_13_persisted_reports_crud(self) -> None:
+        """POST, GET, and DELETE /api/v1/reports support ReportsPage persistence."""
+        create_resp = self.client.post(
+            "/api/v1/reports",
+            json={
+                "type": "Road Condition",
+                "city": "Ahmedabad",
+                "ward": "Ward 5",
+                "dateRange": "Last 30 days",
+            },
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        rpt = create_resp.json()
+        self.assertEqual(rpt["name"], "Ahmedabad (Ward 5)")
+        self.assertIn("health_score", rpt)
+
+        list_resp = self.client.get("/api/v1/reports")
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(len(list_resp.json()), 1)
+
+        del_resp = self.client.delete(f"/api/v1/reports/{rpt['id']}")
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(len(self.client.get("/api/v1/reports").json()), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

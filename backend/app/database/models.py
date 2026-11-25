@@ -3,14 +3,17 @@ MargDarshak Backend - SQLAlchemy Database Models
 
 Supports both local SQLite (for zero-config development & integration testing)
 and PostgreSQL / PostGIS (for municipal production deployments).
-Preserves the full JSON envelope alongside indexed relational and spatial columns
-so future Edge AI fields in `attributes` or extended payloads are never lost.
+Includes:
+- `DeviceRecord` (Fleet buses, routes, license plates, GPS location, queue health)
+- `EventRecord` & `DetectionRecord` (Idempotent Edge AI observations + review status)
+- `WorkOrderRecord` (Municipal repair work orders CRUD)
+- `GeneratedReportRecord` (Persisted municipal reports CRUD)
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from sqlalchemy import (
     Boolean,
@@ -36,13 +39,19 @@ class Base(DeclarativeBase):
 class DeviceRecord(Base):
     """
     Registered or auto-discovered Edge AI bus devices.
-    Maps to Frontend `DeviceSummary`.
+    Maps to Frontend `DeviceSummary` and ProjectBroad `FleetPage` BusRecord.
     """
 
     __tablename__ = "devices"
 
     device_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     bus_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    route: Mapped[str] = mapped_column(
+        String(256), nullable=False, default="Route 1 - City Center"
+    )
+    license_plate: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="GJ01 BUS 0102"
+    )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
     last_seen: Mapped[str] = mapped_column(String(64), nullable=False)
     pending_queue_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -63,10 +72,7 @@ class EventRecord(Base):
     Central event persistence table.
 
     Enforces idempotency via primary key on `event_id` (API Contract Section 10).
-    Indexes key filter dimensions (`event_type`, `module`, `severity`, `bus_id`,
-    `event_time`, `latitude`, `longitude`, `confidence`) for fast dashboard queries
-    while storing the complete validated JSON envelope in `raw_envelope_json`
-    to guarantee 100% fidelity for arbitrary future extension fields.
+    Tracks municipal review/repair lifecycle via `review_status` ('New', 'In progress', 'Resolved').
     """
 
     __tablename__ = "events"
@@ -93,6 +99,9 @@ class EventRecord(Base):
 
     severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, index=True)
+    review_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="New", index=True
+    )
 
     attributes_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     evidence_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -132,3 +141,56 @@ class DetectionRecord(Base):
     track_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
 
     event: Mapped[EventRecord] = relationship("EventRecord", back_populates="detections")
+
+
+class WorkOrderRecord(Base):
+    """
+    Municipal Maintenance Work Orders created from detected road/infrastructure defects.
+    Backs `CreateWorkOrderDialog` and `WorkOrderPage`.
+    """
+
+    __tablename__ = "work_orders"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    issue: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    location: Mapped[str] = mapped_column(String(256), nullable=False)
+    gps: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, default="High")
+    recommended_work: Mapped[str] = mapped_column(
+        String(256), nullable=False, default="Repair / Fill Pothole"
+    )
+    priority: Mapped[str] = mapped_column(String(32), nullable=False, default="High")
+    assigned_to: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="Road Maintenance Dept"
+    )
+    issue_date: Mapped[str] = mapped_column(String(64), nullable=False)
+    due_date: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="Pending", index=True
+    )
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    related_event_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+
+
+class GeneratedReportRecord(Base):
+    """
+    Persisted Municipal Reports generated from the Dashboard `ReportsPage`.
+    """
+
+    __tablename__ = "generated_reports"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(256), nullable=False)
+    type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    city: Mapped[str] = mapped_column(String(128), nullable=False, default="Ahmedabad")
+    ward: Mapped[str] = mapped_column(String(64), nullable=False, default="All Wards")
+    date_range: Mapped[str] = mapped_column(String(64), nullable=False, default="Last 30 days")
+    date: Mapped[str] = mapped_column(String(64), nullable=False)
+    health_score: Mapped[int] = mapped_column(Integer, nullable=False, default=75)
+    summary_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )

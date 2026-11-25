@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CreateWorkOrderDialog } from '@/components/road-conditions/create-work-order-dialog'
 import { addWorkOrder, type WorkOrderDraft } from '@/components/work-orders/work-order-store'
@@ -77,7 +77,69 @@ export function RoadConditionsPage() {
   const [showAll, setShowAll] = useState(false)
   const [notice, setNotice] = useState('')
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [healthScore, setHealthScore] = useState<number>(42)
+  const [healthRating, setHealthRating] = useState<string>('Poor')
+  const [defectItems, setDefectItems] = useState<Defect[]>(defects)
   const router = useRouter()
+
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+    void (async () => {
+      try {
+        const [rcResp, evResp] = await Promise.all([
+          fetch(`${apiBase}/analytics/road-condition`),
+          fetch(`${apiBase}/events?limit=50`),
+        ])
+        if (rcResp.ok) {
+          const rc = await rcResp.json()
+          if (typeof rc.health_score === 'number') setHealthScore(rc.health_score)
+          if (typeof rc.health_rating === 'string') setHealthRating(rc.health_rating)
+        }
+        if (evResp.ok) {
+          const page = await evResp.json()
+          if (Array.isArray(page.items) && page.items.length > 0) {
+            const liveMapped: Defect[] = page.items
+              .filter((ev: any) =>
+                ev.source?.module === 'road_defect' || ev.source?.module === 'infrastructure'
+              )
+              .map((ev: any, idx: number) => ({
+                id: `E-${String(ev.event_id).slice(0, 4).toUpperCase() || 1000 + idx}`,
+                type:
+                  ev.event_type === 'road.pothole.detected'
+                    ? 'Pothole'
+                    : ev.event_type === 'road.waterlogging.detected'
+                      ? 'Waterlogging'
+                      : ev.event_type?.includes('signboard')
+                        ? 'Signboards'
+                        : ev.event_type?.includes('zebra')
+                          ? 'Zebra Crossing'
+                          : ev.event_type?.includes('divider')
+                            ? 'Missing/Broken Dividers'
+                            : 'Crack',
+                priority:
+                  ev.severity === 'critical' || ev.severity === 'high'
+                    ? 'High'
+                    : ev.severity === 'medium'
+                      ? 'Medium'
+                      : 'Low',
+                age: 'Live Edge Feed',
+                location: ev.location
+                  ? `${ev.location.latitude.toFixed(4)}, ${ev.location.longitude.toFixed(4)} (${ev.device?.bus_id ?? 'BUS'})`
+                  : 'CG Road, Ward 5',
+                status: ev.review_status ?? 'New',
+                zone: 'Central',
+                roadClass: 'Arterial',
+              }))
+            if (liveMapped.length > 0) {
+              setDefectItems([...liveMapped, ...defects])
+            }
+          }
+        }
+      } catch {
+        // Fallback to initial defects if backend is offline
+      }
+    })()
+  }, [])
 
   function createWorkOrder(draft: WorkOrderDraft) {
     addWorkOrder(draft)
@@ -85,7 +147,7 @@ export function RoadConditionsPage() {
     router.push('/work-order')
   }
 
-  const visibleDefects = useMemo(() => defects.filter((defect) => {
+  const visibleDefects = useMemo(() => defectItems.filter((defect) => {
     const query = searchTerm.trim().toLowerCase()
     return (!query || `${defect.id} ${defect.type} ${defect.location}`.toLowerCase().includes(query))
       && (appliedFilters.zone === 'All Zones' || defect.zone === appliedFilters.zone)
@@ -93,7 +155,7 @@ export function RoadConditionsPage() {
       && (appliedFilters.severity === 'All' || defect.priority === appliedFilters.severity)
       && (appliedFilters.roadClass === 'All' || defect.roadClass === appliedFilters.roadClass)
       && (statusFilter === 'All' || defect.status === statusFilter)
-  }), [appliedFilters, searchTerm, statusFilter])
+  }), [appliedFilters, defectItems, searchTerm, statusFilter])
 
   function updateFilter(key: keyof Filters, value: string) {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -135,7 +197,7 @@ export function RoadConditionsPage() {
               <header className="segment-title"><h2>Road Segment Details</h2></header>
               <div className="segment-content">
                 <h3>CG Road (Ward 5)</h3>
-                <div className="health-score"><div><span>Health Score</span><strong>42 / 100</strong></div><span className="segment-poor">Poor</span></div>
+                <div className="health-score"><div><span>Health Score</span><strong>{healthScore} / 100</strong></div><span className="segment-poor">{healthRating}</span></div>
                 <h3 className="summary-title">Default Summary</h3>
                 <ul className="summary-list">{summaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon /><span>{label}</span><strong>{count}</strong></li>)}</ul>
                 <div className="priority-row"><span>Priority</span><strong>High</strong></div>

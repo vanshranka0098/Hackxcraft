@@ -6,6 +6,7 @@ Implements:
 - `POST /api/v1/events/batch` (Batch ingestion for Edge AI SQLiteOutbox sync)
 - `GET /api/v1/events` (Paginated & filtered query endpoint for Dashboard)
 - `GET /api/v1/events/{event_id}` (Single event lookup for EventDetailsModal)
+- `PATCH /api/v1/events/{event_id}/status` (Update municipal defect review_status: New / In progress / Resolved)
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from app.schemas.event import (
     BatchIngestionResponseSchema,
     ErrorDetailSchema,
     EventRejectionResponseSchema,
+    EventStatusUpdateRequestSchema,
     PaginatedEventsResponseSchema,
 )
 from app.services.event_service import (
@@ -31,6 +33,7 @@ from app.services.event_service import (
     ingest_event_batch,
     ingest_single_event,
     query_events,
+    update_event_review_status,
 )
 
 router = APIRouter(prefix="/events", tags=["Events"])
@@ -108,6 +111,9 @@ def get_events(
     severity: Optional[str] = Query(default=None, description="Filter by severity level"),
     bus_id: Optional[str] = Query(default=None, description="Case-insensitive bus_id filter"),
     device_id: Optional[str] = Query(default=None, description="Filter by exact device_id"),
+    review_status: Optional[str] = Query(
+        default=None, description="Filter by review status ('New', 'In progress', 'Resolved')"
+    ),
     min_confidence: Optional[float] = Query(
         default=None, ge=0.0, le=1.0, description="Minimum confidence threshold"
     ),
@@ -131,6 +137,7 @@ def get_events(
         severity=severity,
         bus_id=bus_id,
         device_id=device_id,
+        review_status=review_status,
         min_confidence=min_confidence,
         from_time=from_time,
         to_time=to_time,
@@ -165,3 +172,22 @@ def get_single_event(
             detail=f"Event '{event_id}' not found",
         )
     return item
+
+
+@router.patch(
+    "/{event_id}/status",
+    summary="Update municipal review/repair status for an event ('New', 'In progress', 'Resolved')",
+)
+def patch_event_status(
+    event_id: str,
+    payload: EventStatusUpdateRequestSchema,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Update defect status on `RoadConditionsPage`."""
+    updated = update_event_review_status(db, event_id, payload.review_status)
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Event '{event_id}' not found",
+        )
+    return updated

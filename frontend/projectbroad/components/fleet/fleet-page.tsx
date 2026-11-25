@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   Bell,
   Bus,
@@ -68,6 +68,32 @@ export function FleetPage() {
   const [draftLicensePlate, setDraftLicensePlate] = useState('')
   const [deleteBusId, setDeleteBusId] = useState<string | null>(null)
 
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const resp = await fetch(`${apiBase}/devices`)
+        if (resp.ok) {
+          const devices = await resp.json()
+          if (Array.isArray(devices) && devices.length > 0) {
+            setBuses(
+              devices.map((d: any) => ({
+                id: d.bus_id ?? d.device_id,
+                route: d.route ?? 'Route 1 - City Center',
+                licensePlate: d.license_plate ?? 'GJ05 LC 3525',
+                isOnline: d.status === 'active',
+                lastSeen: new Date(d.last_seen).toLocaleString(),
+              }))
+            )
+          }
+        }
+      } catch {
+        // Fallback to initialBuses when backend is offline
+      }
+    })()
+  }, [apiBase])
+
   function navigateToSection(id: string) {
     setActiveSection(id)
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -81,14 +107,25 @@ export function FleetPage() {
   function saveBus(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingBus) return
-    setBuses((currentBuses) => currentBuses.map((bus) => bus.id === editingBus.id ? { ...bus, licensePlate: draftLicensePlate.trim() || bus.licensePlate } : bus))
+    const nextPlate = draftLicensePlate.trim() || editingBus.licensePlate
+    const targetId = editingBus.id
+    setBuses((currentBuses) => currentBuses.map((bus) => bus.id === targetId ? { ...bus, licensePlate: nextPlate } : bus))
     setEditingBus(null)
+    void fetch(`${apiBase}/devices/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ license_plate: nextPlate }),
+    }).catch(() => {})
   }
 
   function confirmBusDeletion() {
     if (!deleteBusId) return
-    setBuses((currentBuses) => currentBuses.filter((bus) => bus.id !== deleteBusId))
+    const targetId = deleteBusId
+    setBuses((currentBuses) => currentBuses.filter((bus) => bus.id !== targetId))
     setDeleteBusId(null)
+    void fetch(`${apiBase}/devices/${encodeURIComponent(targetId)}`, {
+      method: 'DELETE',
+    }).catch(() => {})
   }
 
   return (

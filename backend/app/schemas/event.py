@@ -1,10 +1,12 @@
 """
-MargDarshak Backend - Pydantic Schemas (API Contract v1.0.0 & Dashboard Extensions)
+MargDarshak Backend - Pydantic Schemas (API Contract v1.0.0 & Dashboard CRUD Extensions)
 
-Enforces strict validation for core contract v1.0.0 fields while permitting
-extensible JSON metadata in `attributes` and optional future payload extensions
-so new Edge AI models and Dashboard analytics/reporting features integrate
-without breaking backward compatibility.
+Enforces strict validation for core contract v1.0.0 fields while supporting:
+- Extensible JSON metadata in `attributes` and optional future payload extensions
+- Municipal Work Orders CRUD (`WorkOrderCreateRequestSchema`, `WorkOrderUpdateRequestSchema`, `WorkOrderResponseSchema`)
+- Fleet Bus & Camera CRUD (`DeviceUpdateRequestSchema`, `DeviceSummarySchema` with `route` & `license_plate`)
+- Defect Status & Road Health Score (`EventStatusUpdateRequestSchema`, `RoadConditionAnalyticsResponseSchema`)
+- Persisted Reports CRUD (`GeneratedReportCreateRequestSchema`, `GeneratedReportResponseSchema`)
 """
 
 from __future__ import annotations
@@ -27,6 +29,9 @@ SUPPORTED_MAJOR_VERSIONS = {"1"}
 ModuleType = Literal["road_defect", "traffic_safety", "infrastructure", "alpr"]
 SeverityType = Literal["info", "low", "medium", "high", "critical"]
 DeviceStatusType = Literal["active", "offline", "degraded"]
+DefectReviewStatusType = Literal["New", "In progress", "Resolved"]
+WorkOrderStatusType = Literal["Pending", "Delayed", "Completed"]
+ReportCategoryType = Literal["Road Condition", "Traffic & Congestion", "Incident"]
 
 EVENT_TYPE_TO_MODULE: Dict[str, ModuleType] = {
     "road.pothole.detected": "road_defect",
@@ -256,6 +261,12 @@ class EventEnvelopeSchema(BaseModel):
         return self
 
 
+class EventStatusUpdateRequestSchema(BaseModel):
+    """Payload for `PATCH /api/v1/events/{event_id}/status`."""
+
+    review_status: DefectReviewStatusType
+
+
 class EventIngestionAckSchema(BaseModel):
     """Response returned on successful single event ingestion (Section 7)."""
 
@@ -321,12 +332,14 @@ class PaginatedEventsResponseSchema(BaseModel):
 
 class DeviceSummarySchema(BaseModel):
     """
-    Fleet device summary matching Frontend `DeviceSummary`
-    in `frontend/src/types/event.ts`.
+    Fleet device summary matching both Frontend `DeviceSummary`
+    and ProjectBroad `FleetPage` BusRecord (`route`, `license_plate`).
     """
 
     device_id: str
     bus_id: str
+    route: str = "Route 1 - City Center"
+    license_plate: str = "GJ01 BUS 0102"
     status: DeviceStatusType
     last_seen: str
     pending_queue_count: int = 0
@@ -342,11 +355,91 @@ class DeviceHeartbeatRequestSchema(BaseModel):
 
     device_id: str = Field(..., min_length=1, max_length=128)
     bus_id: str = Field(..., min_length=1, max_length=128)
+    route: Optional[str] = None
+    license_plate: Optional[str] = None
     status: DeviceStatusType = "active"
     pending_queue_count: int = Field(default=0, ge=0)
     location: Optional[LocationSchema] = None
     camera_preview_url: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
+
+
+class DeviceUpdateRequestSchema(BaseModel):
+    """Payload for `PATCH /api/v1/devices/{device_id}` (FleetPage bus editor)."""
+
+    bus_id: Optional[str] = None
+    route: Optional[str] = None
+    license_plate: Optional[str] = None
+    status: Optional[DeviceStatusType] = None
+    camera_preview_url: Optional[str] = None
+
+
+class WorkOrderCreateRequestSchema(BaseModel):
+    """Payload for `POST /api/v1/work-orders` (`CreateWorkOrderDialog`)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    issue: str = Field(..., min_length=1, max_length=128)
+    location: str = Field(..., min_length=1, max_length=256)
+    gps: Optional[str] = None
+    severity: str = "High"
+    recommendedWork: str = Field(default="Repair / Fill Pothole", alias="recommendedWork")
+    priority: str = "High"
+    assignedTo: str = Field(default="Road Maintenance Dept", alias="assignedTo")
+    dueDate: str = Field(..., min_length=1, alias="dueDate")
+    notes: Optional[str] = None
+    related_event_id: Optional[str] = None
+
+
+class WorkOrderUpdateRequestSchema(BaseModel):
+    """Payload for `PATCH /api/v1/work-orders/{work_order_id}`."""
+
+    status: Optional[WorkOrderStatusType] = None
+    priority: Optional[str] = None
+    assignedTo: Optional[str] = None
+    dueDate: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class WorkOrderResponseSchema(BaseModel):
+    """Response schema matching `WorkOrder` in `frontend/projectbroad/components/work-orders/work-order-store.ts`."""
+
+    id: str
+    issue: str
+    location: str
+    issueDate: str
+    dueDate: str
+    status: WorkOrderStatusType
+    gps: Optional[str] = None
+    severity: Optional[str] = None
+    priority: Optional[str] = None
+    recommendedWork: Optional[str] = None
+    assignedTo: Optional[str] = None
+    notes: Optional[str] = None
+    related_event_id: Optional[str] = None
+
+
+class GeneratedReportCreateRequestSchema(BaseModel):
+    """Payload for `POST /api/v1/reports` (`ReportsPage`)."""
+
+    type: ReportCategoryType = "Road Condition"
+    city: str = "Ahmedabad"
+    ward: str = "All Wards"
+    dateRange: str = "Last 30 days"
+
+
+class GeneratedReportResponseSchema(BaseModel):
+    """Response schema matching `ReportRow` in `frontend/projectbroad/components/reports/reports-page.tsx`."""
+
+    id: str
+    name: str
+    type: ReportCategoryType
+    date: str
+    city: str = "Ahmedabad"
+    ward: str = "All Wards"
+    dateRange: str = "Last 30 days"
+    health_score: int = 75
+    summary: Optional[Dict[str, Any]] = None
 
 
 class HotspotClusterSchema(BaseModel):
@@ -374,18 +467,22 @@ class TrafficAnalyticsResponseSchema(BaseModel):
     congestion_events_count: int
     pedestrian_risk_count: int
     incident_candidate_count: int
+    avg_speed_kmh: float = 24.0
     vehicle_breakdown: Dict[str, int]
     by_bus: Dict[str, int]
     generated_at: str
 
 
 class RoadConditionAnalyticsResponseSchema(BaseModel):
-    """Response for `GET /api/v1/analytics/road-condition`."""
+    """Response for `GET /api/v1/analytics/road-condition` including road health score (0-100)."""
 
     total_road_defects: int
     total_infrastructure_defects: int
+    health_score: int
+    health_rating: Literal["Good", "Fair", "Poor"]
     by_event_type: Dict[str, int]
     by_severity: Dict[str, int]
+    by_status: Dict[str, int]
     high_priority_Action_items: int
     generated_at: str
 
@@ -398,6 +495,9 @@ class DashboardOverviewReportSchema(BaseModel):
     filters_applied: Dict[str, Any]
     total_events: int
     active_devices: int
+    health_score: int
+    health_rating: Literal["Good", "Fair", "Poor"]
+    work_orders_count: int
     by_module: Dict[str, int]
     by_severity: Dict[str, int]
     by_event_type: Dict[str, int]
