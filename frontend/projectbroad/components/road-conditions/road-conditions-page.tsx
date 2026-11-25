@@ -1,0 +1,172 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { CreateWorkOrderDialog } from '@/components/road-conditions/create-work-order-dialog'
+import { addWorkOrder, type WorkOrderDraft } from '@/components/work-orders/work-order-store'
+import {
+  CalendarDays,
+  ChevronDown,
+  CircleAlert,
+  Droplets,
+  Filter,
+  MapPin,
+  Search,
+  Signpost,
+  TrafficCone,
+  Waves,
+  Zap,
+} from 'lucide-react'
+import { AppSidebar } from '@/components/app-sidebar'
+import { CityMap } from '@/components/dashboard'
+
+type Defect = {
+  id: string
+  type: string
+  priority: 'High' | 'Medium' | 'Low'
+  age: string
+  location: string
+  status: 'New' | 'In progress' | 'Resolved'
+  zone: string
+  roadClass: string
+}
+
+const defects: Defect[] = [
+  { id: 'P-1000', type: 'Pothole', priority: 'High', age: 'Recent', location: 'CC, Bhagal, 23', status: 'New', zone: 'Central', roadClass: 'Arterial' },
+  { id: 'C-8739', type: 'Crack', priority: 'Low', age: 'From 3 days ago', location: 'AB, Gandhi rd., 1', status: 'In progress', zone: 'West', roadClass: 'Collector' },
+  { id: 'W-3848', type: 'Waterlogging', priority: 'Medium', age: 'From 15 days ago', location: 'Jiav-Budia rd., 98', status: 'Resolved', zone: 'South', roadClass: 'Local' },
+  { id: 'S-7689', type: 'Signboards', priority: 'High', age: 'From 1 month ago', location: 'M.G. Road, A-09', status: 'In progress', zone: 'Central', roadClass: 'Arterial' },
+  { id: 'Z-2432', type: 'Zebra Crossing', priority: 'Low', age: 'From 3 months ago', location: 'Shiv Road, near', status: 'New', zone: 'East', roadClass: 'Collector' },
+  { id: 'D-2158', type: 'Missing/Broken Dividers', priority: 'Medium', age: 'From 1 week ago', location: 'CG Road, Ward 5', status: 'New', zone: 'Central', roadClass: 'Arterial' },
+]
+
+const defectTypes = [
+  { label: 'Pothole', value: '48%', color: '#2862e9', icon: TrafficCone },
+  { label: 'Crack', value: '21%', color: '#ff9c13', icon: Zap },
+  { label: 'Waterlogging', value: '11%', color: '#f34b12', icon: Droplets },
+  { label: 'Sign Missing', value: '8%', color: '#e448a0', icon: Signpost },
+  { label: 'Zebra Crossing', value: '7%', color: '#11abc3', icon: Waves },
+  { label: 'Missing/Broken Dividers', value: '5%', color: '#8650ec', icon: CircleAlert },
+]
+
+const summaryRows = [
+  { label: 'Potholes', count: 4, icon: TrafficCone },
+  { label: 'Cracks', count: 5, icon: Zap },
+  { label: 'Waterlogging', count: 7, icon: Droplets },
+  { label: 'Missing Signboards', count: 1, icon: Signpost },
+  { label: 'Zebra Crossing', count: 2, icon: Waves },
+  { label: 'Missing/Broken Dividers', count: 9, icon: CircleAlert },
+]
+
+const filterOptions = [
+  { key: 'dateRange', label: 'Date Range', options: ['Last 3 days', 'Last 7 days', 'Last 30 days'] },
+  { key: 'zone', label: 'Zone', options: ['All Zones', 'Central', 'East', 'West', 'South'] },
+  { key: 'type', label: 'Default Type', options: ['All Types', 'Pothole', 'Crack', 'Waterlogging', 'Signboards', 'Zebra Crossing', 'Missing/Broken Dividers'] },
+  { key: 'severity', label: 'Severity', options: ['All', 'High', 'Medium', 'Low'] },
+  { key: 'roadClass', label: 'Road Class', options: ['All', 'Arterial', 'Collector', 'Local'] },
+] as const
+
+type Filters = { dateRange: string; zone: string; type: string; severity: string; roadClass: string }
+const defaultFilters: Filters = { dateRange: 'Last 3 days', zone: 'All Zones', type: 'All Types', severity: 'All', roadClass: 'All' }
+
+export function RoadConditionsPage() {
+  const [filters, setFilters] = useState<Filters>(defaultFilters)
+  const [appliedFilters, setAppliedFilters] = useState<Filters>(defaultFilters)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [showAll, setShowAll] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const router = useRouter()
+
+  function createWorkOrder(draft: WorkOrderDraft) {
+    addWorkOrder(draft)
+    setIsCreateDialogOpen(false)
+    router.push('/work-order')
+  }
+
+  const visibleDefects = useMemo(() => defects.filter((defect) => {
+    const query = searchTerm.trim().toLowerCase()
+    return (!query || `${defect.id} ${defect.type} ${defect.location}`.toLowerCase().includes(query))
+      && (appliedFilters.zone === 'All Zones' || defect.zone === appliedFilters.zone)
+      && (appliedFilters.type === 'All Types' || defect.type === appliedFilters.type)
+      && (appliedFilters.severity === 'All' || defect.priority === appliedFilters.severity)
+      && (appliedFilters.roadClass === 'All' || defect.roadClass === appliedFilters.roadClass)
+      && (statusFilter === 'All' || defect.status === statusFilter)
+  }), [appliedFilters, searchTerm, statusFilter])
+
+  function updateFilter(key: keyof Filters, value: string) {
+    setFilters((current) => ({ ...current, [key]: value }))
+  }
+
+  function applyFilters() {
+    setAppliedFilters(filters)
+    setNotice('Filters applied to the defect list.')
+  }
+
+  return (
+    <main className="dashboard-shell">
+      <AppSidebar activeItem="Road Conditions" />
+      <section className="dashboard-main road-main">
+        <header className="topbar road-topbar">
+          <label className="city-search"><Search /><input aria-label="Search city" defaultValue="Ahmedabad" /></label>
+          <button className="date-filter" type="button"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button>
+        </header>
+        <div className="road-content">
+          <section className="road-filter-row" aria-label="Road condition filters">
+            {filterOptions.map(({ key, label, options }) => (
+              <label className="road-filter-card" key={key}>
+                <span>{label}</span>
+                <select value={filters[key]} onChange={(event) => updateFilter(key, event.target.value)} aria-label={label}>
+                  {options.map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </label>
+            ))}
+            <button className="road-apply-button" type="button" onClick={applyFilters}>Apply</button>
+          </section>
+
+          <section className="road-overview-grid">
+            <article className="road-map-panel panel">
+              <header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select aria-label="Map city" defaultValue="Ahmedabad"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header>
+              <CityMap compact />
+            </article>
+
+            <article className="segment-panel panel">
+              <header className="segment-title"><h2>Road Segment Details</h2></header>
+              <div className="segment-content">
+                <h3>CG Road (Ward 5)</h3>
+                <div className="health-score"><div><span>Health Score</span><strong>42 / 100</strong></div><span className="segment-poor">Poor</span></div>
+                <h3 className="summary-title">Default Summary</h3>
+                <ul className="summary-list">{summaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon /><span>{label}</span><strong>{count}</strong></li>)}</ul>
+                <div className="priority-row"><span>Priority</span><strong>High</strong></div>
+                <button className="work-order-button" type="button" onClick={() => setIsCreateDialogOpen(true)}>Create Work Order</button>
+              </div>
+            </article>
+
+            <article className="defect-chart-panel panel">
+              <h2>Defects by Type</h2>
+              <div className="donut-content">
+                <div className="defect-donut" role="img" aria-label="Defect distribution: potholes 48 percent, cracks 21 percent, waterlogging 11 percent, sign missing 8 percent, zebra crossing 7 percent, missing or broken dividers 5 percent"><span /></div>
+                <ul className="donut-legend">{defectTypes.map(({ label, value, color }) => <li key={label}><i style={{ backgroundColor: color }} /><span>{label}</span><strong>{value}</strong></li>)}</ul>
+              </div>
+            </article>
+          </section>
+
+          <section className="defect-list-panel panel">
+            <header className="defect-list-heading"><h2>Defect List</h2><button type="button" className="view-all-button" onClick={() => setShowAll((current) => !current)}>{showAll ? 'Show less' : 'View all'}</button></header>
+            <div className="defect-toolbar">
+              <label className="defect-search"><Search /><input aria-label="Search defects" placeholder="Search by any id, type and location..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></label>
+              <label className="status-filter"><span className="sr-only">Filter by status</span><Filter /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All</option><option>New</option><option>In progress</option><option>Resolved</option></select></label>
+            </div>
+            <div className="defect-table-wrap"><table className="defect-table"><caption className="sr-only">Road condition defects and their current status</caption><thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Priority</th><th scope="col">From</th><th scope="col">Location</th><th scope="col">Status</th></tr></thead><tbody>
+              {(showAll ? visibleDefects : visibleDefects.slice(0, 5)).map((defect) => <tr key={defect.id}><td>{defect.id}</td><td>{defect.type}</td><td><span className={`priority-${defect.priority.toLowerCase()}`}>{defect.priority}</span></td><td>{defect.age}</td><td>{defect.location}</td><td><span className={`status-pill status-${defect.status.toLowerCase().replace(' ', '-')}`}>{defect.status}</span></td></tr>)}
+              {visibleDefects.length === 0 && <tr><td className="empty-defects" colSpan={6}>No road defects match these filters.</td></tr>}
+            </tbody></table></div>
+          </section>
+          {notice && <div className="section-notice" role="status">{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button></div>}
+        </div>
+      </section>
+      {isCreateDialogOpen && <CreateWorkOrderDialog onClose={() => setIsCreateDialogOpen(false)} onCreate={createWorkOrder} />}
+    </main>
+  )
+}
