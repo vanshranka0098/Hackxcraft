@@ -146,6 +146,10 @@ Every single page in `frontend/projectbroad/components/` currently contains hard
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-25] Dashboard Engineer — Wired `HO-004` Overview KPIs, Actionable Insights & Traffic Stats
+- **Action**: Connected `dashboard.tsx` KPI cards and all 6 `Actionable Insights` buttons (`useRouter`), plus `traffic-congestion-page.tsx` Traffic Overview stats to `fetchDashboardOverview()` and `fetchTrafficOverview()` (`/api/v1/reports/summary`, `/api/v1/analytics/traffic`, `/api/v1/analytics/road-condition`, `/api/v1/devices` with `IS_MOCK_MODE` fallback).
+- **Verification**: `npm run build` in `frontend/dashboard/` verified.
+
 ### [2026-11-25] Dashboard Engineer — Issue-Type Map Pointers & Legend (`LeafletCityMap`)
 - **Action**: Replaced generic dots with distinct issue-type pointers (`Road Defect`, `Waterlogging`, `Infrastructure`, `Traffic`, `Safety / Incident`, `ALPR`) with severity-colored border rings, an issue-type legend overlay, and expanded `MOCK_EVENTS` in `frontend/dashboard/lib/api.ts`.
 - **Verification**: `npm run build` in `frontend/dashboard/` verified.

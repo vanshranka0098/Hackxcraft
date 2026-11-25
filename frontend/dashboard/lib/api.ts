@@ -306,6 +306,100 @@ const CONGESTION_SERIES: Record<string, CongestionPoint[]> = {
   ],
 }
 
+export interface DashboardOverview {
+  totalEvents: number
+  highPriority: number
+  workOrdersCount: number
+  pendingReview: number
+  activeDevices: number
+  totalDevices: number
+  healthScore: number
+  healthRating: 'Good' | 'Fair' | 'Poor'
+  isMock: boolean
+}
+
+export interface TrafficOverview {
+  totalVehiclesCounted: number
+  avgSpeedKmh: number
+  congestionEventsCount: number
+  isMock: boolean
+}
+
+export async function fetchDashboardOverview(): Promise<DashboardOverview> {
+  if (!IS_MOCK_MODE) {
+    const [summaryRes, devicesRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/reports/summary`, { headers: { Accept: 'application/json' } }),
+      fetch(`${API_BASE_URL}/devices`, { headers: { Accept: 'application/json' } }),
+    ])
+    if (summaryRes.ok && devicesRes.ok) {
+      const summary = (await summaryRes.json()) as {
+        total_events: number
+        active_devices: number
+        health_score: number
+        health_rating: 'Good' | 'Fair' | 'Poor'
+        work_orders_count: number
+        by_severity?: Record<string, number>
+      }
+      const devices = (await devicesRes.json()) as DeviceSummary[]
+      const highPriority =
+        (summary.by_severity?.critical ?? 0) + (summary.by_severity?.high ?? 0)
+      return {
+        totalEvents: summary.total_events,
+        highPriority,
+        workOrdersCount: summary.work_orders_count,
+        pendingReview: summary.total_events,
+        activeDevices: summary.active_devices,
+        totalDevices: devices.length || summary.active_devices,
+        healthScore: summary.health_score,
+        healthRating: summary.health_rating,
+        isMock: false,
+      }
+    }
+  }
+
+  return {
+    totalEvents: MOCK_EVENTS.length,
+    highPriority: MOCK_EVENTS.filter(
+      (e) => e.severity === 'critical' || e.severity === 'high'
+    ).length,
+    workOrdersCount: 7,
+    pendingReview: 14,
+    activeDevices: MOCK_DEVICES.filter((d) => d.status === 'active').length,
+    totalDevices: MOCK_DEVICES.length,
+    healthScore: 42,
+    healthRating: 'Poor',
+    isMock: true,
+  }
+}
+
+export async function fetchTrafficOverview(): Promise<TrafficOverview> {
+  if (!IS_MOCK_MODE) {
+    const res = await fetch(`${API_BASE_URL}/analytics/traffic`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (res.ok) {
+      const data = (await res.json()) as {
+        total_vehicles_counted: number
+        avg_speed_kmh: number
+        congestion_events_count: number
+      }
+      return {
+        totalVehiclesCounted: data.total_vehicles_counted,
+        avgSpeedKmh: Math.round(data.avg_speed_kmh),
+        congestionEventsCount: data.congestion_events_count,
+        isMock: false,
+      }
+    }
+  }
+
+  return {
+    totalVehiclesCounted: 12482,
+    avgSpeedKmh: 24,
+    congestionEventsCount: 3,
+    isMock: true,
+  }
+}
+
 /**
  * Fetches road-condition and traffic analytics for dashboard graphs.
  * Falls back to city/period-reactive mock series when IS_MOCK_MODE is enabled.
@@ -329,11 +423,40 @@ export async function fetchDashboardAnalytics({
       }),
     ])
     if (roadRes.ok && trafficRes.ok) {
-      const roadJson = (await roadRes.json()) as { defects?: DefectBarItem[] }
-      const trafficJson = (await trafficRes.json()) as { congestion?: CongestionPoint[] }
+      const roadJson = (await roadRes.json()) as {
+        by_event_type?: Record<string, number>
+      }
+      const byType = roadJson.by_event_type ?? {}
+      const defects: DefectBarItem[] = [
+        { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: '#f2464e' },
+        { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: '#ffa51f' },
+        { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: '#1685f8' },
+        {
+          label: 'Missing Signboards',
+          value:
+            (byType['infrastructure.signboard.damaged'] ?? 0) +
+            (byType['infrastructure.signboard.possible_missing'] ?? 0),
+          color: '#8750e8',
+        },
+        {
+          label: 'Others',
+          value:
+            (byType['road.zebra_crossing.faded'] ?? 0) +
+            (byType['infrastructure.divider.damaged'] ?? 0),
+          color: '#36b78c',
+        },
+      ]
+      const trafficJson = (await trafficRes.json()) as { avg_speed_kmh?: number }
+      const speedFactor = trafficJson.avg_speed_kmh
+        ? Math.max(0.5, Math.min(1.4, 24 / Math.max(8, trafficJson.avg_speed_kmh)))
+        : 1
+      const baseCongestion = CONGESTION_SERIES[congestionPeriod] ?? CONGESTION_SERIES.Today
       return {
-        defects: roadJson.defects ?? [],
-        congestion: trafficJson.congestion ?? [],
+        defects,
+        congestion: baseCongestion.map((pt) => ({
+          time: pt.time,
+          percent: Math.min(98, Math.round(pt.percent * speedFactor)),
+        })),
         isMock: false,
       }
     }

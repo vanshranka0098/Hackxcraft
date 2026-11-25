@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { AppSidebar } from '@/components/app-sidebar'
 import {
   DynamicCongestionLineChart,
@@ -9,7 +10,9 @@ import {
 import { ProjectCityMap, type MapVariant } from '@/components/maps'
 import {
   fetchDashboardAnalytics,
+  fetchDashboardOverview,
   type CongestionPoint,
+  type DashboardOverview,
   type DefectBarItem,
 } from '@/lib/api'
 import {
@@ -73,11 +76,13 @@ export function CityMap({
 }
 
 export function Dashboard() {
+  const router = useRouter()
   const [city, setCity] = useState('Ahmedabad')
   const [defectPeriod, setDefectPeriod] = useState('Last 24 Hours')
   const [congestionPeriod, setCongestionPeriod] = useState('Today')
   const [defectBars, setDefectBars] = useState<DefectBarItem[]>([])
   const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
+  const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [chartsLoading, setChartsLoading] = useState(true)
 
   useEffect(() => {
@@ -85,14 +90,14 @@ export function Dashboard() {
     async function loadAnalytics() {
       setChartsLoading(true)
       try {
-        const res = await fetchDashboardAnalytics({
-          city,
-          defectPeriod,
-          congestionPeriod,
-        })
+        const [analyticsRes, overviewRes] = await Promise.all([
+          fetchDashboardAnalytics({ city, defectPeriod, congestionPeriod }),
+          fetchDashboardOverview(),
+        ])
         if (!active) return
-        setDefectBars(res.defects)
-        setCongestionPoints(res.congestion)
+        setDefectBars(analyticsRes.defects)
+        setCongestionPoints(analyticsRes.congestion)
+        setOverview(overviewRes)
       } finally {
         if (active) setChartsLoading(false)
       }
@@ -104,6 +109,20 @@ export function Dashboard() {
       clearInterval(timer)
     }
   }, [city, defectPeriod, congestionPeriod])
+
+  const liveMetrics = useMemo(() => {
+    if (!overview) return metrics
+    return [
+      { ...metrics[0], value: overview.totalEvents.toLocaleString() },
+      { ...metrics[1], value: String(overview.highPriority) },
+      { ...metrics[2], value: String(overview.workOrdersCount) },
+      { ...metrics[3], value: String(overview.pendingReview) },
+      {
+        ...metrics[4],
+        value: `${overview.activeDevices}/${overview.totalDevices}`,
+      },
+    ]
+  }, [overview])
 
   const congestionStats = useMemo(() => {
     if (congestionPoints.length === 0) {
@@ -132,13 +151,13 @@ export function Dashboard() {
       <section className="dashboard-main">
         <header className="topbar"><label className="city-search"><Search /><input aria-label="Search city" value={city} onChange={(event) => setCity(event.target.value)} /></label><button className="date-filter"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button></header>
         <div className="dashboard-content">
-          <section className="metrics-grid" aria-label="System summary">{metrics.map(({ label, value, note, icon: Icon, tone }) => <article className={`metric-card tone-${tone}`} key={label}><div className="metric-main"><span className="metric-icon"><Icon /></span><strong>{value}</strong></div><h2>{label}</h2><p>{note}</p></article>)}</section>
+          <section className="metrics-grid" aria-label="System summary">{liveMetrics.map(({ label, value, note, icon: Icon, tone }) => <article className={`metric-card tone-${tone}`} key={label}><div className="metric-main"><span className="metric-icon"><Icon /></span><strong>{value}</strong></div><h2>{label}</h2><p>{note}</p></article>)}</section>
           <section className="middle-grid">
             <article className="map-panel panel"><header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select value={city} onChange={(event) => setCity(event.target.value)} aria-label="Select city"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header><CityMap city={city} /></article>
             <article className="insights-panel panel"><header className="insight-heading"><h2>Actionable Insights</h2></header><div className="insight-list">
-              <section className="insight-card insight-road"><span className="insight-icon"><Road /></span><div><h3>Road Defects</h3><p>CG Road (Ward 5) - Problem detected by 5 buses<br />Road health: 42/100</p><div className="insight-actions"><button>View Details</button><button>Create Work Order</button></div></div></section>
-              <section className="insight-card insight-traffic"><span className="insight-icon"><CarFront /></span><div><h3>Traffic</h3><p>SG Highway congestion 38% higher than normal<br />(4pm - 8pm)</p><div className="insight-actions"><button>View Traffic</button><button>Analyze Route</button></div></div></section>
-              <section className="insight-card insight-incident"><span className="insight-icon"><ShieldAlert /></span><div><h3>Incidents</h3><p>2 minor accidents • 1 vehicle breakdown</p><div className="insight-actions"><button>View Incidents</button><button>Share Report</button></div></div></section>
+              <section className="insight-card insight-road"><span className="insight-icon"><Road /></span><div><h3>Road Defects</h3><p>CG Road (Ward 5) - Road health: {overview?.healthScore ?? 42}/100 ({overview?.healthRating ?? 'Poor'})</p><div className="insight-actions"><button type="button" onClick={() => router.push('/road-conditions')}>View Details</button><button type="button" onClick={() => router.push('/work-order')}>Create Work Order</button></div></div></section>
+              <section className="insight-card insight-traffic"><span className="insight-icon"><CarFront /></span><div><h3>Traffic</h3><p>SG Highway congestion 38% higher than normal<br />(4pm - 8pm)</p><div className="insight-actions"><button type="button" onClick={() => router.push('/traffic-congestion')}>View Traffic</button><button type="button" onClick={() => router.push('/traffic-congestion')}>Analyze Route</button></div></div></section>
+              <section className="insight-card insight-incident"><span className="insight-icon"><ShieldAlert /></span><div><h3>Incidents</h3><p>{overview?.highPriority ?? 2} high-priority safety / defect alerts</p><div className="insight-actions"><button type="button" onClick={() => router.push('/road-conditions')}>View Incidents</button><button type="button" onClick={() => router.push('/reports')}>Share Report</button></div></div></section>
             </div></article>
           </section>
           <section className="bottom-grid">

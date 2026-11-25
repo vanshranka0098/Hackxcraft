@@ -15,7 +15,12 @@ import {
 import { AppSidebar } from '@/components/app-sidebar'
 import { DynamicCongestionLineChart } from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
-import { fetchDashboardAnalytics, type CongestionPoint } from '@/lib/api'
+import {
+  fetchDashboardAnalytics,
+  fetchTrafficOverview,
+  type CongestionPoint,
+  type TrafficOverview,
+} from '@/lib/api'
 
 const corridors = [
   { id: '1.', road: 'AB, Gandhird., 1', time: 56, severity: 'High' },
@@ -57,16 +62,19 @@ export function TrafficCongestionPage() {
   const [layersEnabled, setLayersEnabled] = useState<Record<LayerKey, boolean>>({ heatmap: true, congestion: true, density: true, buses: true })
   const [chartPeriod, setChartPeriod] = useState('Today')
   const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
+  const [trafficOverview, setTrafficOverview] = useState<TrafficOverview | null>(null)
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
     let active = true
     async function load() {
-      const res = await fetchDashboardAnalytics({
-        city,
-        congestionPeriod: chartPeriod,
-      })
-      if (active) setCongestionPoints(res.congestion)
+      const [analyticsRes, overviewRes] = await Promise.all([
+        fetchDashboardAnalytics({ city, congestionPeriod: chartPeriod }),
+        fetchTrafficOverview(),
+      ])
+      if (!active) return
+      setCongestionPoints(analyticsRes.congestion)
+      setTrafficOverview(overviewRes)
     }
     load()
     const timer = setInterval(load, 10_000)
@@ -129,9 +137,9 @@ export function TrafficCongestionPage() {
             <aside className="traffic-side-column">
               <article className="traffic-stats-panel panel">
                 <h2>Traffic Overview</h2>
-                <div className="traffic-stat"><div><span>Total Vehicles Detected</span><strong>12,482</strong></div><span className="trend trend-up"><ArrowUp />8%</span></div>
-                <div className="traffic-stat"><div><span>Avg. Speed</span><strong>24 km/h</strong></div><span className="trend trend-down"><ArrowDown />16%</span></div>
-                <div className="traffic-stat"><div><span>Avg. Delay</span><strong>+17 min</strong></div><span className="trend trend-down"><ArrowDown />2%</span></div>
+                <div className="traffic-stat"><div><span>Total Vehicles Detected</span><strong>{(trafficOverview?.totalVehiclesCounted ?? 12482).toLocaleString()}</strong></div><span className="trend trend-up"><ArrowUp />8%</span></div>
+                <div className="traffic-stat"><div><span>Avg. Speed</span><strong>{trafficOverview?.avgSpeedKmh ?? 24} km/h</strong></div><span className="trend trend-down"><ArrowDown />16%</span></div>
+                <div className="traffic-stat"><div><span>Congestion Events</span><strong>{trafficOverview?.congestionEventsCount ?? 3}</strong></div><span className="trend trend-down"><ArrowDown />2%</span></div>
               </article>
             </aside>
           </section>
