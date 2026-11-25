@@ -28,6 +28,192 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.2: Traffic & Safety Detector
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/models/traffic-safety/detector.py` (`TrafficSafetyDetector`, `TRAFFIC_SAFETY_CLASS_MAP`) subclassing `YOLODetector` to map COCO classes (`0: pedestrian`, `2: car`, `3: motorcycle`, `5: bus`, `7: truck`), exclude unsupported classes, and return ByteTrack-compatible `Detection` objects.
+  - Exported module symbols via `edge-ai/models/traffic-safety/__init__.py`.
+  - Added 5 unit tests in `edge-ai/tests/test_traffic_safety_detector.py` using mocked YOLO predictions and synthetic frames (no weights downloaded, no training performed) verifying COCO class mapping, unsupported class exclusion, confidence filtering, empty/invalid frames, camera/timestamp preservation, and direct compatibility with `ByteTracker.update()`.
+- **Files Changed**:
+  - `edge-ai/models/traffic-safety/detector.py` (Created)
+  - `edge-ai/models/traffic-safety/__init__.py` (Created)
+  - `edge-ai/tests/test_traffic_safety_detector.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 83 tests executed, 83 PASSED (0 failures, 0 errors, 0.173s).
+- **Pending Tasks**:
+  - Milestone 3, Task 3.3: Road Defect Detector (`edge-ai/models/road-defects/detector.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.1: Base Inference Engine & YOLO Abstract Wrapper
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/inference/base_detector.py` (`BaseDetector`, `DetectorConfig`, `InferenceError`, `ModelLoadError`, `DependencyUnavailableError`, `validate_frame_array`) providing a standardized model loading, frame validation, confidence/class filtering, and context-manager lifecycle interface.
+  - Implemented `edge-ai/inference/yolo_detector.py` (`YOLODetector`) wrapping Ultralytics YOLO behind `BaseDetector` with local-path-only loading (automatic weight downloads disabled), lazy `ultralytics` import, dependency injection (`model_factory`), bounding-box clipping/normalization, and empty prediction handling. No model weights were downloaded and no training was performed.
+  - Updated `edge-ai/inference/__init__.py` to export inference engine and wrapper classes cleanly.
+  - Added 9 unit tests in `edge-ai/tests/test_inference_wrapper.py` covering abstract base behavior, config validation, missing weights, missing `ultralytics` dependency, mocked YOLO inference and `Detection` conversion, empty predictions, invalid frames, and confidence/class filtering.
+- **Files Changed**:
+  - `edge-ai/inference/base_detector.py` (Created)
+  - `edge-ai/inference/yolo_detector.py` (Created)
+  - `edge-ai/inference/__init__.py` (Updated)
+  - `edge-ai/tests/test_inference_wrapper.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 78 tests executed, 78 PASSED (0 failures, 0 errors, 0.118s).
+- **Pending Tasks**:
+  - Milestone 3, Task 3.2: Traffic & Safety Detector (`edge-ai/models/traffic-safety/detector.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 2, Task 2.3: Event Rules & Cooldown Engine
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/event-generator/rules.py` (`EventRuleEngine`, `ClassRuleConfig`, `RuleEngineConfig`, `DEFAULT_CLASS_RULES`) evaluating tracked/untracked `Detection` objects against configurable per-class confidence thresholds, supported class mappings, and per-camera cooldown timers.
+  - Reused `EventBuilder` and `EventValidator` directly to produce contract-compliant API v1.0.0 event envelopes without duplicating validation logic or inventing `track_id`s.
+  - Exported rule engine symbols via `edge-ai/event-generator/__init__.py`.
+  - Added 8 unit tests in `edge-ai/tests/test_event_rules.py` covering supported event generation, low-confidence rejection, unsupported class rejection, duplicate suppression and cooldown expiry, per-camera cooldown isolation, empty detections, missing `track_id` handling, and state reset.
+- **Files Changed**:
+  - `edge-ai/event-generator/rules.py` (Created)
+  - `edge-ai/event-generator/__init__.py` (Updated)
+  - `edge-ai/tests/test_event_rules.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 69 tests executed, 69 PASSED (0 failures, 0 errors, 0.115s).
+- **Pending Tasks**:
+  - Milestone 3, Task 3.1: Base Inference Engine & YOLO Abstract Wrapper (`edge-ai/common/base_model.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 2, Task 2.2: ByteTrack Multi-Object Tracking Integration
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/tracking/kalman.py` (`KalmanBoxTracker`) providing an 8-state constant-velocity Kalman filter (`[cx, cy, aspect_ratio, height, vx, vy, va, vh]`) using NumPy.
+  - Implemented `edge-ai/tracking/tracker.py` (`ByteTracker`, `MultiCameraTracker`, `TrackerConfig`, `TrackState`) implementing two-stage ByteTrack association (high-confidence IoU matching + low-confidence occlusion recovery) via `scipy.optimize.linear_sum_assignment`, class-aware matching, track buffer expiration, per-camera state isolation, and strict `track_id=None` for unassociated detections.
+  - Exported public tracking symbols via `edge-ai/tracking/__init__.py`.
+  - Added 7 unit tests in `edge-ai/tests/test_tracker.py` covering ID assignment/maintenance, multi-object/multi-class tracking, low-confidence recovery without fabricated IDs, empty lists and buffer expiry, state reset, multi-camera isolation, and invalid input handling.
+- **Files Changed**:
+  - `edge-ai/tracking/kalman.py` (Created)
+  - `edge-ai/tracking/tracker.py` (Created)
+  - `edge-ai/tracking/__init__.py` (Updated)
+  - `edge-ai/tests/test_tracker.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 61 tests executed, 61 PASSED (0 failures, 0 errors, 0.118s).
+- **Pending Tasks**:
+  - Milestone 2, Task 2.3: Event Rules & Cooldown Engine (`edge-ai/event-generator/rules.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 2, Task 2.1: Stream Manager & Frame Router
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/inference/stream_manager.py` (`FrameData`, `VideoStreamManager`) supporting local video files, OpenCV camera indices, and RTSP streams with configurable `frame_skip`, monotonic zero-based `frame_number`, UTC ISO-8601 timestamps, graceful unavailable-source handling, and deterministic `release()` cleanup.
+  - Implemented `edge-ai/inference/frame_router.py` (`FrameRouter`, `DEFAULT_CAMERA_ROUTES`) mapping `CAM-FRONT`, `CAM-REAR`, and `CAM-SIDE` to their respective AI module identifiers.
+  - Exported public symbols via `edge-ai/inference/__init__.py`.
+  - Added 7 unit tests in `edge-ai/tests/test_stream_manager.py` covering real temporary AVI video file reading, mock camera frame skipping, frame numbering, metadata validation, invalid sources, mid-stream read errors, resource cleanup, and frame routing.
+- **Files Changed**:
+  - `edge-ai/inference/stream_manager.py` (Created)
+  - `edge-ai/inference/frame_router.py` (Created)
+  - `edge-ai/inference/__init__.py` (Updated)
+  - `edge-ai/tests/test_stream_manager.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 54 tests executed, 54 PASSED (0 failures, 0 errors, 0.259s).
+- **Pending Tasks**:
+  - Milestone 2, Task 2.2: ByteTrack Multi-Object Tracking Integration (`edge-ai/tracking/tracker.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 1, Task 1.4: GPS & Sensor Reader
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/gps/nmea_parser.py` (`GPSReading`, `parse_nmea_sentence`, `verify_checksum`, `nmea_coord_to_decimal`, `knots_to_kmh`) supporting `$GPRMC`, `$GNRMC`, `$GPGGA`, and `$GNGGA` sentences with NMEA XOR checksum verification, DDMM.MMMM/DDDMM.MMMM decimal conversion, knots-to-km/h conversion, coordinate range validation, and UTC timestamp extraction.
+  - Implemented `edge-ai/gps/reader.py` (`BaseGPSReader`, `MockFileGPSReader`, `SerialGPSReader`) supporting local NMEA file replay (with optional looping) and serial GPS hardware (with `pyserial` as an optional dependency and graceful `None` fallback on missing driver, missing fix, or device disconnect).
+  - Exported public GPS symbols via `edge-ai/gps/__init__.py`.
+  - Added 11 unit tests in `edge-ai/tests/test_gps.py` covering RMC/GGA parsing, coordinate/speed conversions, invalid sentences, missing fixes, out-of-range coordinates, mock file replay, and serial disconnect/failure handling.
+- **Files Changed**:
+  - `edge-ai/gps/nmea_parser.py` (Created)
+  - `edge-ai/gps/reader.py` (Created)
+  - `edge-ai/gps/__init__.py` (Updated)
+  - `edge-ai/tests/test_gps.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 47 tests executed, 47 PASSED (0 failures, 0 errors, 0.118s).
+- **Pending Tasks**:
+  - Milestone 2, Task 2.1: Stream Manager & Frame Router (`edge-ai/inference/preprocessor.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 1, Task 1.3: Durable SQLite Outbox Queue
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/storage/migrations.py` creating the `events_outbox` table (aligned with `HO-003` and `SYSTEM_ARCHITECTURE.md` Section 3.6) with WAL journal mode and `(state, next_retry_at, created_at)` index.
+  - Implemented `edge-ai/storage/outbox.py` (`SQLiteOutbox`, `OutboxState`, `OutboxRecord`, `OutboxError`) with explicit `BEGIN IMMEDIATE` transactions, duplicate `event_id` prevention, batch retrieval, `pending -> in_flight -> acknowledged` / `retry` / `dead_letter` transitions, exponential retry backoff, and crash recovery (`recover_in_flight`).
+  - Exported public storage symbols via `edge-ai/storage/__init__.py`.
+  - Added 10 unit tests in `edge-ai/tests/test_outbox.py` using temporary SQLite databases covering persistence across reopens, duplicate rejection, state transitions, retry backoff, dead-lettering, batch limits, `in_flight` recovery, and transaction rollback.
+- **Files Changed**:
+  - `edge-ai/storage/migrations.py` (Created)
+  - `edge-ai/storage/outbox.py` (Created)
+  - `edge-ai/storage/__init__.py` (Updated)
+  - `edge-ai/tests/test_outbox.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 36 tests executed, 36 PASSED (0 failures, 0 errors, 0.285s).
+- **Pending Tasks**:
+  - Milestone 1, Task 1.4: GPS & Sensor Reader (`edge-ai/gps/reader.py`).
+- **Handoffs Created / Updated**:
+  - `HO-003` (Edge SQLite outbox schema and state transitions implemented; ready for sync worker integration).
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 1, Task 1.2: Event Builder & API Contract v1.0.0 Validator
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/event-generator/validator.py` using Pydantic schemas (`EventEnvelopeSchema`, `DeviceSchema`, `SourceSchema`, `LocationSchema`, `BBoxSchema`, `DetectionSchema`, `EvidenceSchema`, `PrivacySchema`) enforcing all `docs/API_CONTRACT.md` v1.0.0 rules, UTC `Z` timestamps, UUIDv4 IDs, module-to-event-type mapping, and normalized bbox bounds.
+  - Implemented `edge-ai/event-generator/builder.py` (`EventBuilder`, `DeviceInfo`, `SourceInfo`, `LocationInfo`, `EvidenceInfo`, `PrivacyInfo`, `format_utc_timestamp`) to construct and validate event envelopes from `Detection` objects and optional GPS coordinates.
+  - Exported public symbols via `edge-ai/event-generator/__init__.py`.
+  - Added 10 unit tests in `edge-ai/tests/test_event_builder.py` using synthetic fixtures covering all 4 modules, missing fields, invalid timestamps, invalid event types/module mismatches, invalid payload values, and optional/null GPS.
+- **Files Changed**:
+  - `edge-ai/event-generator/validator.py` (Created)
+  - `edge-ai/event-generator/builder.py` (Created)
+  - `edge-ai/event-generator/__init__.py` (Updated)
+  - `edge-ai/tests/test_event_builder.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 26 tests executed, 26 PASSED (0 failures, 0 errors, 0.004s).
+- **Pending Tasks**:
+  - Milestone 1, Task 1.3: Durable SQLite Outbox Queue (`edge-ai/storage/outbox.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 1, Task 1.1: Foundational Data Structures & Geometry Utilities
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `BBox` dataclass in `edge-ai/common/bbox.py` supporting `(x1, y1, x2, y2)` corner representations, `width`, `height`, `area`, `center`, `aspect_ratio`, `iou()`, boundary clipping, coordinate normalization/denormalization, and bidirectional transforms between full frames and cropped ROIs.
+  - Implemented `Detection` dataclass in `edge-ai/common/types.py` holding `class_id`, `class_name`, `confidence`, `bounding_box`, `camera_id`, `timestamp` (UTC ISO-8601), `detection_id`, and `track_id`, with strict contract validation and serialization conforming to `docs/API_CONTRACT.md` Section 3.5.
+  - Exported `BBox` and `Detection` via `edge-ai/common/__init__.py`.
+  - Added full unit test suites in `edge-ai/tests/test_bbox.py` (10 tests) and `edge-ai/tests/test_detection.py` (6 tests).
+- **Files Changed**:
+  - `edge-ai/common/bbox.py` (Created)
+  - `edge-ai/common/types.py` (Created)
+  - `edge-ai/common/__init__.py` (Updated)
+  - `edge-ai/tests/test_bbox.py` (Created)
+  - `edge-ai/tests/test_detection.py` (Created)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 16 tests executed, 16 PASSED (0 failures, 0 errors, 0.001s).
+- **Pending Tasks**:
+  - Milestone 1, Task 1.2: Event Builder & Contract v1.0.0 Validator (`edge-ai/event-generator/builder.py`).
+- **Handoffs Created / Updated**:
+  - None (Milestone 1, Task 1.2 will satisfy `HO-001` test fixtures).
+- **Commit Reference**: Pending
+
 ### [2026-11-25] AGI / Backend & Integration Engineer — Team Workflow & Documentation Setup
 - **Role**: AGI / Backend & Integration Engineer
 - **Completed Work**:
