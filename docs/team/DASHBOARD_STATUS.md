@@ -45,26 +45,27 @@ The dashboard depends on the following endpoints specified in `docs/API_CONTRACT
 
 | Data Domain | Current Source | Mock Flag | Planned Real Source |
 |---|---|---|---|
-| Event Stream | None | N/A | `GET /api/v1/events` |
-| Map Markers | None | N/A | PostGIS spatial queries |
-| Device Health | None | N/A | `GET /api/v1/devices` |
-| Evidence Snapshots | None | N/A | Object storage / MinIO URL |
+| Event Stream | `MOCK_EVENTS` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` (`MOCK DATA MODE` badge + console warning) | `GET /api/v1/events` |
+| Map Markers | `MOCK_EVENTS` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` | PostGIS spatial queries |
+| Device Health | `MOCK_DEVICES` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` | `GET /api/v1/devices` |
+| Evidence Snapshots | None (`metadata only` in mock fixtures) | `IS_MOCK_MODE` | Object storage / MinIO URL |
 
 ---
 
 ## 4. Frontend Technology Stack & Tooling
 
-- **Core Framework**: React 18+ with TypeScript
-- **Build Tool**: Vite
-- **Mapping Library**: Leaflet (`react-leaflet`) or MapLibre GL
-- **State Management**: TanStack Query (React Query) for server state; Zustand for local UI filters
-- **Styling**: Tailwind CSS
-- **Charts / Analytics**: Recharts or Chart.js
+- **Core Framework**: React 18 (`^18.3.1`) with TypeScript (`^5.6.3`)
+- **Build Tool**: Vite (`^6.0.3`)
+- **Mapping Library**: Leaflet (`^1.9.4`) + `react-leaflet` (`^4.2.1`) with OpenStreetMap tiles
+- **State Management**: TanStack Query (`^5.62.0`) for server state & polling; Zustand (`^5.0.2`) for local UI filters
+- **Styling**: Tailwind CSS (`^3.4.16`) + `lucide-react` icons
+- **Charts / Analytics**: Recharts (`^2.14.1`)
+- **Routing**: `react-router-dom` (`^7.0.2`)
 
 ---
 
 ## 5. Active Blockers & Next Actions
 
-1. **Bootstrap Project**: Initialize `package.json`, Vite configuration, TypeScript configs, and Tailwind setup in `frontend/`.
-2. **Type Generation**: Build `frontend/src/types/event.ts` mirroring `docs/API_CONTRACT.md`.
-3. **Contract Coordination**: Submit Handoff `HO-002` to Backend role for `/api/v1/events` response format confirmation.
+1. **Backend Integration (`HO-002`)**: Waiting on FastAPI endpoints (`/api/v1/events`, `/api/v1/devices`, `/api/v1/analytics/*`) to switch `VITE_USE_MOCK_DATA=false`.
+2. **Dashboard Page Composition**: `MapPage`, `AnalyticsPage`, and `DevicesPage` currently render only their map components (`OperationsMap`, `AnalyticsMap`, `FleetMap`) so the dashboard team can compose `FilterPanel`, `EventFeedList`, `EventDetailsModal`, `TrafficAnalyticsPanel`, and `FleetStatusPanel` around them.
+3. **Automated Tests**: Add Vitest + React Testing Library unit/component tests.

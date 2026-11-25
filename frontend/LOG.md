@@ -146,11 +146,11 @@ All API requests and TypeScript models must conform to [`docs/API_CONTRACT.md`](
 
 ---
 
-## 7. Local Setup (Pending Bootstrap)
+## 7. Local Setup
 
-*To be filled in once `package.json` and Vite configuration are initialized:*
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev     # Starts Vite dev server at http://localhost:5173 (MOCK DATA MODE by default)
+npm run build   # Type-checks (tsc -b) and builds production bundle
 ```
