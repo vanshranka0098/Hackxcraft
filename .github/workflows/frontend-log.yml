@@ -13,7 +13,15 @@ permissions:
 
 jobs:
   update-frontend-log:
-    if: "!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]'"
+    if: >-
+      !contains(github.event.head_commit.message, '[skip ci]') &&
+      github.actor != 'github-actions[bot]' &&
+      (
+        github.ref_name == 'kshitij' ||
+        startsWith(github.ref_name, 'feature/frontend') ||
+        contains(github.event.head_commit.message, '(frontend)') ||
+        contains(github.event.head_commit.message, '[dashboard]')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

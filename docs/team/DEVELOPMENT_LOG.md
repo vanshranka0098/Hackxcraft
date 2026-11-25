@@ -32,7 +32,7 @@ This document tracks all completed engineering work, file modifications, test ex
 - **Role**: Dashboard Engineer
 - **Completed Work**:
   - Created `frontend/LOG.md` documenting the current `frontend/` baseline, planned tech stack, API contract dependencies, and a two-developer file-ownership and session-logging protocol to prevent merge conflicts.
-  - Added `.github/workflows/frontend-log.yml` to automatically append pushed `frontend/` commits and changed files to `frontend/LOG.md`.
+  - Added `.github/workflows/frontend-log.yml` to automatically append pushed `frontend/` commits and changed files to `frontend/LOG.md` when pushed by a Dashboard Engineer (`kshitij`, `feature/frontend*`, or `(frontend)` / `[dashboard]` commits).
 - **Files Changed**:
   - `frontend/LOG.md` (Created)
   - `.github/workflows/frontend-log.yml` (Created)

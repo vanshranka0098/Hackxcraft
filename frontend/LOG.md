@@ -72,7 +72,7 @@ Before finishing your turn/PR:
 2. Update [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md) if any feature status changed.
 3. Append a session summary to [`docs/team/DEVELOPMENT_LOG.md`](../docs/team/DEVELOPMENT_LOG.md).
 
-> **Automated Push Logging:** Any push to any branch that modifies files in `frontend/` automatically triggers [`.github/workflows/frontend-log.yml`](../.github/workflows/frontend-log.yml), which records the pushed commits and changed files into Section 5 below.
+> **Automated Push Logging:** Any Dashboard Engineer push (changes in `frontend/` on `kshitij`, `feature/frontend*`, or with `(frontend)` / `[dashboard]` in the commit message) automatically triggers [`.github/workflows/frontend-log.yml`](../.github/workflows/frontend-log.yml), which records the pushed commits and changed files into Section 5 below.
 
 ---
 
