@@ -5,6 +5,8 @@
 **Last Updated:** 2026-11-25  
 **Current Baseline:** Architecture & Directory Skeleton Initialized (No UI components, HTML, or package.json yet)
 
+> **Multi-Developer Coordination:** Two developers share `frontend/`. All AI agents **must** read [`frontend/LOG.md`](../../frontend/LOG.md) before editing any file in `frontend/` and update it at the end of each session.
+
 ---
 
 ## 1. Feature Implementation Status

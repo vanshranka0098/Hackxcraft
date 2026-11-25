@@ -1,0 +1,109 @@
+name: Update Frontend Log on Push
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feature/frontend*"
+      - "feature/frontend/**"
+    paths:
+      - "frontend/**"
+      - "!frontend/LOG.md"
+
+permissions:
+  contents: write
+
+jobs:
+  update-frontend-log:
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]'"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Append pushed changes to frontend/LOG.md
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          log_path = Path("frontend/LOG.md")
+          if not log_path.exists():
+              print("frontend/LOG.md not found; skipping.")
+              raise SystemExit(0)
+
+          before = os.environ["BEFORE_SHA"]
+          after = os.environ["AFTER_SHA"]
+          branch = os.environ["BRANCH_NAME"]
+          actor = os.environ["ACTOR"]
+
+          def run_git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          zero_sha = "0" * 40
+          if before == zero_sha or not before:
+              # New branch or single commit push: inspect just the head commit
+              rev_range = f"{after}^..{after}"
+              try:
+                  run_git("rev-parse", f"{after}^")
+              except subprocess.CalledProcessError:
+                  rev_range = after
+          else:
+              rev_range = f"{before}..{after}"
+
+          commits_raw = run_git(
+              "log", "--no-merges", "--format=%h | %an | %s", rev_range, "--", "frontend/", ":!frontend/LOG.md"
+          )
+          files_raw = run_git(
+              "diff", "--name-status", rev_range, "--", "frontend/", ":!frontend/LOG.md"
+          ) if ".." in rev_range else run_git(
+              "diff-tree", "--no-commit-id", "--name-status", "-r", rev_range, "--", "frontend/", ":!frontend/LOG.md"
+          )
+
+          if not commits_raw and not files_raw:
+              print("No non-LOG.md frontend changes found; skipping.")
+              raise SystemExit(0)
+
+          timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+          commit_lines = "\n".join(f"  - `{line}`" for line in commits_raw.splitlines() if line.strip()) or "  - `(no non-merge commits)`"
+          file_lines = "\n".join(f"  - `{line}`" for line in files_raw.splitlines() if line.strip()) or "  - `(none)`"
+
+          entry = (
+              f"\n### [{timestamp}] Auto-Log — Push to `{branch}` by @{actor}\n"
+              f"- **Commits**:\n{commit_lines}\n"
+              f"- **Frontend Files Changed**:\n{file_lines}\n"
+          )
+
+          content = log_path.read_text(encoding="utf-8")
+          marker = "## 5. Session Activity Log (Frontend)"
+          if marker in content:
+              content = content.replace(marker, f"{marker}\n{entry}", 1)
+          else:
+              content = content.rstrip() + f"\n\n{marker}\n{entry}"
+
+          log_path.write_text(content, encoding="utf-8")
+          print("Updated frontend/LOG.md")
+          EOF
+
+      - name: Commit and push updated frontend/LOG.md
+        run: |
+          if git diff --quiet frontend/LOG.md; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/LOG.md
+          git commit -m "docs(frontend): auto-update frontend/LOG.md from push [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"

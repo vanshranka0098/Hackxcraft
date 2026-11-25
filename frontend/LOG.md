@@ -1,0 +1,122 @@
+# MargDarshak — Frontend Dashboard Log & Coordination (`frontend/LOG.md`)
+
+Municipal GIS dashboard for the **MargDarshak** mobile urban intelligence platform. Built with **React 18+**, **TypeScript**, **Vite**, and **Tailwind CSS** to visualize road defects, traffic analytics, roadside infrastructure alerts, and fleet device health from the FastAPI backend.
+
+> **MANDATORY FOR ALL AI AGENTS & DEVELOPERS:** Always read `frontend/LOG.md` (this file), [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md), and [`docs/team/DEVELOPMENT_LOG.md`](../docs/team/DEVELOPMENT_LOG.md) **before** making any edits in `frontend/`. Two developers share this module — follow Section 3 to avoid merge conflicts.
+
+---
+
+## 1. Current State (What Has Happened So Far)
+
+- **2026-11-24**: Repository initialized with `frontend/src/` directory skeleton (`assets/`, `components/`, `hooks/`, `layouts/`, `pages/`, `services/`, `types/`, `utils/`), each containing `.gitkeep`.
+- **2026-11-25**: Team governance (`AGENTS.md`, `GEMINI.md`) and [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md) created.
+- **2026-11-25**: Created `frontend/LOG.md` coordination & activity log for multi-developer collaboration.
+- **Not yet created**: `package.json`, Vite/TypeScript/Tailwind config, `index.html`, TypeScript event types, API service layer, and UI components.
+
+---
+
+## 2. Planned Tech Stack & Structure
+
+Defined in [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md):
+- **Framework**: React 18+ with TypeScript, bundled with Vite
+- **Styling**: Tailwind CSS
+- **Map**: Leaflet (`react-leaflet`) or MapLibre GL
+- **State**: TanStack Query (server state) + Zustand (UI/filter state)
+- **Charts**: Recharts or Chart.js
+
+```text
+frontend/
+├── README.md                 # This file (module guide + 2-dev coordination log)
+└── src/
+    ├── assets/               # Static images, icons, styles
+    ├── components/           # Reusable UI components (map, feed, filters, modals)
+    ├── hooks/                # Custom React hooks (queries, polling/WebSocket)
+    ├── layouts/              # App shell, navigation, sidebar
+    ├── pages/                # Route-level pages (GIS Map, Analytics, Fleet Status)
+    ├── services/             # Encapsulated API client consuming /api/v1/*
+    ├── types/                # TypeScript interfaces matching docs/API_CONTRACT.md v1.0.0
+    └── utils/                # Pure formatting and helper functions
+```
+
+---
+
+## 3. Two-Developer Coordination (Merge Conflict Prevention)
+
+Because two people (and their AI agents) are working on `frontend/` in parallel, follow these rules strictly:
+
+### A. Before Starting Any Task
+1. **Sync first**: Run `git pull` on your base branch (`develop` or `main` as configured) and inspect `git status`.
+2. **Check active claims**: Look at the **Active Work & Ownership** table below so you do not edit a file another developer is actively changing.
+3. **Use separate branches**: Never commit directly to `main` or `develop`. Use descriptive branches:
+   - `feature/frontend-<dev-or-feature>` (e.g., `feature/frontend-gis-map`, `feature/frontend-analytics`)
+   - `bugfix/frontend-<short-issue>`
+
+### B. File Ownership & Conflict-Free Split
+Keep work separated by **feature files** and avoid concurrent edits to shared entry/config files:
+
+| Area | Files / Directories | Rule |
+|---|---|---|
+| **Bootstrap & Shared Config** | `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/main.tsx`, `src/App.tsx`, `src/layouts/` | **One person bootstraps and merges first.** Once merged, both developers pull before branching feature work. Avoid editing `App.tsx` or `package.json` simultaneously. |
+| **Shared Types & API Client** | `src/types/event.ts`, `src/services/api.ts` | Align on [`docs/API_CONTRACT.md`](../docs/API_CONTRACT.md). Only modify when adding new endpoints/types, and announce changes in the log below. |
+| **Developer 1 (Suggested Split)** | `src/pages/MapPage.tsx`, `src/components/map/*`, `src/components/feed/*` | GIS map markers/clusters, live event feed. |
+| **Developer 2 (Suggested Split)** | `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx`, `src/components/filters/*`, `src/components/EventDetailsModal.tsx`, `src/components/charts/*` | Filter panel, event detail modal, traffic/hotspot analytics, fleet/device health. |
+
+> **Tip for `src/App.tsx` routes & `package.json`:** If you need a new route or npm package, check if the other developer is also modifying `App.tsx` or `package.json`, merge small PRs frequently, and keep route/page components in separate files under `src/pages/` and `src/components/`.
+
+### C. After Completing Any Session (Mandatory for Agents)
+Before finishing your turn/PR:
+1. Update the **Active Work & Ownership** table and **Session Activity Log** below with:
+   - Who worked (Developer 1 / Developer 2), branch name, and date.
+   - Files created or modified.
+   - What is done vs. pending/mocked.
+2. Update [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md) if any feature status changed.
+3. Append a session summary to [`docs/team/DEVELOPMENT_LOG.md`](../docs/team/DEVELOPMENT_LOG.md).
+
+> **Automated Push Logging:** Any push to `main`, `develop`, or `feature/frontend*` that modifies files in `frontend/` automatically triggers [`.github/workflows/frontend-log.yml`](../.github/workflows/frontend-log.yml), which records the pushed commits and changed files into Section 5 below.
+
+---
+
+## 4. Active Work & Ownership
+
+| Feature / Task | Owner | Branch | Files Touched | Status |
+|---|---|---|---|---|
+| Project Bootstrap (Vite, TS, Tailwind, `package.json`) | *Unassigned* | — | — | `NOT_STARTED` |
+| TypeScript Types (`src/types/event.ts`) | *Unassigned* | — | — | `NOT_STARTED` |
+| API Service Layer (`src/services/`) | *Unassigned* | — | — | `NOT_STARTED` |
+| GIS Map View & Live Event Feed | *Unassigned* | — | — | `NOT_STARTED` |
+| Filter Panel & Event Details Modal | *Unassigned* | — | — | `NOT_STARTED` |
+| Traffic Analytics & Fleet Device Status | *Unassigned* | — | — | `NOT_STARTED` |
+
+---
+
+## 5. Session Activity Log (Frontend)
+
+### [2026-11-25] Dashboard Engineer — Added `frontend/LOG.md`
+- **Action**: Created `frontend/LOG.md` with current baseline, 2-developer file-ownership rules, and shared activity log so both team members' agents stay synchronized.
+- **Files Changed**: `frontend/LOG.md`, `docs/team/DASHBOARD_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
+- **Next**: One developer should bootstrap Vite + React + TypeScript + Tailwind (`package.json`, `tsconfig.json`, `vite.config.ts`, `src/types/event.ts`) and merge before both developers branch into parallel UI features.
+
+---
+
+## 6. Input Data & API Contracts
+
+All API requests and TypeScript models must conform to [`docs/API_CONTRACT.md`](../docs/API_CONTRACT.md) (Schema `1.0.0`):
+- `GET /api/v1/events` — Paginated event envelopes with filters (`event_type`, `severity`, `bus_id`, `from_time`, `to_time`)
+- `GET /api/v1/events/{event_id}` — Single event details, detections, and evidence references
+- `GET /api/v1/devices` — Bus/edge device health and last-seen status
+- `GET /api/v1/analytics/traffic` — Traffic counts and density estimates
+- `GET /api/v1/analytics/hotspots` — Spatial clusters
+- `GET /api/v1/analytics/road-condition` — Road defect summaries
+
+**Mock Data Rule (from `AGENTS.md`):** Never silently treat mock data as production backend integration. Clearly flag any temporary mock data in UI and code until the FastAPI endpoints are live.
+
+---
+
+## 7. Local Setup (Pending Bootstrap)
+
+*To be filled in once `package.json` and Vite configuration are initialized:*
+```bash
+cd frontend
+npm install
+npm run dev
+```
