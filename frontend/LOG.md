@@ -11,7 +11,7 @@ Municipal GIS dashboard for the **MargDarshak** mobile urban intelligence platfo
 - **2026-11-24**: Repository initialized with `frontend/src/` directory skeleton (`assets/`, `components/`, `hooks/`, `layouts/`, `pages/`, `services/`, `types/`, `utils/`), each containing `.gitkeep`.
 - **2026-11-25**: Team governance (`AGENTS.md`, `GEMINI.md`) and [`docs/team/DASHBOARD_STATUS.md`](../docs/team/DASHBOARD_STATUS.md) created.
 - **2026-11-25**: Created `frontend/LOG.md` coordination & activity log for multi-developer collaboration.
-- **Not yet created**: `package.json`, Vite/TypeScript/Tailwind config, `index.html`, TypeScript event types, API service layer, and UI components.
+- **2026-11-25**: Bootstrapped Vite + React 18 + TypeScript + Tailwind CSS (`package.json`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `src/types/event.ts`, `src/services/api.ts`, `src/hooks/useFilterStore.ts`, `src/layouts/DashboardLayout.tsx`, `src/pages/MapPage.tsx`, `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx`). Mock data mode is explicitly flagged via `IS_MOCK_MODE` until backend APIs are live.
 
 ---
 
@@ -80,16 +80,21 @@ Before finishing your turn/PR:
 
 | Feature / Task | Owner | Branch | Files Touched | Status |
 |---|---|---|---|---|
-| Project Bootstrap (Vite, TS, Tailwind, `package.json`) | *Unassigned* | — | — | `NOT_STARTED` |
-| TypeScript Types (`src/types/event.ts`) | *Unassigned* | — | — | `NOT_STARTED` |
-| API Service Layer (`src/services/`) | *Unassigned* | — | — | `NOT_STARTED` |
-| GIS Map View & Live Event Feed | *Unassigned* | — | — | `NOT_STARTED` |
-| Filter Panel & Event Details Modal | *Unassigned* | — | — | `NOT_STARTED` |
-| Traffic Analytics & Fleet Device Status | *Unassigned* | — | — | `NOT_STARTED` |
+| Project Bootstrap (Vite, TS, Tailwind, `package.json`) | Kshitij | `kshitij` | `package.json`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `src/App.tsx`, `src/layouts/DashboardLayout.tsx` | `DONE` |
+| TypeScript Types (`src/types/event.ts`) | Kshitij | `kshitij` | `src/types/event.ts` | `DONE` |
+| API Service Layer (`src/services/`) | Kshitij | `kshitij` | `src/services/api.ts` (mock mode flagged) | `DONE (MOCK)` |
+| GIS Map View & Live Event Feed | *Unassigned* | — | `src/pages/MapPage.tsx` (starter) | `IN_PROGRESS` |
+| Filter Panel & Event Details Modal | *Unassigned* | — | `src/hooks/useFilterStore.ts` (starter) | `NOT_STARTED` |
+| Traffic Analytics & Fleet Device Status | *Unassigned* | — | `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx` (starters) | `IN_PROGRESS` |
 
 ---
 
 ## 5. Session Activity Log (Frontend)
+
+### [2026-11-25] Dashboard Engineer — Bootstrapped `frontend/` React + TypeScript + Tailwind App
+- **Action**: Initialized Vite, React 18, TypeScript, Tailwind CSS, TanStack Query, Zustand, Leaflet (`react-leaflet`), and Recharts; created contract types (`src/types/event.ts`), encapsulated API client with explicit `IS_MOCK_MODE` flag (`src/services/api.ts`), Zustand filter store (`src/hooks/useFilterStore.ts`), app layout (`src/layouts/DashboardLayout.tsx`), and starter pages (`MapPage`, `AnalyticsPage`, `DevicesPage`).
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+- **Next**: Both developers can now branch off `kshitij` (once merged/pulled) to build out Map/Feed vs. Filters/Modal/Analytics/Devices in parallel.
 
 ### [2026-11-25] Dashboard Engineer — Added `frontend/LOG.md`
 - **Action**: Created `frontend/LOG.md` with current baseline, 2-developer file-ownership rules, and shared activity log so both team members' agents stay synchronized.

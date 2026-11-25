@@ -33,16 +33,21 @@ This document tracks all completed engineering work, file modifications, test ex
 - **Completed Work**:
   - Created `frontend/LOG.md` documenting the current `frontend/` baseline, planned tech stack, API contract dependencies, and a two-developer file-ownership and session-logging protocol to prevent merge conflicts.
   - Added `.github/workflows/frontend-log.yml` to automatically append pushed `frontend/` commits and changed files to `frontend/LOG.md` when pushed by a Dashboard Engineer (`kshitij`, `feature/frontend*`, or `(frontend)` / `[dashboard]` commits).
+  - Bootstrapped `frontend/` with Vite, React 18, TypeScript, Tailwind CSS, TanStack Query, Zustand, Leaflet (`react-leaflet`), and Recharts (`npm run build` verified).
+  - Created `frontend/src/types/event.ts` matching `docs/API_CONTRACT.md` v1.0.0 and `frontend/src/services/api.ts` with explicit `IS_MOCK_MODE` flagging.
 - **Files Changed**:
-  - `frontend/LOG.md` (Created)
+  - `frontend/LOG.md` (Created & Updated)
   - `.github/workflows/frontend-log.yml` (Created)
+  - `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tsconfig.json`, `frontend/tailwind.config.js`, `frontend/postcss.config.js`, `frontend/index.html` (Created)
+  - `frontend/src/*` (`main.tsx`, `App.tsx`, `index.css`, `vite-env.d.ts`, `types/event.ts`, `services/api.ts`, `hooks/useFilterStore.ts`, `layouts/DashboardLayout.tsx`, `pages/MapPage.tsx`, `pages/AnalyticsPage.tsx`, `pages/DevicesPage.tsx`) (Created)
   - `docs/team/DASHBOARD_STATUS.md` (Updated)
   - `docs/team/DEVELOPMENT_LOG.md` (Updated)
 - **Tests Actually Executed & Results**:
-  - `git status` -> Verified `frontend/LOG.md`, `.github/workflows/frontend-log.yml`, `docs/team/DASHBOARD_STATUS.md`, and `docs/team/DEVELOPMENT_LOG.md` modified.
+  - `npm run build` (`tsc -b && vite build`) in `frontend/` -> PASS (`dist/` built cleanly in 5.64s).
+  - `git status` -> Verified expected files only.
 - **Pending Tasks**:
-  - Bootstrap Vite + React + TypeScript + Tailwind in `frontend/`.
-  - Create `frontend/src/types/event.ts` aligned with `docs/API_CONTRACT.md` v1.0.0.
+  - Build Filter Panel UI and Event Details Modal.
+  - Expand `AnalyticsPage` with Recharts visualizations and `MapPage` with clustering/layers.
 - **Handoffs Created / Updated**: None.
 - **Commit Reference**: Pending
 

@@ -3,7 +3,7 @@
 **Role Owner:** Dashboard Engineer  
 **Target Module:** `frontend/`  
 **Last Updated:** 2026-11-25  
-**Current Baseline:** Architecture & Directory Skeleton Initialized (No UI components, HTML, or package.json yet)
+**Current Baseline:** Vite + React 18 + TypeScript + Tailwind CSS bootstrapped (`npm run build` passing, running in flagged `IS_MOCK_MODE`)
 
 > **Multi-Developer Coordination:** Two developers share `frontend/`. All AI agents **must** read [`frontend/LOG.md`](../../frontend/LOG.md) before editing any file in `frontend/` and update it at the end of each session.
 
@@ -13,14 +13,14 @@
 
 | Feature Area | Components / Directory | Description | Status | Integration Status |
 |---|---|---|---|---|
-| **GIS Map View** | `frontend/src/pages/`, `components/` | Interactive map rendering event markers, clusters, and road status | `NOT_STARTED` | No Backend API |
-| **Event Live Feed** | `frontend/src/components/` | Real-time incident & defect table with severity badges | `NOT_STARTED` | No Backend API |
-| **Filter Panel** | `frontend/src/components/` | Filters for event type, date/time range, confidence, severity, bus ID | `NOT_STARTED` | Standalone UI |
+| **GIS Map View** | `frontend/src/pages/MapPage.tsx` | Interactive Leaflet map rendering event markers | `IN_PROGRESS` | Mock Data Flagged |
+| **Event Live Feed** | `frontend/src/pages/MapPage.tsx` | Starter event feed list with severity & confidence | `IN_PROGRESS` | Mock Data Flagged |
+| **Filter Panel** | `frontend/src/hooks/useFilterStore.ts` | Zustand filter state ready; UI panel pending | `NOT_STARTED` | Standalone UI |
 | **Event Details Modal** | `frontend/src/components/` | Detailed view: bounding boxes, telemetry, GPS quality, snapshot | `NOT_STARTED` | No Backend API |
-| **Traffic Analytics** | `frontend/src/pages/` | Traffic density charts, vehicle category breakdown, hotspot views | `NOT_STARTED` | No Backend API |
-| **Fleet / Device Status** | `frontend/src/pages/` | On-bus device list, last-seen timestamps, queue sync status | `NOT_STARTED` | No Backend API |
-| **API Client Service** | `frontend/src/services/` | Centralized Axios / Fetch service layer consuming backend routes | `NOT_STARTED` | No Backend API |
-| **TypeScript Types** | `frontend/src/types/` | Data contracts reflecting `docs/API_CONTRACT.md` v1.0.0 | `NOT_STARTED` | Schema aligned |
+| **Traffic Analytics** | `frontend/src/pages/AnalyticsPage.tsx` | Placeholder page ready for Recharts visualizations | `IN_PROGRESS` | No Backend API |
+| **Fleet / Device Status** | `frontend/src/pages/DevicesPage.tsx` | Starter device table consuming `fetchDevices()` | `IN_PROGRESS` | Mock Data Flagged |
+| **API Client Service** | `frontend/src/services/api.ts` | Centralized Fetch service layer with `IS_MOCK_MODE` flag | `IMPLEMENTED` | Mock Data Flagged |
+| **TypeScript Types** | `frontend/src/types/event.ts` | Data contracts reflecting `docs/API_CONTRACT.md` v1.0.0 | `IMPLEMENTED` | Schema aligned |
 
 ---
 
