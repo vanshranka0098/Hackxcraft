@@ -34,6 +34,7 @@ This document tracks all completed engineering work, file modifications, test ex
   - Created `frontend/LOG.md` documenting the current `frontend/` baseline, planned tech stack, API contract dependencies, and a two-developer file-ownership and session-logging protocol to prevent merge conflicts.
   - Added `.github/workflows/frontend-log.yml` to automatically append pushed `frontend/` commits and changed files to `frontend/LOG.md` when pushed by a Dashboard Engineer (`kshitij`, `feature/frontend*`, or `(frontend)` / `[dashboard]` commits).
   - Bootstrapped `frontend/` with Vite, React 18, TypeScript, Tailwind CSS, TanStack Query, Zustand, Leaflet (`react-leaflet`), and Recharts (`npm run build` verified).
+  - Built modular `FilterPanel` (`src/components/filters/FilterPanel.tsx`) and extended `useFilterStore` / `api.ts` / `DashboardMapPanel` with `from_time` and `to_time` filtering.
   - Built modular GIS map & live feed (`src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx`) with OpenStreetMap tiles, zoom-aware clustering, severity colors, module layer toggles, live polling, and optional bus/camera preview layer.
 - **Files Changed**:
   - `frontend/LOG.md` (Created & Updated)

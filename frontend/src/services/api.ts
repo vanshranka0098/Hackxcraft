@@ -273,6 +273,12 @@ export async function fetchEvents(
       ) {
         return false;
       }
+      if (filters.from_time && new Date(ev.event_time) < new Date(filters.from_time)) {
+        return false;
+      }
+      if (filters.to_time && new Date(ev.event_time) > new Date(filters.to_time)) {
+        return false;
+      }
       return true;
     });
 

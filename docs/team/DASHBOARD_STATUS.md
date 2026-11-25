@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | **GIS Map View** | `frontend/src/components/map/`, `MapPage.tsx` | Modular Leaflet map with clustering, module layers, severity colors, live sync, and bus/camera layer | `IMPLEMENTED` | Mock Data Flagged |
 | **Event Live Feed** | `frontend/src/components/feed/EventFeedList.tsx` | Live event feed synced with map selection and GPS-unavailable badges | `IMPLEMENTED` | Mock Data Flagged |
-| **Filter Panel** | `frontend/src/hooks/useFilterStore.ts` | Zustand filter state ready; UI panel pending | `NOT_STARTED` | Standalone UI |
+| **Filter Panel** | `frontend/src/components/filters/FilterPanel.tsx`, `useFilterStore.ts` | Filters for event type, date/time range, confidence, severity, bus ID | `IMPLEMENTED` | Standalone UI |
 | **Event Details Modal** | `frontend/src/components/` | Detailed view: bounding boxes, telemetry, GPS quality, snapshot | `NOT_STARTED` | No Backend API |
 | **Traffic Analytics** | `frontend/src/pages/AnalyticsPage.tsx` | Placeholder page ready for Recharts visualizations | `IN_PROGRESS` | No Backend API |
 | **Fleet / Device Status** | `frontend/src/pages/DevicesPage.tsx` | Starter device table consuming `fetchDevices()` | `IN_PROGRESS` | Mock Data Flagged |

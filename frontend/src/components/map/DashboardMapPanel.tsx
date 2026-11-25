@@ -53,7 +53,8 @@ export function DashboardMapPanel({
   className = 'h-full min-h-[400px] w-full',
 }: DashboardMapPanelProps) {
   const presetConfig = MAP_PRESETS[preset];
-  const { eventType, severity, busId, minConfidence } = useFilterStore();
+  const { eventType, severity, busId, minConfidence, fromTime, toTime } =
+    useFilterStore();
 
   const [internalSelected, setInternalSelected] = useState<EventEnvelope | null>(null);
   const [visibleModules, setVisibleModules] = useState<Record<ModuleName, boolean>>({
@@ -90,6 +91,8 @@ export function DashboardMapPanel({
       severity: severity || undefined,
       bus_id: busId || undefined,
       min_confidence: minConfidence || undefined,
+      from_time: fromTime || undefined,
+      to_time: toTime || undefined,
     },
     liveEnabled: livePolling && shouldRenderEvents && externalEvents === undefined,
   });

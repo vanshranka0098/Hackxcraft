@@ -84,12 +84,16 @@ Before finishing your turn/PR:
 | TypeScript Types (`src/types/event.ts`) | Kshitij | `kshitij` | `src/types/event.ts` | `DONE` |
 | API Service Layer (`src/services/`) | Kshitij | `kshitij` | `src/services/api.ts` (mock mode flagged) | `DONE (MOCK)` |
 | GIS Map View & Live Event Feed | Kshitij | `kshitij` | `src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx` | `IMPLEMENTED (MOCK)` |
-| Filter Panel & Event Details Modal | *Unassigned* | — | `src/hooks/useFilterStore.ts` (starter) | `NOT_STARTED` |
+| Filter Panel & Event Details Modal | Kshitij | `kshitij` | `src/components/filters/FilterPanel.tsx`, `src/components/filters/index.ts`, `src/hooks/useFilterStore.ts` | `IN_PROGRESS` (FilterPanel DONE) |
 | Traffic Analytics & Fleet Device Status | *Unassigned* | — | `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx` (starters) | `IN_PROGRESS` |
 
 ---
 
 ## 5. Session Activity Log (Frontend)
+
+### [2026-11-25] Dashboard Engineer — Modular `FilterPanel` Component
+- **Action**: Built `src/components/filters/FilterPanel.tsx` + `index.ts` (filtering by `event_type`, `severity`, `bus_id`, `min_confidence`, `from_time`, `to_time`, with reset & active count) and wired `fromTime`/`toTime` into `useFilterStore`, `api.ts`, and `DashboardMapPanel`. Kept dashboard pages map-only so `FilterPanel` can be dropped into any page layout.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
 
 ### [2026-11-25] Dashboard Engineer — Map-Only Pages Ready for Dashboard Integration
 - **Action**: Simplified `MapPage.tsx`, `AnalyticsPage.tsx`, and `DevicesPage.tsx` to render only their dedicated map components (`OperationsMap`, `AnalyticsMap`, `FleetMap`), removing non-map tables/feed panels so the dashboard team can compose their own UI around the maps without conflicts.
