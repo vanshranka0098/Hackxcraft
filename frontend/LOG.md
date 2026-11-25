@@ -91,6 +91,14 @@ Before finishing your turn/PR:
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-25] Dashboard Engineer — Dynamic Data-Driven Graphs in `frontend/dashboard/`
+- **Action**: Replaced all hardcoded SVG/static charts in `frontend/dashboard/` with dynamic components (`components/charts/DynamicCharts.tsx`) powered by `fetchDashboardAnalytics()` (`lib/api.ts`) and live filters (`dashboard.tsx` Defects Bar & Congestion Line charts, `road-conditions-page.tsx` Defect Donut chart, `traffic-congestion-page.tsx` Congestion Line chart). Charts load on mount, refresh every 10s, and react to city/period/filter changes.
+- **Verification**: `npm run build` in `frontend/dashboard/` verified.
+
+### [2026-11-25] Dashboard Engineer — Renamed `frontend/projectbroad/` to `frontend/dashboard/` & Integrated Leaflet GIS Maps
+- **Action**: Renamed `frontend/projectbroad/` to `frontend/dashboard/` (`package.json` name `margdarshak-dashboard`) and replaced the static SVG `CityMap` in `frontend/dashboard/components/dashboard.tsx` with a real SSR-safe Leaflet + OpenStreetMap component (`components/maps/LeafletCityMap.tsx` + `components/maps/index.tsx`), backed by `lib/event-types.ts` and `lib/api.ts` (`IS_MOCK_MODE` flagged). Wired city flying (`Ahmedabad`, `Surat`, `Vadodara`), zoom-aware clustering, live buses/cameras, and per-page map variants (`operations`, `road-conditions`, `traffic-congestion`).
+- **Verification**: `npm run build` in `frontend/dashboard/` verified.
+
 ### [2026-11-25 15:40 UTC] Auto-Log — Push to `vansh` by @vanshranka0098
 - **Commits**:
   - `528889e | vanshranka0098 | feat(frontend): add projectbroad municipal dashboard Next.js app`

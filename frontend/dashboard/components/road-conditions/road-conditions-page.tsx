@@ -18,6 +18,10 @@ import {
   Zap,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import {
+  DynamicDefectDonutChart,
+  type DonutSlice,
+} from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
 
 type Defect = {
@@ -95,6 +99,23 @@ export function RoadConditionsPage() {
       && (statusFilter === 'All' || defect.status === statusFilter)
   }), [appliedFilters, searchTerm, statusFilter])
 
+  const defectSlices: DonutSlice[] = useMemo(() => {
+    const total = visibleDefects.length
+    const palette = [
+      { key: 'Pothole', label: 'Pothole', color: '#2862e9' },
+      { key: 'Crack', label: 'Crack', color: '#ff9c13' },
+      { key: 'Waterlogging', label: 'Waterlogging', color: '#f34b12' },
+      { key: 'Signboards', label: 'Sign Missing', color: '#e448a0' },
+      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: '#11abc3' },
+      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: '#8650ec' },
+    ]
+    return palette.map((item) => {
+      const count = visibleDefects.filter((d) => d.type === item.key).length
+      const percent = total > 0 ? Math.round((count / total) * 100) : 0
+      return { label: item.label, count, percent, color: item.color }
+    })
+  }, [visibleDefects])
+
   function updateFilter(key: keyof Filters, value: string) {
     setFilters((current) => ({ ...current, [key]: value }))
   }
@@ -145,10 +166,7 @@ export function RoadConditionsPage() {
 
             <article className="defect-chart-panel panel">
               <h2>Defects by Type</h2>
-              <div className="donut-content">
-                <div className="defect-donut" role="img" aria-label="Defect distribution: potholes 48 percent, cracks 21 percent, waterlogging 11 percent, sign missing 8 percent, zebra crossing 7 percent, missing or broken dividers 5 percent"><span /></div>
-                <ul className="donut-legend">{defectTypes.map(({ label, value, color }) => <li key={label}><i style={{ backgroundColor: color }} /><span>{label}</span><strong>{value}</strong></li>)}</ul>
-              </div>
+              <DynamicDefectDonutChart slices={defectSlices} />
             </article>
           </section>
 

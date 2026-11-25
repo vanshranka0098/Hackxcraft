@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -13,7 +13,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DynamicCongestionLineChart } from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
+import { fetchDashboardAnalytics, type CongestionPoint } from '@/lib/api'
 
 const corridors = [
   { id: '1.', road: 'AB, Gandhird., 1', time: 56, severity: 'High' },
@@ -50,10 +52,29 @@ const initialFilters: TrafficFilters = {
 }
 
 export function TrafficCongestionPage() {
+  const [city, setCity] = useState('Ahmedabad')
   const [filters, setFilters] = useState<TrafficFilters>(initialFilters)
   const [layersEnabled, setLayersEnabled] = useState<Record<LayerKey, boolean>>({ heatmap: true, congestion: true, density: true, buses: true })
   const [chartPeriod, setChartPeriod] = useState('Today')
+  const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const res = await fetchDashboardAnalytics({
+        city,
+        congestionPeriod: chartPeriod,
+      })
+      if (active) setCongestionPoints(res.congestion)
+    }
+    load()
+    const timer = setInterval(load, 10_000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [city, chartPeriod])
 
   function updateFilter(key: keyof TrafficFilters, value: string) {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -85,10 +106,20 @@ export function TrafficCongestionPage() {
               <article className="traffic-map-panel panel">
               <header className="traffic-map-heading">
                 <div className="traffic-map-title"><MapPin /><h1>Live City Map</h1></div>
-                <div className="traffic-map-actions"><span className="live-status"><i />Live</span><select aria-label="Map city" defaultValue="Ahmedabad"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div>
+                <div className="traffic-map-actions"><span className="live-status"><i />Live</span><select aria-label="Map city" value={city} onChange={(event) => setCity(event.target.value)}><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div>
               </header>
               <div className={`traffic-map-wrap ${layersEnabled.heatmap ? 'has-heatmap' : ''} ${layersEnabled.congestion ? '' : 'hide-traffic-congestion'} ${layersEnabled.density ? '' : 'hide-traffic-density'} ${layersEnabled.buses ? '' : 'hide-traffic-buses'}`}>
-                <CityMap compact traffic />
+                <CityMap
+                  city={city}
+                  compact
+                  traffic
+                  showBuses={layersEnabled.buses}
+                  showEvents={
+                    layersEnabled.heatmap ||
+                    layersEnabled.congestion ||
+                    layersEnabled.density
+                  }
+                />
                 <div className="traffic-map-callout"><div className="callout-thumbnail"><CarFront /></div><div><strong>Traffic Congestion</strong><span><i />Location: MG Road, near L.K. College, Ahmedabad</span><span>Congestion Level: <b>High</b></span><span>Avg. Speed: <b>12 km/h</b></span><small>Last Updated: Apr 25, 2026&nbsp; 12:45 PM</small><div className="callout-actions"><button type="button" onClick={() => setNotice('Showing live details for the selected traffic segment.')}>View Details</button><button type="button" onClick={() => setNotice('Live congestion status is up to date.')}>Locate Track Status</button></div></div></div>
                 <fieldset className="map-layer-controls"><legend><Layers /> Map Layers</legend>{layers.map(({ id, label, color }) => <label key={id}><input type="checkbox" checked={layersEnabled[id]} onChange={() => toggleLayer(id)} /><span>{label}</span><i style={{ backgroundColor: color }} /></label>)}</fieldset>
                 {layersEnabled.heatmap && <div className="heatmap-scale"><span>Traffic Congestion</span><div /><footer><span>Low</span><span>Moderate</span><span>High</span></footer></div>}
@@ -113,7 +144,7 @@ export function TrafficCongestionPage() {
 
             <article className="traffic-chart-panel panel">
               <header className="traffic-chart-heading"><div><span className="chart-car-icon"><CarFront /></span><div><h2>Congestion by Time of Day</h2><p>Average congestion level (%) across the city</p></div></div><label><CalendarDays /><select aria-label="Chart time period" value={chartPeriod} onChange={(event) => setChartPeriod(event.target.value)}><option>Today</option><option>This week</option><option>This month</option></select></label></header>
-              <div className="traffic-line-chart"><div className="traffic-chart-ticks"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><svg viewBox="0 0 460 175" preserveAspectRatio="none" role="img" aria-label="Congestion throughout the day: 22 percent at 6 AM, 78 percent at 9 AM, 54 percent at noon, 40 percent at 3 PM, 82 percent at 6 PM, and 50 percent at 9 PM"><defs><linearGradient id="traffic-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#ff5861" stopOpacity=".30"/><stop offset="100%" stopColor="#ff5861" stopOpacity=".025"/></linearGradient></defs><path className="traffic-chart-area" d="M26 146 C56 132 82 64 108 48 S160 82 188 96 S242 118 270 118 S326 43 352 40 S408 79 432 104 L432 160 L26 160Z" fill="url(#traffic-area)"/><path d="M26 146 C56 132 82 64 108 48 S160 82 188 96 S242 118 270 118 S326 43 352 40 S408 79 432 104" fill="none" stroke="#ff303b" strokeWidth="2.5" strokeLinecap="round"/>{chartPoints.map(({ x, y, label, time }) => <g key={time}><circle cx={x} cy={y} r="3.2" fill="#ff303b"/><text className="traffic-data-label" x={x} y={y - 8} textAnchor="middle">{label}</text></g>)}</svg><div className="traffic-chart-times">{chartPoints.map(({ time }) => <span key={time}>{time}</span>)}</div></div>
+              <DynamicCongestionLineChart points={congestionPoints} variant="traffic" />
               <div className="traffic-chart-stats"><div><i className="peak"><Zap /></i><span>Peak Congestion<strong>82% <small>(6 PM)</small></strong></span></div><div><i className="lowest"><ArrowDown /></i><span>Lowest Congestion<strong>22% <small>(6 AM)</small></strong></span></div><div><i className="average"><CarFront /></i><span>Average Congestion<strong>51% <small>(24h)</small></strong></span></div><div><i className="versus"><ArrowUp /></i><span>Vs. Previous Day<strong>+12% <small>(higher)</small></strong></span></div></div>
             </article>
           </section>

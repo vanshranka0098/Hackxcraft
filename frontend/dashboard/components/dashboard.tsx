@@ -1,0 +1,152 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { AppSidebar } from '@/components/app-sidebar'
+import {
+  DynamicCongestionLineChart,
+  DynamicDefectsBarChart,
+} from '@/components/charts/DynamicCharts'
+import { ProjectCityMap, type MapVariant } from '@/components/maps'
+import {
+  fetchDashboardAnalytics,
+  type CongestionPoint,
+  type DefectBarItem,
+} from '@/lib/api'
+import {
+  AlertTriangle,
+  CalendarDays,
+  CarFront,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  CloudOff,
+  MapPin,
+  Road,
+  Search,
+  Settings2,
+  ShieldAlert,
+  TrafficCone,
+  Waves,
+  Zap,
+} from 'lucide-react'
+
+const metrics = [
+  { label: 'Total Actions', value: '1,247', note: 'Task Volume Status', icon: ClipboardList, tone: 'blue' },
+  { label: 'High Priority', value: '3', note: 'Urgent Issues Flagged', icon: AlertTriangle, tone: 'red' },
+  { label: 'Runtime Actions', value: '7', note: 'Active System Processes', icon: Settings2, tone: 'indigo' },
+  { label: 'Pending Review', value: '14', note: 'Pending System Processes', icon: MoreIcon, tone: 'amber' },
+  { label: 'System Online', value: '42/50', note: 'Network Nodes Active', icon: CloudOff, tone: 'green' },
+]
+
+function MoreIcon({ className }: { className?: string }) {
+  return <span className={className} aria-hidden="true">•••</span>
+}
+
+export function CityMap({
+  city = 'Ahmedabad',
+  compact = false,
+  traffic = false,
+  showBuses,
+  showEvents,
+}: {
+  city?: string
+  compact?: boolean
+  traffic?: boolean
+  showBuses?: boolean
+  showEvents?: boolean
+}) {
+  const variant: MapVariant = traffic
+    ? 'traffic-congestion'
+    : compact
+      ? 'road-conditions'
+      : 'operations'
+
+  return (
+    <ProjectCityMap
+      city={city}
+      variant={variant}
+      compact={compact}
+      showBuses={showBuses}
+      showEvents={showEvents}
+    />
+  )
+}
+
+export function Dashboard() {
+  const [city, setCity] = useState('Ahmedabad')
+  const [defectPeriod, setDefectPeriod] = useState('Last 24 Hours')
+  const [congestionPeriod, setCongestionPeriod] = useState('Today')
+  const [defectBars, setDefectBars] = useState<DefectBarItem[]>([])
+  const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
+  const [chartsLoading, setChartsLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    async function loadAnalytics() {
+      setChartsLoading(true)
+      try {
+        const res = await fetchDashboardAnalytics({
+          city,
+          defectPeriod,
+          congestionPeriod,
+        })
+        if (!active) return
+        setDefectBars(res.defects)
+        setCongestionPoints(res.congestion)
+      } finally {
+        if (active) setChartsLoading(false)
+      }
+    }
+    loadAnalytics()
+    const timer = setInterval(loadAnalytics, 10_000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [city, defectPeriod, congestionPeriod])
+
+  const congestionStats = useMemo(() => {
+    if (congestionPoints.length === 0) {
+      return {
+        peak: { percent: 0, time: '—' },
+        lowest: { percent: 0, time: '—' },
+        avg: 0,
+      }
+    }
+    const peak = congestionPoints.reduce((a, b) => (b.percent > a.percent ? b : a))
+    const lowest = congestionPoints.reduce((a, b) => (b.percent < a.percent ? b : a))
+    const avg = Math.round(
+      congestionPoints.reduce((s, p) => s + p.percent, 0) / congestionPoints.length
+    )
+    return { peak, lowest, avg }
+  }, [congestionPoints])
+
+  const defectStatMap = useMemo(
+    () => Object.fromEntries(defectBars.map((b) => [b.label, b.value])),
+    [defectBars]
+  )
+
+  return (
+    <main className="dashboard-shell">
+      <AppSidebar activeItem="Dashboard" />
+      <section className="dashboard-main">
+        <header className="topbar"><label className="city-search"><Search /><input aria-label="Search city" value={city} onChange={(event) => setCity(event.target.value)} /></label><button className="date-filter"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button></header>
+        <div className="dashboard-content">
+          <section className="metrics-grid" aria-label="System summary">{metrics.map(({ label, value, note, icon: Icon, tone }) => <article className={`metric-card tone-${tone}`} key={label}><div className="metric-main"><span className="metric-icon"><Icon /></span><strong>{value}</strong></div><h2>{label}</h2><p>{note}</p></article>)}</section>
+          <section className="middle-grid">
+            <article className="map-panel panel"><header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select value={city} onChange={(event) => setCity(event.target.value)} aria-label="Select city"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header><CityMap city={city} /></article>
+            <article className="insights-panel panel"><header className="insight-heading"><h2>Actionable Insights</h2></header><div className="insight-list">
+              <section className="insight-card insight-road"><span className="insight-icon"><Road /></span><div><h3>Road Defects</h3><p>CG Road (Ward 5) - Problem detected by 5 buses<br />Road health: 42/100</p><div className="insight-actions"><button>View Details</button><button>Create Work Order</button></div></div></section>
+              <section className="insight-card insight-traffic"><span className="insight-icon"><CarFront /></span><div><h3>Traffic</h3><p>SG Highway congestion 38% higher than normal<br />(4pm - 8pm)</p><div className="insight-actions"><button>View Traffic</button><button>Analyze Route</button></div></div></section>
+              <section className="insight-card insight-incident"><span className="insight-icon"><ShieldAlert /></span><div><h3>Incidents</h3><p>2 minor accidents • 1 vehicle breakdown</p><div className="insight-actions"><button>View Incidents</button><button>Share Report</button></div></div></section>
+            </div></article>
+          </section>
+          <section className="bottom-grid">
+            <article className="chart-panel panel"><header className="chart-heading"><div><h2><TrafficCone />Defects by Type</h2><p>Total defects detected in the selected time period</p></div><select aria-label="Defect chart period" value={defectPeriod} onChange={(event) => setDefectPeriod(event.target.value)}><option>Last 24 Hours</option><option>Last 7 Days</option></select></header><DynamicDefectsBarChart bars={defectBars} loading={chartsLoading} /><div className="chart-stats"><span><i className="stat-red"><TrafficCone /></i><b>Potholes<strong>{defectStatMap['Potholes'] ?? 0}</strong></b></span><span><i className="stat-yellow"><Zap /></i><b>Cracks<strong>{defectStatMap['Cracks'] ?? 0}</strong></b></span><span><i className="stat-blue"><Waves /></i><b>Waterlogging<strong>{defectStatMap['Waterlogging'] ?? 0}</strong></b></span><span><i className="stat-purple"><TrafficCone /></i><b>Missing Signboards<strong>{defectStatMap['Missing Signboards'] ?? 0}</strong></b></span><span><i className="stat-green"><Check /></i><b>Others<strong>{defectStatMap['Others'] ?? 0}</strong></b></span></div></article>
+            <article className="chart-panel panel congestion-panel"><header className="chart-heading"><div><h2><CarFront />Congestion by Time of Day</h2><p>Average congestion level (%) across the city</p></div><select aria-label="Congestion chart period" value={congestionPeriod} onChange={(event) => setCongestionPeriod(event.target.value)}><option>Today</option><option>This week</option></select></header><DynamicCongestionLineChart points={congestionPoints} variant="dashboard" /><div className="chart-stats congestion-stats"><span><i className="stat-red"><CarFront /></i><b>Peak Congestion<strong>{congestionStats.peak.percent}% <small>({congestionStats.peak.time})</small></strong></b></span><span><i className="stat-blue"><CarFront /></i><b>Lowest Congestion<strong>{congestionStats.lowest.percent}% <small>({congestionStats.lowest.time})</small></strong></b></span><span><i className="stat-purple"><CarFront /></i><b>Average Congestion<strong>{congestionStats.avg}% <small>(24h)</small></strong></b></span><span><i className="stat-green"><Check /></i><b>Vs. Previous Day<strong>+12% <small>Higher</small></strong></b></span></div></article>
+          </section>
+        </div>
+      </section>
+    </main>
+  )
+}
