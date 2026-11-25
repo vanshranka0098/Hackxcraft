@@ -91,6 +91,10 @@ Before finishing your turn/PR:
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-25] Dashboard Engineer — Issue-Type Map Pointers & Legend (`LeafletCityMap`)
+- **Action**: Replaced generic dots with distinct issue-type pointers (`Road Defect`, `Waterlogging`, `Infrastructure`, `Traffic`, `Safety / Incident`, `ALPR`) with severity-colored border rings, an issue-type legend overlay, and expanded `MOCK_EVENTS` in `frontend/dashboard/lib/api.ts`.
+- **Verification**: `npm run build` in `frontend/dashboard/` verified.
+
 ### [2026-11-25] Dashboard Engineer — Dynamic Data-Driven Graphs in `frontend/dashboard/`
 - **Action**: Replaced all hardcoded SVG/static charts in `frontend/dashboard/` with dynamic components (`components/charts/DynamicCharts.tsx`) powered by `fetchDashboardAnalytics()` (`lib/api.ts`) and live filters (`dashboard.tsx` Defects Bar & Congestion Line charts, `road-conditions-page.tsx` Defect Donut chart, `traffic-congestion-page.tsx` Congestion Line chart). Charts load on mount, refresh every 10s, and react to city/period/filter changes.
 - **Verification**: `npm run build` in `frontend/dashboard/` verified.

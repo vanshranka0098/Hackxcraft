@@ -4,7 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { fetchDevices, fetchEvents, IS_MOCK_MODE } from '@/lib/api'
-import type { DeviceSummary, EventEnvelope, ModuleName, Severity } from '@/lib/event-types'
+import type {
+  DeviceSummary,
+  EventEnvelope,
+  EventType,
+  ModuleName,
+  Severity,
+} from '@/lib/event-types'
 
 export type MapVariant = 'operations' | 'road-conditions' | 'traffic-congestion'
 
@@ -23,12 +29,48 @@ const CITY_CENTERS: Record<string, [number, number]> = {
   Vadodara: [22.3072, 73.1812],
 }
 
-const SEVERITY_COLORS: Record<Severity, string> = {
+const SEVERITY_RING: Record<Severity, string> = {
   critical: '#ef4444',
   high: '#f97316',
   medium: '#eab308',
   low: '#3b82f6',
   info: '#64748b',
+}
+
+interface IssuePointerStyle {
+  symbol: string
+  bg: string
+  label: string
+}
+
+const ISSUE_POINTER_LEGEND: { key: string; symbol: string; bg: string; label: string }[] = [
+  { key: 'pothole', symbol: '▲', bg: '#f59e0b', label: 'Road Defect' },
+  { key: 'waterlogging', symbol: '💧', bg: '#0ea5e9', label: 'Waterlogging' },
+  { key: 'infrastructure', symbol: '⚑', bg: '#8b5cf6', label: 'Infrastructure' },
+  { key: 'traffic', symbol: '🚗', bg: '#f43f5e', label: 'Traffic' },
+  { key: 'incident', symbol: '!', bg: '#dc2626', label: 'Safety / Incident' },
+]
+
+function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
+  if (eventType === 'road.waterlogging.detected') {
+    return { symbol: '💧', bg: '#0ea5e9', label: 'Waterlogging' }
+  }
+  if (eventType.startsWith('road.')) {
+    return { symbol: '▲', bg: '#f59e0b', label: 'Road Defect' }
+  }
+  if (eventType.startsWith('infrastructure.')) {
+    return { symbol: '⚑', bg: '#8b5cf6', label: 'Infrastructure' }
+  }
+  if (
+    eventType === 'safety.pedestrian_crossing_risk' ||
+    eventType === 'incident.candidate'
+  ) {
+    return { symbol: '!', bg: '#dc2626', label: 'Safety / Incident' }
+  }
+  if (eventType === 'vehicle.plate.read') {
+    return { symbol: '◉', bg: '#6366f1', label: 'ALPR' }
+  }
+  return { symbol: '🚗', bg: '#f43f5e', label: 'Traffic' }
 }
 
 const VARIANT_MODULES: Record<MapVariant, ModuleName[]> = {
@@ -152,7 +194,7 @@ export function LeafletCityMap({
     return events.filter((ev) => allowed.includes(ev.source.module))
   }, [events, showEvents, variant])
 
-  // Render event clusters & live bus markers
+  // Render issue-type pointers, clusters & live bus markers
   useEffect(() => {
     const map = mapRef.current
     const group = layerGroupRef.current
@@ -164,17 +206,24 @@ export function LeafletCityMap({
     for (const cluster of clusters) {
       if (cluster.items.length === 1) {
         const ev = cluster.items[0]
-        const color = SEVERITY_COLORS[ev.severity]
-        const marker = L.circleMarker([cluster.lat, cluster.lng], {
-          radius: 8,
-          color: '#ffffff',
-          fillColor: color,
-          fillOpacity: 0.9,
-          weight: 2,
+        const pointer = getIssuePointerStyle(ev.event_type)
+        const ringColor = SEVERITY_RING[ev.severity]
+
+        const issueIcon = L.divIcon({
+          html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${pointer.bg};color:#fff;font-size:13px;font-weight:700;border:2.5px solid ${ringColor};box-shadow:0 2px 8px rgba(0,0,0,0.35);">${pointer.symbol}</div>`,
+          className: '',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
         })
+
+        const marker = L.marker([cluster.lat, cluster.lng], { icon: issueIcon })
+        const roadName =
+          typeof ev.attributes?.road_name === 'string'
+            ? `<br/>Location: ${ev.attributes.road_name}`
+            : ''
         marker.bindPopup(
-          `<div style="font-size:12px;line-height:1.4">
-            <strong>${ev.event_type}</strong><br/>
+          `<div style="font-size:12px;line-height:1.45">
+            <strong>${pointer.label}</strong> &middot; <code>${ev.event_type}</code>${roadName}<br/>
             Bus: ${ev.device.bus_id} &middot; Severity: <b>${ev.severity}</b><br/>
             Confidence: ${Math.round(ev.confidence * 100)}%
           </div>`
@@ -258,6 +307,48 @@ export function LeafletCityMap({
           MOCK DATA MODE
         </span>
       )}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 10,
+          left: 10,
+          zIndex: 500,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px',
+          background: 'rgba(255, 255, 255, 0.92)',
+          padding: '5px 10px',
+          borderRadius: '8px',
+          fontSize: '11px',
+          color: '#1e293b',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+        }}
+      >
+        {ISSUE_POINTER_LEGEND.map((item) => (
+          <span
+            key={item.key}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '16px',
+                height: '16px',
+                borderRadius: '9999px',
+                background: item.bg,
+                color: '#fff',
+                fontSize: '10px',
+                fontWeight: 700,
+              }}
+            >
+              {item.symbol}
+            </span>
+            {item.label}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
