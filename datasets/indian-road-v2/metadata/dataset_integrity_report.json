@@ -1,0 +1,35 @@
+{
+  "generated_utc": "2026-11-25T15:36:29.469213+00:00",
+  "v2_split_image_counts": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "audit_reference_counts": {
+    "phase1_2_images": 150,
+    "phase3_images": 200,
+    "total_audit_images": 350
+  },
+  "review_queue_summary": {
+    "total_flagged": 51,
+    "by_reason_prefix": {
+      "oversized_gt_box": 34,
+      "overlapping_gt_pair": 7,
+      "candidate_missing_gt_or_fp": 10
+    },
+    "all_status": "PENDING_HUMAN_REVIEW"
+  },
+  "integrity_checks": {
+    "sha256_cross_split_overlap": 0,
+    "dhash64_hamming_threshold": 2,
+    "sequence_isolation_enforced": true,
+    "schema_explicit_unknown_supported": true
+  },
+  "collection_targets": {
+    "longitudinal_crack_boxes": ">= 300",
+    "transverse_crack_boxes": ">= 200",
+    "alligator_crack_boxes": ">= 300",
+    "pothole_boxes": ">= 300",
+    "negative_image_ratio": "15-20%"
+  }
+}

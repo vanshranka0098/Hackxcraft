@@ -1,0 +1,2445 @@
+[
+  {
+    "queue_index": 0,
+    "image_filename": "India_001869.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "pothole",
+    "bbox_xyxy": "[47.0, 518.0, 673.0, 715.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.8% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_001869.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          47.0,
+          518.0,
+          673.0,
+          715.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.6653,
+        "xyxy": [
+          0.0,
+          540.1,
+          628.9,
+          682.7
+        ],
+        "max_iou": 0.6382
+      }
+    ]
+  },
+  {
+    "queue_index": 1,
+    "image_filename": "India_002480.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 473.0, 678.0, 655.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.8% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_002480.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          433.0,
+          446.0,
+          521.0,
+          635.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          473.0,
+          678.0,
+          655.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5301,
+        "xyxy": [
+          0.0,
+          467.4,
+          648.8,
+          658.0
+        ],
+        "max_iou": 0.9141
+      }
+    ]
+  },
+  {
+    "queue_index": 2,
+    "image_filename": "India_002666.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[38.0, 466.0, 669.0, 646.0]",
+    "reason_for_suspicion": "oversized_gt_box (21.9% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_002666.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          1.0,
+          590.0,
+          697.0,
+          712.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          38.0,
+          466.0,
+          669.0,
+          646.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5569,
+        "xyxy": [
+          2.2,
+          477.4,
+          708.4,
+          666.9
+        ],
+        "max_iou": 0.7544
+      }
+    ]
+  },
+  {
+    "queue_index": 3,
+    "image_filename": "India_003102.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[168.0, 272.0, 631.0, 520.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.1% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_003102.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          208.0,
+          224.0,
+          298.0,
+          391.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          168.0,
+          272.0,
+          631.0,
+          520.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.2875,
+        "xyxy": [
+          178.4,
+          218.5,
+          716.7,
+          522.3
+        ],
+        "max_iou": 0.6757
+      }
+    ]
+  },
+  {
+    "queue_index": 4,
+    "image_filename": "India_004060.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 520.0, 576.0, 706.0]",
+    "reason_for_suspicion": "oversized_gt_box (20.6% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004060.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          520.0,
+          576.0,
+          706.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5067,
+        "xyxy": [
+          18.8,
+          503.2,
+          696.2,
+          714.9
+        ],
+        "max_iou": 0.7064
+      }
+    ]
+  },
+  {
+    "queue_index": 5,
+    "image_filename": "India_004132.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "pothole",
+    "bbox_xyxy": "[92.0, 437.0, 706.0, 645.0]",
+    "reason_for_suspicion": "oversized_gt_box (24.6% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004132.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          235.0,
+          496.0,
+          493.0,
+          633.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          92.0,
+          437.0,
+          706.0,
+          645.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.628,
+        "xyxy": [
+          227.2,
+          463.8,
+          616.3,
+          635.1
+        ],
+        "max_iou": 0.5303
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.384,
+        "xyxy": [
+          89.3,
+          475.4,
+          257.0,
+          652.5
+        ],
+        "max_iou": 0.2162
+      }
+    ]
+  },
+  {
+    "queue_index": 6,
+    "image_filename": "India_004199.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[163.0, 500.0, 720.0, 700.0]",
+    "reason_for_suspicion": "oversized_gt_box (21.5% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004199.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          163.0,
+          500.0,
+          720.0,
+          700.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          289.0,
+          488.0,
+          360.0,
+          663.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          482.0,
+          492.0,
+          641.0,
+          680.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8544,
+        "xyxy": [
+          105.4,
+          482.5,
+          718.2,
+          671.6
+        ],
+        "max_iou": 0.7217
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.5649,
+        "xyxy": [
+          287.4,
+          471.3,
+          370.9,
+          661.1
+        ],
+        "max_iou": 0.7689
+      }
+    ]
+  },
+  {
+    "queue_index": 7,
+    "image_filename": "India_004274.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[18.0, 471.0, 516.0, 714.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004274.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          153.0,
+          530.0,
+          219.0,
+          581.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          1.0,
+          490.0,
+          61.0,
+          515.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          18.0,
+          471.0,
+          516.0,
+          714.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8466,
+        "xyxy": [
+          0.0,
+          496.1,
+          525.0,
+          684.0
+        ],
+        "max_iou": 0.7421
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.6112,
+        "xyxy": [
+          148.5,
+          522.1,
+          225.5,
+          581.1
+        ],
+        "max_iou": 0.7409
+      }
+    ]
+  },
+  {
+    "queue_index": 8,
+    "image_filename": "India_004293.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[8.0, 485.0, 720.0, 720.0]",
+    "reason_for_suspicion": "oversized_gt_box (32.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004293.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          8.0,
+          485.0,
+          720.0,
+          720.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          150.0,
+          377.0,
+          324.0,
+          711.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          334.0,
+          348.0,
+          490.0,
+          429.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7166,
+        "xyxy": [
+          0.0,
+          352.1,
+          718.3,
+          719.4
+        ],
+        "max_iou": 0.6291
+      }
+    ]
+  },
+  {
+    "queue_index": 9,
+    "image_filename": "India_004965.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 486.0, 690.0, 654.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_004965.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          486.0,
+          690.0,
+          654.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8742,
+        "xyxy": [
+          0.9,
+          477.8,
+          615.9,
+          652.9
+        ],
+        "max_iou": 0.8495
+      }
+    ]
+  },
+  {
+    "queue_index": 10,
+    "image_filename": "India_005974.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[7.0, 491.0, 631.0, 700.0]",
+    "reason_for_suspicion": "oversized_gt_box (25.2% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_005974.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          7.0,
+          491.0,
+          631.0,
+          700.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          296.0,
+          485.0,
+          330.0,
+          545.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.9112,
+        "xyxy": [
+          0.0,
+          494.1,
+          685.5,
+          686.6
+        ],
+        "max_iou": 0.8444
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.2548,
+        "xyxy": [
+          300.1,
+          491.1,
+          333.6,
+          541.7
+        ],
+        "max_iou": 0.6808
+      }
+    ]
+  },
+  {
+    "queue_index": 11,
+    "image_filename": "India_006787.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 443.0, 716.0, 695.0]",
+    "reason_for_suspicion": "oversized_gt_box (34.8% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_006787.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          1.0,
+          421.0,
+          239.0,
+          495.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          444.0,
+          416.0,
+          463.0,
+          455.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          443.0,
+          716.0,
+          695.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7549,
+        "xyxy": [
+          0.0,
+          450.9,
+          671.2,
+          633.5
+        ],
+        "max_iou": 0.6785
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.5759,
+        "xyxy": [
+          448.1,
+          456.2,
+          539.7,
+          609.0
+        ],
+        "max_iou": 0.0777
+      }
+    ]
+  },
+  {
+    "queue_index": 12,
+    "image_filename": "India_008249.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "longitudinal_crack / alligator_crack",
+    "bbox_xyxy": "[146.0, 477.0, 360.0, 672.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.52 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/images/India_008249.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          146.0,
+          477.0,
+          360.0,
+          672.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          476.0,
+          507.0,
+          633.0,
+          679.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          477.0,
+          407.0,
+          674.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5431,
+        "xyxy": [
+          0.0,
+          484.7,
+          669.7,
+          715.7
+        ],
+        "max_iou": 0.487
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.4206,
+        "xyxy": [
+          3.4,
+          484.5,
+          350.3,
+          717.8
+        ],
+        "max_iou": 0.6907
+      }
+    ]
+  },
+  {
+    "queue_index": 13,
+    "image_filename": "India_008971.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[9.0, 346.0, 449.0, 676.0]",
+    "reason_for_suspicion": "oversized_gt_box (28.0% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_008971.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          460.0,
+          452.0,
+          536.0,
+          717.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          4.0,
+          424.0,
+          319.0,
+          598.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          349.0,
+          417.0,
+          391.0,
+          459.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          9.0,
+          346.0,
+          449.0,
+          676.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5865,
+        "xyxy": [
+          0.0,
+          393.7,
+          557.8,
+          720.0
+        ],
+        "max_iou": 0.6119
+      }
+    ]
+  },
+  {
+    "queue_index": 14,
+    "image_filename": "India_009541.jpg",
+    "source_split": "phase1_2_audit",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[232.0, 444.0, 720.0, 690.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.2% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/images/India_009541.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          232.0,
+          444.0,
+          720.0,
+          690.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          548.0,
+          539.0,
+          720.0,
+          688.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8638,
+        "xyxy": [
+          205.1,
+          469.0,
+          720.0,
+          696.4
+        ],
+        "max_iou": 0.8342
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.329,
+        "xyxy": [
+          537.5,
+          534.1,
+          719.8,
+          701.8
+        ],
+        "max_iou": 0.8365
+      }
+    ]
+  },
+  {
+    "queue_index": 15,
+    "image_filename": "India_000053.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[173.0, 499.0, 678.0, 705.0]",
+    "reason_for_suspicion": "oversized_gt_box (20.1% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_000053.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          173.0,
+          499.0,
+          678.0,
+          705.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          574.0,
+          603.0,
+          636.0,
+          630.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          286.0,
+          462.0,
+          377.0,
+          691.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7437,
+        "xyxy": [
+          102.5,
+          507.5,
+          716.6,
+          707.3
+        ],
+        "max_iou": 0.7854
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.3712,
+        "xyxy": [
+          271.6,
+          475.4,
+          375.2,
+          697.7
+        ],
+        "max_iou": 0.7806
+      }
+    ]
+  },
+  {
+    "queue_index": 16,
+    "image_filename": "India_000285.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack / pothole",
+    "bbox_xyxy": "[28.0, 542.0, 714.0, 638.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.75 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_000285.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          28.0,
+          542.0,
+          714.0,
+          638.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          11.0,
+          527.0,
+          699.0,
+          649.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          336.0,
+          486.0,
+          363.0,
+          580.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.6102,
+        "xyxy": [
+          2.8,
+          475.9,
+          712.6,
+          658.7
+        ],
+        "max_iou": 0.6469
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.3319,
+        "xyxy": [
+          330.6,
+          496.8,
+          361.8,
+          569.1
+        ],
+        "max_iou": 0.637
+      }
+    ]
+  },
+  {
+    "queue_index": 17,
+    "image_filename": "India_000892.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack / pothole",
+    "bbox_xyxy": "[43.0, 542.0, 316.0, 719.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.51 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_000892.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          412.0,
+          528.0,
+          548.0,
+          666.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          43.0,
+          542.0,
+          316.0,
+          719.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          108.0,
+          555.0,
+          262.0,
+          715.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          317.0,
+          459.0,
+          352.0,
+          502.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.7455,
+        "xyxy": [
+          83.3,
+          556.1,
+          260.1,
+          720.0
+        ],
+        "max_iou": 0.8207
+      },
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.6364,
+        "xyxy": [
+          1.2,
+          477.7,
+          633.7,
+          703.0
+        ],
+        "max_iou": 0.2993
+      }
+    ]
+  },
+  {
+    "queue_index": 18,
+    "image_filename": "India_001200.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[98.0, 389.0, 693.0, 690.0]",
+    "reason_for_suspicion": "oversized_gt_box (34.5% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_001200.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          98.0,
+          389.0,
+          693.0,
+          690.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5351,
+        "xyxy": [
+          17.5,
+          377.8,
+          717.1,
+          717.5
+        ],
+        "max_iou": 0.7536
+      }
+    ]
+  },
+  {
+    "queue_index": 19,
+    "image_filename": "India_001321.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[3.0, 492.0, 720.0, 706.0]",
+    "reason_for_suspicion": "oversized_gt_box (29.6% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_001321.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          3.0,
+          492.0,
+          720.0,
+          706.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          397.0,
+          482.0,
+          452.0,
+          627.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7233,
+        "xyxy": [
+          13.1,
+          481.4,
+          717.0,
+          673.4
+        ],
+        "max_iou": 0.7936
+      },
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.4629,
+        "xyxy": [
+          1.1,
+          491.1,
+          306.7,
+          718.0
+        ],
+        "max_iou": 0.4119
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.3867,
+        "xyxy": [
+          207.1,
+          484.6,
+          305.3,
+          666.2
+        ],
+        "max_iou": 0.111
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.28,
+        "xyxy": [
+          398.1,
+          466.9,
+          452.8,
+          635.3
+        ],
+        "max_iou": 0.834
+      }
+    ]
+  },
+  {
+    "queue_index": 20,
+    "image_filename": "India_001432.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[11.0, 457.0, 577.0, 679.0]",
+    "reason_for_suspicion": "oversized_gt_box (24.2% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_001432.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          11.0,
+          457.0,
+          577.0,
+          679.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          107.0,
+          525.0,
+          249.0,
+          625.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8876,
+        "xyxy": [
+          4.5,
+          468.9,
+          609.6,
+          674.5
+        ],
+        "max_iou": 0.8704
+      }
+    ]
+  },
+  {
+    "queue_index": 21,
+    "image_filename": "India_001590.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[2.0, 489.0, 552.0, 680.0]",
+    "reason_for_suspicion": "oversized_gt_box (20.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_001590.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          350.0,
+          512.0,
+          399.0,
+          662.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          2.0,
+          489.0,
+          552.0,
+          680.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.3048,
+        "xyxy": [
+          350.2,
+          557.7,
+          391.4,
+          659.1
+        ],
+        "max_iou": 0.5684
+      }
+    ]
+  },
+  {
+    "queue_index": 22,
+    "image_filename": "India_001599.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[124.0, 475.0, 631.0, 706.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.6% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_001599.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          26.0,
+          482.0,
+          181.0,
+          536.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          124.0,
+          475.0,
+          631.0,
+          706.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.9062,
+        "xyxy": [
+          2.1,
+          484.1,
+          710.5,
+          680.8
+        ],
+        "max_iou": 0.6363
+      }
+    ]
+  },
+  {
+    "queue_index": 23,
+    "image_filename": "India_002411.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[120.0, 368.0, 701.0, 708.0]",
+    "reason_for_suspicion": "oversized_gt_box (38.1% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_002411.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          120.0,
+          368.0,
+          701.0,
+          708.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.3778,
+        "xyxy": [
+          2.5,
+          387.8,
+          720.0,
+          720.0
+        ],
+        "max_iou": 0.7446
+      }
+    ]
+  },
+  {
+    "queue_index": 24,
+    "image_filename": "India_002689.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 515.0, 703.0, 702.0]",
+    "reason_for_suspicion": "oversized_gt_box (25.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_002689.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          515.0,
+          703.0,
+          702.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8409,
+        "xyxy": [
+          2.9,
+          478.9,
+          715.7,
+          704.1
+        ],
+        "max_iou": 0.8138
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.6963,
+        "xyxy": [
+          269.2,
+          544.6,
+          352.8,
+          658.4
+        ],
+        "max_iou": 0.0725
+      }
+    ]
+  },
+  {
+    "queue_index": 25,
+    "image_filename": "India_002981.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[166.0, 480.0, 720.0, 692.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.7% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_002981.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          166.0,
+          480.0,
+          720.0,
+          692.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          471.0,
+          465.0,
+          609.0,
+          669.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7419,
+        "xyxy": [
+          227.8,
+          465.9,
+          719.5,
+          700.5
+        ],
+        "max_iou": 0.8108
+      }
+    ]
+  },
+  {
+    "queue_index": 26,
+    "image_filename": "India_003002.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[34.0, 320.0, 502.0, 698.0]",
+    "reason_for_suspicion": "oversized_gt_box (34.1% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_003002.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          34.0,
+          320.0,
+          502.0,
+          698.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.2966,
+        "xyxy": [
+          225.4,
+          279.9,
+          433.1,
+          715.1
+        ],
+        "max_iou": 0.4159
+      }
+    ]
+  },
+  {
+    "queue_index": 27,
+    "image_filename": "India_003265.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[14.0, 479.0, 658.0, 651.0]",
+    "reason_for_suspicion": "oversized_gt_box (21.4% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_003265.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          14.0,
+          479.0,
+          658.0,
+          651.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8012,
+        "xyxy": [
+          0.3,
+          472.9,
+          703.1,
+          669.7
+        ],
+        "max_iou": 0.8009
+      }
+    ]
+  },
+  {
+    "queue_index": 28,
+    "image_filename": "India_004162.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[21.0, 468.0, 579.0, 675.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_004162.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          21.0,
+          468.0,
+          579.0,
+          675.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.6877,
+        "xyxy": [
+          1.5,
+          465.6,
+          621.5,
+          644.2
+        ],
+        "max_iou": 0.7686
+      }
+    ]
+  },
+  {
+    "queue_index": 29,
+    "image_filename": "India_004548.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[23.0, 490.0, 641.0, 685.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.2% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_004548.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          23.0,
+          490.0,
+          641.0,
+          685.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8739,
+        "xyxy": [
+          0.0,
+          478.4,
+          680.0,
+          655.4
+        ],
+        "max_iou": 0.7372
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.6172,
+        "xyxy": [
+          212.8,
+          564.9,
+          284.5,
+          669.3
+        ],
+        "max_iou": 0.0621
+      }
+    ]
+  },
+  {
+    "queue_index": 30,
+    "image_filename": "India_004768.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "pothole / pothole",
+    "bbox_xyxy": "[449.0, 497.0, 532.0, 613.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.92 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_004768.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          449.0,
+          497.0,
+          532.0,
+          613.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          525.0,
+          615.0,
+          607.0,
+          718.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          447.0,
+          495.0,
+          530.0,
+          611.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          529.0,
+          613.0,
+          610.0,
+          720.0
+        ]
+      }
+    ],
+    "predictions": []
+  },
+  {
+    "queue_index": 31,
+    "image_filename": "India_004768.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "pothole / pothole",
+    "bbox_xyxy": "[525.0, 615.0, 607.0, 718.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.88 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_004768.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          449.0,
+          497.0,
+          532.0,
+          613.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          525.0,
+          615.0,
+          607.0,
+          718.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          447.0,
+          495.0,
+          530.0,
+          611.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          529.0,
+          613.0,
+          610.0,
+          720.0
+        ]
+      }
+    ],
+    "predictions": []
+  },
+  {
+    "queue_index": 32,
+    "image_filename": "India_006386.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 496.0, 632.0, 707.0]",
+    "reason_for_suspicion": "oversized_gt_box (25.7% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_006386.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          152.0,
+          619.0,
+          261.0,
+          718.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          496.0,
+          632.0,
+          707.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8898,
+        "xyxy": [
+          1.5,
+          506.5,
+          698.6,
+          718.3
+        ],
+        "max_iou": 0.8189
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.389,
+        "xyxy": [
+          134.9,
+          615.4,
+          267.4,
+          719.3
+        ],
+        "max_iou": 0.7838
+      }
+    ]
+  },
+  {
+    "queue_index": 33,
+    "image_filename": "India_006580.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[28.0, 504.0, 608.0, 694.0]",
+    "reason_for_suspicion": "oversized_gt_box (21.3% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_006580.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          28.0,
+          504.0,
+          608.0,
+          694.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.6009,
+        "xyxy": [
+          38.9,
+          505.9,
+          575.0,
+          680.6
+        ],
+        "max_iou": 0.8499
+      }
+    ]
+  },
+  {
+    "queue_index": 34,
+    "image_filename": "India_007224.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 495.0, 624.0, 687.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.1% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_007224.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          495.0,
+          624.0,
+          687.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          159.0,
+          549.0,
+          277.0,
+          696.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8689,
+        "xyxy": [
+          1.3,
+          487.1,
+          645.8,
+          701.4
+        ],
+        "max_iou": 0.8653
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.787,
+        "xyxy": [
+          190.2,
+          561.3,
+          269.1,
+          646.4
+        ],
+        "max_iou": 0.3871
+      }
+    ]
+  },
+  {
+    "queue_index": 35,
+    "image_filename": "India_007377.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack / pothole",
+    "bbox_xyxy": "[1.0, 568.0, 537.0, 701.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.82 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_007377.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          568.0,
+          537.0,
+          701.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          1.0,
+          569.0,
+          569.0,
+          720.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.7726,
+        "xyxy": [
+          3.5,
+          551.9,
+          545.6,
+          717.0
+        ],
+        "max_iou": 0.8442
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.3491,
+        "xyxy": [
+          7.0,
+          557.1,
+          544.6,
+          708.0
+        ],
+        "max_iou": 0.8605
+      }
+    ]
+  },
+  {
+    "queue_index": 36,
+    "image_filename": "India_007539.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "longitudinal_crack / alligator_crack",
+    "bbox_xyxy": "[520.0, 547.0, 657.0, 645.0]",
+    "reason_for_suspicion": "overlapping_gt_pair (IoU=0.54 >= 0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_007539.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          520.0,
+          547.0,
+          657.0,
+          645.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          509.0,
+          536.0,
+          720.0,
+          653.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.6446,
+        "xyxy": [
+          495.4,
+          578.6,
+          572.2,
+          656.9
+        ],
+        "max_iou": 0.217
+      },
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.419,
+        "xyxy": [
+          521.2,
+          504.2,
+          719.4,
+          673.9
+        ],
+        "max_iou": 0.6601
+      }
+    ]
+  },
+  {
+    "queue_index": 37,
+    "image_filename": "India_008853.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[1.0, 454.0, 608.0, 662.0]",
+    "reason_for_suspicion": "oversized_gt_box (24.4% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_008853.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          454.0,
+          608.0,
+          662.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.9179,
+        "xyxy": [
+          2.6,
+          462.9,
+          631.4,
+          671.6
+        ],
+        "max_iou": 0.8801
+      }
+    ]
+  },
+  {
+    "queue_index": 38,
+    "image_filename": "India_009068.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[7.0, 528.0, 676.0, 710.0]",
+    "reason_for_suspicion": "oversized_gt_box (23.5% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_009068.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          7.0,
+          528.0,
+          676.0,
+          710.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.6668,
+        "xyxy": [
+          1.5,
+          527.1,
+          671.8,
+          718.3
+        ],
+        "max_iou": 0.9385
+      }
+    ]
+  },
+  {
+    "queue_index": 39,
+    "image_filename": "India_009339.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[308.0, 387.0, 704.0, 709.0]",
+    "reason_for_suspicion": "oversized_gt_box (24.6% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_009339.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          308.0,
+          387.0,
+          704.0,
+          709.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.5807,
+        "xyxy": [
+          43.8,
+          385.3,
+          720.0,
+          720.0
+        ],
+        "max_iou": 0.5634
+      }
+    ]
+  },
+  {
+    "queue_index": 40,
+    "image_filename": "India_009666.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "alligator_crack",
+    "bbox_xyxy": "[3.0, 490.0, 613.0, 685.0]",
+    "reason_for_suspicion": "oversized_gt_box (22.9% of image area >= 20%)",
+    "visual_reference": "datasets/indian-road-audit/phase3_validation/images/India_009666.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          243.0,
+          497.0,
+          348.0,
+          690.0
+        ]
+      },
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          3.0,
+          490.0,
+          613.0,
+          685.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8985,
+        "xyxy": [
+          6.8,
+          501.6,
+          645.4,
+          706.4
+        ],
+        "max_iou": 0.8024
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.3421,
+        "xyxy": [
+          218.7,
+          545.8,
+          287.8,
+          654.8
+        ],
+        "max_iou": 0.2131
+      }
+    ]
+  },
+  {
+    "queue_index": 41,
+    "image_filename": "India_000492.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[15.0, 383.3, 720.0, 719.4]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE alligator_crack conf=0.43)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_000492_*_alligator_crack.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          406.0,
+          408.0,
+          443.0,
+          549.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.4284,
+        "xyxy": [
+          15.0,
+          383.3,
+          720.0,
+          719.4
+        ],
+        "max_iou": 0.022
+      }
+    ]
+  },
+  {
+    "queue_index": 42,
+    "image_filename": "India_002689.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[269.2, 544.6, 352.8, 658.4]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.70)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_002689_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          1.0,
+          515.0,
+          703.0,
+          702.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8409,
+        "xyxy": [
+          2.9,
+          478.9,
+          715.7,
+          704.1
+        ],
+        "max_iou": 0.8138
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.6963,
+        "xyxy": [
+          269.2,
+          544.6,
+          352.8,
+          658.4
+        ],
+        "max_iou": 0.0725
+      }
+    ]
+  },
+  {
+    "queue_index": 43,
+    "image_filename": "India_002860.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[489.5, 513.6, 720.0, 718.9]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.46)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_002860_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          348.0,
+          471.0,
+          385.0,
+          513.0
+        ]
+      },
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          1.0,
+          524.0,
+          109.0,
+          574.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.4639,
+        "xyxy": [
+          489.5,
+          513.6,
+          720.0,
+          718.9
+        ],
+        "max_iou": 0.0
+      }
+    ]
+  },
+  {
+    "queue_index": 44,
+    "image_filename": "India_004548.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[212.8, 564.9, 284.5, 669.3]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.62)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_004548_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          23.0,
+          490.0,
+          641.0,
+          685.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.8739,
+        "xyxy": [
+          0.0,
+          478.4,
+          680.0,
+          655.4
+        ],
+        "max_iou": 0.7372
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.6172,
+        "xyxy": [
+          212.8,
+          564.9,
+          284.5,
+          669.3
+        ],
+        "max_iou": 0.0621
+      }
+    ]
+  },
+  {
+    "queue_index": 45,
+    "image_filename": "India_005507.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[1.0, 536.1, 303.1, 720.0]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.56)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_005507_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "pothole",
+        "xyxy": [
+          457.0,
+          602.0,
+          518.0,
+          668.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.5622,
+        "xyxy": [
+          1.0,
+          536.1,
+          303.1,
+          720.0
+        ],
+        "max_iou": 0.0
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.3296,
+        "xyxy": [
+          453.8,
+          602.7,
+          519.3,
+          673.3
+        ],
+        "max_iou": 0.8535
+      }
+    ]
+  },
+  {
+    "queue_index": 46,
+    "image_filename": "India_005936.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[374.9, 508.4, 468.1, 655.7]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE longitudinal_crack conf=0.60)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_005936_*_longitudinal_crack.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          184.0,
+          510.0,
+          304.0,
+          691.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          87.0,
+          527.0,
+          190.0,
+          686.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.7915,
+        "xyxy": [
+          194.5,
+          507.8,
+          291.1,
+          683.1
+        ],
+        "max_iou": 0.7624
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.6031,
+        "xyxy": [
+          374.9,
+          508.4,
+          468.1,
+          655.7
+        ],
+        "max_iou": 0.0
+      }
+    ]
+  },
+  {
+    "queue_index": 47,
+    "image_filename": "India_005975.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[336.7, 471.9, 410.5, 670.6]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE longitudinal_crack conf=0.50)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_005975_*_longitudinal_crack.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          532.0,
+          540.0,
+          636.0,
+          658.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          118.0,
+          474.0,
+          361.0,
+          708.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.7424,
+        "xyxy": [
+          3.5,
+          473.7,
+          363.7,
+          719.9
+        ],
+        "max_iou": 0.6412
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.5003,
+        "xyxy": [
+          336.7,
+          471.9,
+          410.5,
+          670.6
+        ],
+        "max_iou": 0.0716
+      }
+    ]
+  },
+  {
+    "queue_index": 48,
+    "image_filename": "India_006338.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[473.3, 470.8, 529.9, 520.8]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.42)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_006338_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          605.0,
+          511.0,
+          720.0,
+          604.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.4278,
+        "xyxy": [
+          492.6,
+          501.3,
+          720.0,
+          718.0
+        ],
+        "max_iou": 0.217
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.4195,
+        "xyxy": [
+          473.3,
+          470.8,
+          529.9,
+          520.8
+        ],
+        "max_iou": 0.0
+      }
+    ]
+  },
+  {
+    "queue_index": 49,
+    "image_filename": "India_008226.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[254.3, 530.4, 354.1, 693.9]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE pothole conf=0.64)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_008226_*_pothole.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "alligator_crack",
+        "xyxy": [
+          500.0,
+          549.0,
+          720.0,
+          704.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "pothole",
+        "conf": 0.6449,
+        "xyxy": [
+          254.3,
+          530.4,
+          354.1,
+          693.9
+        ],
+        "max_iou": 0.0
+      },
+      {
+        "class_name": "alligator_crack",
+        "conf": 0.526,
+        "xyxy": [
+          501.5,
+          545.0,
+          720.0,
+          719.0
+        ],
+        "max_iou": 0.8854
+      },
+      {
+        "class_name": "pothole",
+        "conf": 0.4901,
+        "xyxy": [
+          521.2,
+          635.8,
+          619.5,
+          717.8
+        ],
+        "max_iou": 0.1891
+      }
+    ]
+  },
+  {
+    "queue_index": 50,
+    "image_filename": "India_008237.jpg",
+    "source_split": "phase3_validation",
+    "gt_class": "NONE (unlabelled)",
+    "bbox_xyxy": "[337.9, 499.6, 382.7, 644.2]",
+    "reason_for_suspicion": "candidate_missing_gt_or_fp (ExpE longitudinal_crack conf=0.54)",
+    "visual_reference": "datasets/indian-road-audit/phase5_localization_audit/visuals/background_fps/India_008237_*_longitudinal_crack.jpg",
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "gt_boxes": [
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          266.0,
+          578.0,
+          292.0,
+          623.0
+        ]
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "xyxy": [
+          306.0,
+          507.0,
+          332.0,
+          552.0
+        ]
+      }
+    ],
+    "predictions": [
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.5444,
+        "xyxy": [
+          337.9,
+          499.6,
+          382.7,
+          644.2
+        ],
+        "max_iou": 0.0
+      },
+      {
+        "class_name": "longitudinal_crack",
+        "conf": 0.3479,
+        "xyxy": [
+          249.4,
+          498.8,
+          331.8,
+          640.1
+        ],
+        "max_iou": 0.1005
+      }
+    ]
+  }
+]

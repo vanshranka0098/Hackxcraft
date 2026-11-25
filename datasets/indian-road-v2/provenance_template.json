@@ -1,0 +1,11 @@
+{
+  "dataset_name": "indian-road-v2",
+  "version": "0.1.0-draft",
+  "sources": [],
+  "deduplication": {
+    "filename_overlap_across_splits": 0,
+    "sha256_overlap_across_splits": 0,
+    "dhash64_hamming_threshold": 2,
+    "overlap_with_indian_road_audit": 0
+  }
+}

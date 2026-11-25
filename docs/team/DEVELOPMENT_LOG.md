@@ -28,6 +28,200 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-25] AI Model Engineer — Replace SegFormer Road-Area Segmentation with Pretrained RDD2022 Road-Damage Detection
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Verified `dronefreak/rdd2022-yolov8s` on Hugging Face (`YOLOv8s`, `22,521,194` bytes / `21.48 MB`, `AGPL-3.0`, classes `{0: 'longitudinal_crack', 1: 'transverse_crack', 2: 'alligator_crack', 3: 'pothole'}`) and downloaded `best.pt` to `edge-ai/models/pretrained/rdd2022-yolov8s.pt`.
+  - Updated `RoadDefectDetector` (`edge-ai/models/road-defects/detector.py`) with the verified `RDD2022` class map and automatic CUDA/CPU device resolution (`resolve_torch_device("auto")`).
+  - Updated `EventRuleEngine` (`edge-ai/event-generator/rules.py`) to map `longitudinal_crack`, `transverse_crack`, and `alligator_crack` -> `road.surface_damage.detected` and `pothole` -> `road.pothole.detected` (preserving API Contract v1.0.0 compatibility without inventing event types).
+  - Removed `SegFormerRoadSegmenter` from active `EdgePipeline` inference in `edge-ai/main.py` while preserving `road_segmenter.py`, existing SegFormer weights, `TrafficSafetyDetector` (`yolo11n.pt`), ByteTrack, GPS, and SQLite outbox.
+  - Verified real GPU inference (`cuda:0`, RTX 3050 6GB) across road-damage and street sample images (`Japan_002023.jpg`: `pothole` 0.888; `China_MotorBike_000541.jpg`: `alligator_crack` 0.817; `bus_street.jpg` / `street_vtest.jpg` / blank frame: safe empty road-damage handling + people/vehicle detections).
+- **Files Changed**:
+  - `edge-ai/models/pretrained/rdd2022-yolov8s.pt` (gitignored weights added locally)
+  - `edge-ai/models/road-defects/detector.py`
+  - `edge-ai/event-generator/rules.py`
+  - `edge-ai/main.py`
+  - `edge-ai/tests/test_road_defect_detector.py`
+  - `edge-ai/tests/test_road_segmenter.py`
+  - `docs/team/AI_MODEL_STATUS.md`
+  - `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> PASS (`Ran 129 tests`, `OK`)
+  - Real GPU Inference (`rdd2022-yolov8s.pt` + `yolo11n.pt` on RTX 3050 6GB) -> PASS (`road_defect` avg `18.4 ms` / med `14.0 ms`, `traffic_safety` avg `15.9 ms` / med `15.3 ms`, combined `29.09 FPS`, `120.6 MB` peak VRAM allocated)
+- **Pending Tasks**:
+  - Quantitative evaluation against labelled Indian road-damage validation ground truth.
+  - Coordinate optional granular crack event types (`road.crack.*`) with Backend via `INTEGRATION_HANDOFF.md` if needed.
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending (uncommitted on branch `jeet`)
+
+---
+
+### [2026-11-25] AI Model Engineer — Task 6.3: GPU Enablement, Frame Scheduling & Performance Benchmarking
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Inspected GPU hardware (`NVIDIA GeForce RTX 3050 6GB Laptop GPU`, driver `610.60`, CUDA UMD `13.3`) and upgraded PyTorch from `2.14.0+cpu` to `2.14.0+cu130` + `torchvision==0.29.0+cu130` (`--no-deps --force-reinstall`), preserving `ultralytics==8.4.218` and `transformers==5.24.1`.
+  - Added configurable `frame_interval` (`>= 1`) to `RoadSegmentationModuleConfig` and `EdgePipeline._process_frame()` in `edge-ai/main.py` so road segmentation can run every N frames and reuse `_latest_road_masks[camera_id]` on intermediate frames.
+  - Added `test_road_segmentation_frame_interval_reuses_latest_mask` and mocked CPU-fallback assertions (`patch("torch.cuda.is_available", return_value=False)`) in `edge-ai/tests/test_road_segmenter.py`.
+  - Benchmarked `TrafficSafetyDetector` (`yolo11n.pt`) and `SegFormerRoadSegmenter` (`segformer-b0-cityscapes-768-768`) on GPU vs CPU baseline across `bus_street.jpg` and `street_vtest.jpg` (10 iterations after warmup) plus `EdgePipeline` with `frame_interval` 1, 2, and 3.
+- **Files Changed**:
+  - `edge-ai/main.py`
+  - `edge-ai/tests/test_road_segmenter.py`
+  - `docs/team/AI_MODEL_STATUS.md`
+  - `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> PASS (`Ran 130 tests in 0.448s`, `OK`)
+  - GPU Benchmark (`gpu_benchmark.py` on RTX 3050 6GB) -> PASS (`25.47 - 30.13 FPS` sequential; `32.61 FPS` at `frame_interval=2`; `42.07 FPS` at `frame_interval=3`; `207.2 MB` peak VRAM allocated)
+- **Pending Tasks**:
+  - Live dashcam video stream integration testing.
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending (uncommitted on branch `jeet`)
+
+---
+
+### [2026-11-25] AI Model Engineer — Pretrained People, Vehicle & Road Segmentation Integration
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Removed RDD2022 raw dataset (`datasets/road-defects/raw/RDD2022_India/` and `RDD2022_India.zip`).
+  - Downloaded pretrained `yolo11n.pt` (5.61 MB, AGPL-3.0) and `nvidia/segformer-b0-finetuned-cityscapes-768-768` (14.96 MB weights, Cityscapes Non-Commercial) locally into `edge-ai/models/pretrained/`.
+  - Implemented `edge-ai/inference/road_segmenter.py` (`BaseRoadSegmenter`, `SegFormerRoadSegmenter`, `RoadSegmentationConfig`, `RoadSegmentationResult`, `resolve_torch_device`) with dynamic `id2label` road-class resolution, original-frame mask resizing, and CUDA-to-CPU fallback.
+  - Integrated sequential road segmentation into `EdgePipeline` (`edge-ai/main.py`) with `RoadSegmentationModuleConfig` and `latest_road_masks`/`latest_detections`, without enabling ALPR or generating road-damage events.
+  - Added 4 unit tests in `edge-ai/tests/test_road_segmenter.py` and verified real inference on two public street images (`bus_street.jpg` and `street_vtest.jpg`) on CPU (`PyTorch 2.14.0+cpu`): warmed-up `54.9 ms` YOLO11n + `177.8 ms` SegFormer-B0 (`4.30 FPS` combined, `747.7 MB` RSS).
+- **Files Changed**:
+  - `edge-ai/inference/road_segmenter.py` (Created)
+  - `edge-ai/inference/__init__.py` (Updated)
+  - `edge-ai/main.py` (Updated)
+  - `edge-ai/tests/test_road_segmenter.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 129 tests executed, 129 PASSED (0 failures, 0 errors, 0.423s).
+  - Real inference verification on `bus_street.jpg` (`1080x810`) & `street_vtest.jpg` (`576x768`) -> PASSED on CPU.
+- **Pending Tasks**:
+  - Install CUDA-enabled PyTorch if targeting 6 GB NVIDIA GPU deployment; review AGPL-3.0 / Cityscapes non-commercial license constraints before commercial use.
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 5, Task 5.2: End-to-End Edge Pipeline Orchestrator
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/main.py` (`EdgePipeline`, `PipelineConfig`, `CameraConfig`, `DetectorModuleConfig`, `ALPRConfig`, `GPSConfig`, `OutboxConfig`, `PipelineStats`, and CLI `main()`).
+  - Connected `VideoStreamManager`, `FrameRouter`, `TrafficSafetyDetector`, `RoadDefectDetector`, `InfrastructureDetector` (with YOLO and ONNX backend selection), `MultiCameraTracker`, `EventRuleEngine`, `EventBuilder`, `FrameRingBuffer`, `IncidentTriggerController`, `VigilantALPRPipeline`, `BaseGPSReader`, and `SQLiteOutbox`.
+  - Implemented per-camera and per-detector failure isolation, `recover_in_flight()` startup recovery, graceful shutdown preserving pending outbox events, and dependency injection for hardware-free testing.
+  - Added 6 end-to-end integration tests in `edge-ai/tests/test_main_pipeline.py` covering config validation, multi-detector + ByteTrack + cooldown + GPS + outbox flow, GPS unavailable (`null`), on-demand ALPR triggering, camera/detector failure isolation, and idempotent start/stop cleanup.
+- **Files Changed**:
+  - `edge-ai/main.py` (Updated from stub to full orchestrator + CLI)
+  - `edge-ai/tests/test_main_pipeline.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 125 tests executed, 125 PASSED (0 failures, 0 errors, 0.483s).
+  - `python edge-ai/main.py --help` -> Exit code 0.
+- **Pending Tasks**:
+  - Sync worker (MQTT / HTTPS transport) & real-world dataset training/hardware benchmarking.
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 5, Task 5.1: ONNX Runtime Inference Backend
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/inference/onnx_detector.py` (`ONNXDetector`, `ONNXConfig`) implementing `BaseDetector` with lazy `onnxruntime` import, local-only `.onnx` loading, configurable preprocessing (NCHW/NHWC, BGR/RGB, normalization, letterbox with coordinate inversion), and postprocessing for `yolo_raw` (`(1, 4+nc, anchors)` with class-aware NumPy NMS) and `nms_boxes` (`(1, N, 6)` / `(N, 6)`).
+  - Implemented explicit execution provider verification (`CPUExecutionProvider` default, `CUDAExecutionProvider` and `TensorRTExecutionProvider` only when available and requested, with no silent CPU fallback unless `allow_provider_fallback=True`).
+  - Exported `ONNXConfig` and `ONNXDetector` via `edge-ai/inference/__init__.py`.
+  - Added 8 unit tests in `edge-ai/tests/test_onnx_detector.py` using mocked ONNX Runtime sessions and synthetic frames covering loading, missing files/dependencies, providers, preprocessing, `yolo_raw` + NMS, `nms_boxes` + letterbox unscaling, empty/malformed outputs, and lifecycle.
+- **Files Changed**:
+  - `edge-ai/inference/onnx_detector.py` (Created)
+  - `edge-ai/inference/__init__.py` (Updated)
+  - `edge-ai/tests/test_onnx_detector.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 119 tests executed, 119 PASSED (0 failures, 0 errors, 0.251s).
+- **Pending Tasks**:
+  - Milestone 5, Task 5.2: End-to-End Edge Pipeline Orchestrator (`edge-ai/main.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 4, Task 4.2: Number Plate Detection & Character OCR
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/models/vigilant-alpr/ocr.py` (`BasePlateDetector`, `YOLOPlateDetector`, `BasePlateOCR`, `EasyOCRBackend`, `VigilantALPRPipeline`, `OCRConfig`, `OCRResult`, `PlateDetection`, `PlateRecognitionResult`, `preprocess_plate_image`, `sanitize_plate_text`).
+  - Integrated strictly on-demand processing with `IncidentTriggerController.pop_pending_crops()`, duplicate crop suppression, full-frame plate coordinate mapping, `review_status: "unverified"` / `"unreadable"` handling, and `vehicle.plate.read` contract event generation with `privacy.contains_license_plate=True` and `privacy.contains_personal_data=True`.
+  - Updated `edge-ai/models/vigilant-alpr/__init__.py` to export plate detector, OCR, and pipeline symbols.
+  - Added 9 unit tests in `edge-ai/tests/test_alpr_ocr.py` using synthetic crops/plates (`XX00YY0000`) and mocked backends (no weights downloaded, no training performed).
+- **Files Changed**:
+  - `edge-ai/models/vigilant-alpr/ocr.py` (Created)
+  - `edge-ai/models/vigilant-alpr/__init__.py` (Updated)
+  - `edge-ai/tests/test_alpr_ocr.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 111 tests executed, 111 PASSED (0 failures, 0 errors, 0.156s).
+- **Pending Tasks**:
+  - Milestone 5, Task 5.1: ONNX Export & Edge Inference Optimization.
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 4, Task 4.1: Incident Trigger Listener & Crop Buffer
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/models/vigilant-alpr/controller.py` (`BufferConfig`, `FrameRingBuffer`, `IncidentCrop`, `IncidentTriggerController`) enforcing ADR-003 on-demand ALPR triggering with per-camera memory-bounded frame ring buffers, age-based expiration, `incident.candidate` contract validation, pixel-accurate crop extraction, and bounded crop retention/cleanup.
+  - Exported module symbols via `edge-ai/models/vigilant-alpr/__init__.py`.
+  - Added 8 unit tests in `edge-ai/tests/test_alpr_controller.py` covering buffer insertion/retrieval, per-camera isolation, count/age eviction, valid trigger crop extraction & coordinate correctness, missing frame handling, invalid/out-of-frame bboxes, invalid/non-trigger rejection, and crop retention cleanup.
+  - Note: Plate detection and character OCR remain unimplemented (pending Task 4.2).
+- **Files Changed**:
+  - `edge-ai/models/vigilant-alpr/controller.py` (Created)
+  - `edge-ai/models/vigilant-alpr/__init__.py` (Created)
+  - `edge-ai/tests/test_alpr_controller.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 102 tests executed, 102 PASSED (0 failures, 0 errors, 0.147s).
+- **Pending Tasks**:
+  - Milestone 4, Task 4.2: Plate Detection & Character OCR (`edge-ai/models/vigilant-alpr/ocr.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.4: Infrastructure Monitoring Detector
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/models/infrastructure/detector.py` (`InfrastructureDetector`, `INFRASTRUCTURE_CLASS_MAP`) subclassing `YOLODetector` for visible infrastructure damage (`0: damaged_signboard`, `1: broken_divider`, `2: damaged_guardrail`, `3: damaged_sign_pole`) with configurable class mapping, thresholds, and documented future inventory integration point for missing-asset checks.
+  - Exported module symbols via `edge-ai/models/infrastructure/__init__.py`.
+  - Added 5 unit tests in `edge-ai/tests/test_infrastructure_detector.py` using mocked YOLO predictions and synthetic frames (no weights downloaded, no training performed) verifying class mappings, all 4 infrastructure classes, unsupported/confidence filtering, empty/invalid frames, and `ByteTracker` compatibility.
+- **Files Changed**:
+  - `edge-ai/models/infrastructure/detector.py` (Created)
+  - `edge-ai/models/infrastructure/__init__.py` (Created)
+  - `edge-ai/tests/test_infrastructure_detector.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 94 tests executed, 94 PASSED (0 failures, 0 errors, 0.131s).
+- **Pending Tasks**:
+  - Milestone 4, Task 4.1: Incident Trigger Listener & Crop Buffer (`edge-ai/models/vigilant-alpr/controller.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
+### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.3: Road Defect Detector
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - Implemented `edge-ai/models/road-defects/detector.py` (`RoadDefectDetector`, `ROAD_DEFECT_CLASS_MAP`) subclassing `YOLODetector` for four road-defect categories (`0: pothole`, `1: surface_damage`, `2: faded_zebra_crossing`, `3: waterlogging`) with optional configurable lower-frame ROI cropping (`road_roi_top_ratio`) that maps bounding boxes back to full-frame coordinates.
+  - Exported module symbols via `edge-ai/models/road-defects/__init__.py`.
+  - Added 6 unit tests in `edge-ai/tests/test_road_defect_detector.py` using mocked YOLO predictions and synthetic frames (no weights downloaded, no training performed) verifying class mappings, all 4 defect conversions, unsupported/confidence filtering, ROI coordinate preservation, empty/invalid inputs, and `EventRuleEngine` compatibility.
+  - Note: Real trained road-defect model weights (e.g. RDD2022 + local road data) are not yet integrated or evaluated.
+- **Files Changed**:
+  - `edge-ai/models/road-defects/detector.py` (Created)
+  - `edge-ai/models/road-defects/__init__.py` (Created)
+  - `edge-ai/tests/test_road_defect_detector.py` (Created)
+  - `docs/team/AI_MODEL_STATUS.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> 89 tests executed, 89 PASSED (0 failures, 0 errors, 0.201s).
+- **Pending Tasks**:
+  - Milestone 3, Task 3.4: Infrastructure Monitoring Detector (`edge-ai/models/infrastructure/detector.py`).
+- **Handoffs Created / Updated**:
+  - None.
+- **Commit Reference**: Pending
+
 ### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.2: Traffic & Safety Detector
 - **Role**: AI Model Engineer
 - **Completed Work**:
