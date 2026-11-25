@@ -91,6 +91,10 @@ Before finishing your turn/PR:
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-25] Dashboard Engineer — Map-Only Pages Ready for Dashboard Integration
+- **Action**: Simplified `MapPage.tsx`, `AnalyticsPage.tsx`, and `DevicesPage.tsx` to render only their dedicated map components (`OperationsMap`, `AnalyticsMap`, `FleetMap`), removing non-map tables/feed panels so the dashboard team can compose their own UI around the maps without conflicts.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
+
 ### [2026-11-25] Dashboard Engineer — Dedicated `src/maps/` Directory
 - **Action**: Created `frontend/src/maps/` (`OperationsMap.tsx`, `AnalyticsMap.tsx`, `FleetMap.tsx`, `index.ts`) and wired each dashboard page (`MapPage`, `AnalyticsPage`, `DevicesPage`) to its own dedicated map component.
 - **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
