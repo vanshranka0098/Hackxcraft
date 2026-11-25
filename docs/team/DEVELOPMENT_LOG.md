@@ -28,6 +28,33 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-25] Dashboard Engineer — Frontend Log & Two-Developer Coordination Setup
+- **Role**: Dashboard Engineer
+- **Completed Work**:
+  - Created `frontend/LOG.md` documenting the current `frontend/` baseline, planned tech stack, API contract dependencies, and a two-developer file-ownership and session-logging protocol to prevent merge conflicts.
+  - Added `.github/workflows/frontend-log.yml` to automatically append pushed `frontend/` commits and changed files to `frontend/LOG.md` when pushed by a Dashboard Engineer (`kshitij`, `feature/frontend*`, or `(frontend)` / `[dashboard]` commits).
+  - Bootstrapped `frontend/` with Vite, React 18, TypeScript, Tailwind CSS, TanStack Query, Zustand, Leaflet (`react-leaflet`), and Recharts (`npm run build` verified).
+  - Built integrable dashboard widget suite (`EventDetailsModal`, `TrafficAnalyticsPanel`, `FleetStatusPanel`) and unified barrel export (`src/components/index.ts`) so any dashboard layout can compose maps, filters, feed, modal, charts, and fleet status independently.
+  - Built modular `FilterPanel` (`src/components/filters/FilterPanel.tsx`) and extended `useFilterStore` / `api.ts` / `DashboardMapPanel` with `from_time` and `to_time` filtering.
+  - Built modular GIS map & live feed (`src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx`) with OpenStreetMap tiles, zoom-aware clustering, severity colors, module layer toggles, live polling, and optional bus/camera preview layer.
+- **Files Changed**:
+  - `frontend/LOG.md` (Created & Updated)
+  - `.github/workflows/frontend-log.yml` (Created)
+  - `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tsconfig.json`, `frontend/tailwind.config.js`, `frontend/postcss.config.js`, `frontend/index.html` (Created)
+  - `frontend/src/*` (`main.tsx`, `App.tsx`, `index.css`, `vite-env.d.ts`, `types/event.ts`, `services/api.ts`, `hooks/useFilterStore.ts`, `layouts/DashboardLayout.tsx`, `pages/MapPage.tsx`, `pages/AnalyticsPage.tsx`, `pages/DevicesPage.tsx`) (Created)
+  - `docs/team/DASHBOARD_STATUS.md` (Updated)
+  - `docs/team/DEVELOPMENT_LOG.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `npm run build` (`tsc -b && vite build`) in `frontend/` -> PASS (`dist/` built cleanly in 5.64s).
+  - `git status` -> Verified expected files only.
+- **Pending Tasks**:
+  - Build Filter Panel UI and Event Details Modal.
+  - Expand `AnalyticsPage` with Recharts visualizations and `MapPage` with clustering/layers.
+- **Handoffs Created / Updated**: None.
+- **Commit Reference**: Pending
+
+---
+
 ### [2026-11-25] AI Model Engineer — Milestone 3, Task 3.2: Traffic & Safety Detector
 - **Role**: AI Model Engineer
 - **Completed Work**:
@@ -213,6 +240,8 @@ This document tracks all completed engineering work, file modifications, test ex
 - **Handoffs Created / Updated**:
   - None (Milestone 1, Task 1.2 will satisfy `HO-001` test fixtures).
 - **Commit Reference**: Pending
+
+---
 
 ### [2026-11-25] AGI / Backend & Integration Engineer — Team Workflow & Documentation Setup
 - **Role**: AGI / Backend & Integration Engineer

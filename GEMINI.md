@@ -11,6 +11,6 @@ Whenever a new conversation starts or upon receiving any greeting/initial messag
 > 2. **Dashboard Engineer** (Owns `frontend/`: React + TypeScript GIS maps, feeds, filters)
 > 3. **AGI / Backend & Integration Engineer** (Owns `backend/`, `shared/`: FastAPI, PostGIS, event ingestion, API contracts)
 
-Do NOT skip this question or give a generic greeting. Once the user selects their role, load that role's responsibilities, boundaries, and status document from `docs/team/` as defined in `AGENTS.md`.
+Do NOT skip this question or give a generic greeting. Once the user selects their role, load that role's responsibilities, boundaries, and status document from `docs/team/` as defined in `AGENTS.md`. If the user selects **2. Dashboard Engineer**, also immediately read `frontend/LOG.md` to see active work, file ownership, and recent pushes before editing any file in `frontend/`.
 
 For full development rules, role boundaries, and integration protocols, see `AGENTS.md`.
