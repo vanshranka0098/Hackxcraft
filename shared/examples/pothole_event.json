@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "01935f2e-7c8a-7b11-9d2a-123456789abc",
+  "event_type": "road.pothole.detected",
+  "event_time": "2026-11-25T09:15:12.345Z",
+  "device": {
+    "device_id": "BUS-102-EDGE-01",
+    "bus_id": "BUS-102"
+  },
+  "source": {
+    "camera_id": "CAM-FRONT",
+    "module": "road_defect",
+    "model_name": "road-defect-yolo",
+    "model_version": "0.1.0"
+  },
+  "location": {
+    "latitude": 21.1702,
+    "longitude": 72.8311,
+    "accuracy_m": 6.5,
+    "speed_kmh": 24.2,
+    "heading_deg": 92.0
+  },
+  "severity": "medium",
+  "confidence": 0.94,
+  "detections": [
+    {
+      "detection_id": "det-0001",
+      "class_name": "pothole",
+      "confidence": 0.94,
+      "bbox": {
+        "x": 0.42,
+        "y": 0.61,
+        "width": 0.16,
+        "height": 0.12,
+        "coordinate_space": "normalized_frame"
+      },
+      "track_id": "track-front-00088"
+    }
+  ],
+  "attributes": {
+    "road_surface": "asphalt"
+  },
+  "evidence": {
+    "available": true,
+    "image_ref": "local://evidence/2026/11/25/pothole-0001.jpg",
+    "clip_ref": null,
+    "sha256": null
+  },
+  "privacy": {
+    "contains_license_plate": false,
+    "contains_personal_data": false
+  }
+}

@@ -1,71 +1,62 @@
 # Dashboard Status & Specification
 
-**Role Owner:** Dashboard Engineer  
-**Target Module:** `frontend/`  
+**Role Owner:** Dashboard Engineer (Kshitij & Vansh)  
+**Target Module:** `frontend/` (`frontend/src/` Vite GIS app & `frontend/projectbroad/` Next.js UI shell)  
 **Last Updated:** 2026-11-25  
-**Current Baseline:** Vite + React 18 + TypeScript + Tailwind CSS bootstrapped (`npm run build` passing, running in flagged `IS_MOCK_MODE`)
+**Current Baseline:** Two separate apps currently exist in `frontend/` — Kshitij's real Leaflet GIS Map (`frontend/src/`) and Vansh's 6-page Next.js Municipal Dashboard UI (`frontend/projectbroad/`). Backend APIs are 100% implemented, tested, and ready; Frontend now requires **GIS Map unification, removal of hardcoded fake arrays, fixing dead buttons, and resolving UI lag**.
 
-> **Multi-Developer Coordination:** Two developers share `frontend/`. All AI agents **must** read [`frontend/LOG.md`](../../frontend/LOG.md) before editing any file in `frontend/` and update it at the end of each session.
+> **Multi-Developer Coordination:** Two developers share `frontend/`. All AI agents **must** read [`frontend/LOG.md`](../../frontend/LOG.md) (especially **Section 4.1: Critical Tech Lead Audit**) before editing any file in `frontend/` and update it at the end of each session.
 
 ---
 
 ## 1. Feature Implementation Status
 
-| Feature Area | Components / Directory | Description | Status | Integration Status |
+| Feature Area | Components / Directory | Description | Status | Integration & Bug Audit Status |
 |---|---|---|---|---|
-| **GIS Map View** | `frontend/src/components/map/`, `MapPage.tsx` | Modular Leaflet map with clustering, module layers, severity colors, live sync, and bus/camera layer | `IMPLEMENTED` | Mock Data Flagged |
-| **Event Live Feed** | `frontend/src/components/feed/EventFeedList.tsx` | Live event feed synced with map selection and GPS-unavailable badges | `IMPLEMENTED` | Mock Data Flagged |
-| **Filter Panel** | `frontend/src/components/filters/FilterPanel.tsx`, `useFilterStore.ts` | Filters for event type, date/time range, confidence, severity, bus ID | `IMPLEMENTED` | Standalone UI |
-| **Event Details Modal** | `frontend/src/components/events/EventDetailsModal.tsx` | Detailed view: bounding boxes, telemetry, GPS quality, privacy, evidence | `IMPLEMENTED` | Mock Data Flagged |
-| **Traffic Analytics** | `frontend/src/components/charts/TrafficAnalyticsPanel.tsx` | Recharts module breakdown & severity counts (`AnalyticsMap` in `AnalyticsPage`) | `IMPLEMENTED` | Mock Data Flagged |
-| **Fleet / Device Status** | `frontend/src/components/devices/FleetStatusPanel.tsx` | On-bus device list, last-seen timestamps, queue sync status (`FleetMap` in `DevicesPage`) | `IMPLEMENTED` | Mock Data Flagged |
-| **API Client Service** | `frontend/src/services/api.ts` | Centralized Fetch service layer with `IS_MOCK_MODE` flag | `IMPLEMENTED` | Mock Data Flagged |
-| **TypeScript Types** | `frontend/src/types/event.ts` | Data contracts reflecting `docs/API_CONTRACT.md` v1.0.0 | `IMPLEMENTED` | Schema aligned |
+| **Real Leaflet GIS Map Engine** | `frontend/src/components/map/`, `frontend/src/maps/` (`OperationsMap`, `AnalyticsMap`, `FleetMap`) | Real interactive Leaflet + OpenStreetMap GIS map with clustering, module layer toggles, severity markers, and live bus layer (Built by Kshitij) | `IMPLEMENTED IN VITE APP` | **NOT YET EMBEDDED IN `projectbroad/`** — `projectbroad` still renders a fake static SVG (`CityMap`)! |
+| **Executive Overview Page** | `frontend/projectbroad/components/dashboard.tsx` | KPI cards, map slot, actionable insights, defect & congestion charts (Built by Vansh) | `BUGGY / HARDCODED` | Fake SVG map (`CityMap`), hardcoded KPI numbers (`1,247`), hardcoded charts, 6 dead buttons in `Actionable Insights` with no `onClick` |
+| **Road Conditions Page** | `frontend/projectbroad/components/road-conditions/` | Defect filters, Road Segment Health Score, donut chart, defect list, Create Work Order dialog | `PARTIALLY CONNECTED` | Health score & live events connected to Backend, but donut chart (`48%`), summary list, segment title (`CG Road`), and fallback rows (`P-1000`) are still hardcoded; 2.38 MB modal PNG causes lag |
+| **Traffic & Congestion Page** | `frontend/projectbroad/components/traffic-congestion/` | Traffic filters, map layers, overview stats, top congested corridors, time-of-day chart | `BUGGY / HARDCODED` | 100% hardcoded numbers (`12,482` vehicles, `24 km/h`), static SVG map, and cosmetic-only `Apply` filter button |
+| **Fleet Management Page** | `frontend/projectbroad/components/fleet/fleet-page.tsx` | Bus management (Edit/Delete), camera status table, AI models, alert settings, data management | `PARTIALLY CONNECTED` | Bus table & Edit/Delete connected to Backend `/api/v1/devices`, but cameras (`CAM_001`), AI model versions (`1.134.21`), and storage (`42%`) are hardcoded |
+| **Reports Generator Page** | `frontend/projectbroad/components/reports/` | Report generator by category/city/ward, table, modal preview, CSV download | `PARTIALLY CONNECTED` | Report creation connected to `POST /api/v1/reports`, but CSV download only exports a 1-line title row instead of Backend `/api/v1/reports/export.csv`; fake 2020–2025 rows & hardcoded `WardFiveReport` remain |
+| **Work Orders Page** | `frontend/projectbroad/components/work-orders/` | Work order table, status filter, search, preview modal | `PARTIALLY CONNECTED` | Connected to `GET/POST /api/v1/work-orders`, but mixes 6 fake 2018–2026 rows and lacks UI controls to mark orders `Completed` (`PATCH /api/v1/work-orders/{id}`) |
 
 ---
 
-## 2. Required Backend Endpoints
+## 2. Backend Endpoints Available for Dashboard Consumption (100% Live)
 
-The dashboard depends on the following endpoints specified in `docs/API_CONTRACT.md`:
+All required Backend endpoints are **IMPLEMENTED and VERIFIED** in `backend/app/api/v1/`:
 
-| Method | Endpoint | Query Parameters | Expected Response Data | Status |
-|---|---|---|---|---|
-| `GET` | `/api/v1/events` | `limit`, `offset`, `event_type`, `severity`, `bus_id`, `from_time`, `to_time` | Paginated list of event envelopes | `NOT_IMPLEMENTED` |
-| `GET` | `/api/v1/events/{event_id}` | Path parameter: `event_id` | Single event envelope with detections & evidence refs | `NOT_IMPLEMENTED` |
-| `GET` | `/api/v1/devices` | `status` (active/offline) | List of buses, edge device IDs, last-seen, queue stats | `NOT_IMPLEMENTED` |
-| `GET` | `/api/v1/analytics/traffic` | `window`, `bus_id`, `road_segment` | Aggregated vehicle counts, density estimates | `NOT_IMPLEMENTED` |
-| `GET` | `/api/v1/analytics/hotspots` | `radius_m`, `min_count`, `category` | Spatial clusters with count and bounding geometry | `NOT_IMPLEMENTED` |
-| `GET` | `/api/v1/analytics/road-condition` | `bbox`, `severity` | Road segments categorized by defect severity | `NOT_IMPLEMENTED` |
-
----
-
-## 3. Mock Data vs. Production Integration Tracking
-
-> **Rule:** Mock data must be explicitly flagged and encapsulated. Never present mock data as production functionality.
-
-| Data Domain | Current Source | Mock Flag | Planned Real Source |
+| Method | Endpoint | Purpose | Backend Status |
 |---|---|---|---|
-| Event Stream | `MOCK_EVENTS` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` (`MOCK DATA MODE` badge + console warning) | `GET /api/v1/events` |
-| Map Markers | `MOCK_EVENTS` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` | PostGIS spatial queries |
-| Device Health | `MOCK_DEVICES` in `frontend/src/services/api.ts` | `IS_MOCK_MODE` | `GET /api/v1/devices` |
-| Evidence Snapshots | None (`metadata only` in mock fixtures) | `IS_MOCK_MODE` | Object storage / MinIO URL |
+| `GET` | `/api/v1/events` | Paginated events with `event_type`, `module`, `severity`, `bus_id`, `review_status`, `min_confidence`, `from_time`, `to_time`, spatial `min_lat`/`max_lat`/`min_lon`/`max_lon` | `IMPLEMENTED` |
+| `GET` | `/api/v1/events/{event_id}` | Single event envelope with detections & evidence refs | `IMPLEMENTED` |
+| `PATCH` | `/api/v1/events/{event_id}/status` | Update defect `review_status` (`New`, `In progress`, `Resolved`) | `IMPLEMENTED` |
+| `GET` | `/api/v1/devices` | Active bus fleet list (`bus_id`, `device_id`, `route`, `license_plate`, `status`, `last_seen`, `pending_queue_count`, `location`) | `IMPLEMENTED` |
+| `PATCH` | `/api/v1/devices/{device_id}` | Update bus `license_plate`, `route`, or `status` | `IMPLEMENTED` |
+| `DELETE` | `/api/v1/devices/{device_id}` | Delete bus from fleet registry | `IMPLEMENTED` |
+| `GET` | `/api/v1/work-orders` | List municipal maintenance work orders (`status`, `search`) | `IMPLEMENTED` |
+| `POST` | `/api/v1/work-orders` | Create new work order (automatically sets linked event to `In progress`) | `IMPLEMENTED` |
+| `PATCH` | `/api/v1/work-orders/{id}` | Update work order status (`Pending`, `Delayed`, `Completed` — auto-resolves linked event) | `IMPLEMENTED` |
+| `DELETE` | `/api/v1/work-orders/{id}` | Delete work order | `IMPLEMENTED` |
+| `GET` | `/api/v1/analytics/traffic` | Live traffic vehicle counts, congestion counts, pedestrian risk, avg speed, class breakdown | `IMPLEMENTED` |
+| `GET` | `/api/v1/analytics/hotspots` | Spatial multi-bus Haversine hotspot clusters (`centroid`, `report_count`, `distinct_buses`, `max_severity`) | `IMPLEMENTED` |
+| `GET` | `/api/v1/analytics/road-condition` | Road & infrastructure defect counts + computed 0–100 `health_score` & `health_rating` (`Good`/`Fair`/`Poor`) | `IMPLEMENTED` |
+| `GET` / `POST` / `DELETE` | `/api/v1/reports` | List, generate, and delete persisted municipal reports | `IMPLEMENTED` |
+| `GET` | `/api/v1/reports/summary` | Full JSON executive overview (total events, active devices, health score, work orders count, hotspots) | `IMPLEMENTED` |
+| `GET` | `/api/v1/reports/export.csv` | Downloadable CSV work-order & defect dataset | `IMPLEMENTED` |
 
 ---
 
-## 4. Frontend Technology Stack & Tooling
+## 3. Mandatory Remediation Checklist for Dashboard Engineers (Blocking Issues)
 
-- **Core Framework**: React 18 (`^18.3.1`) with TypeScript (`^5.6.3`)
-- **Build Tool**: Vite (`^6.0.3`)
-- **Mapping Library**: Leaflet (`^1.9.4`) + `react-leaflet` (`^4.2.1`) with OpenStreetMap tiles
-- **State Management**: TanStack Query (`^5.62.0`) for server state & polling; Zustand (`^5.0.2`) for local UI filters
-- **Styling**: Tailwind CSS (`^3.4.16`) + `lucide-react` icons
-- **Charts / Analytics**: Recharts (`^2.14.1`)
-- **Routing**: `react-router-dom` (`^7.0.2`)
-
----
-
-## 5. Active Blockers & Next Actions
-
-1. **Backend Integration (`HO-002`)**: Waiting on FastAPI endpoints (`/api/v1/events`, `/api/v1/devices`, `/api/v1/analytics/*`) to switch `VITE_USE_MOCK_DATA=false`.
-2. **Dashboard Page Composition**: `MapPage`, `AnalyticsPage`, and `DevicesPage` currently render only their map components (`OperationsMap`, `AnalyticsMap`, `FleetMap`) so the dashboard team can compose `FilterPanel`, `EventFeedList`, `EventDetailsModal`, `TrafficAnalyticsPanel`, and `FleetStatusPanel` around them.
-3. **Automated Tests**: Add Vitest + React Testing Library unit/component tests.
+1. **[P0] Replace Fake Static SVG `<CityMap />` with Kshitij's Real Leaflet GIS Map**:
+   - Remove the hardcoded SVG `CityMap` in `frontend/projectbroad/components/dashboard.tsx` (which currently has dead `+`/`-` zoom buttons and fake New Delhi coordinates `28.6139, 77.2090`).
+   - Embed the real interactive Leaflet + OpenStreetMap components (`OperationsMap`, `AnalyticsMap`, `FleetMap` / `DashboardMapPanel` from `frontend/src/components/map/`) across `Dashboard`, `RoadConditionsPage`, and `TrafficCongestionPage`.
+2. **[P0] Remove All Hardcoded Fake Arrays & Dead Buttons**:
+   - Remove fake hardcoded arrays (`metrics`, `defects`, `defectTypes`, `summaryRows`, `corridors`, `chartPoints`, `initialReports`, `workOrders` from 2018–2025) and bind all tables, KPI cards, and charts directly to the live FastAPI endpoints listed in Section 2.
+   - Add working `onClick` handlers to all 6 buttons in `Actionable Insights` (`dashboard.tsx`), the topbar date/city filters, and add a status update control (`Pending` &rarr; `Completed`) in `WorkOrderPage` and `RoadConditionsPage`.
+   - Update `downloadReport` in `reports-page.tsx` to download real event data from `GET /api/v1/reports/export.csv`.
+3. **[P1] Fix UI Lag & Consolidate Duplicate Frontend Apps**:
+   - Compress `frontend/projectbroad/public/images/road-pothole.png` (currently `2.38 MB`) to `<100 KB`.
+   - Consolidate `frontend/` (Vite React 18) and `frontend/projectbroad/` (Next.js 16 React 19) into a single unified frontend build so developers don't maintain two conflicting `node_modules` and lockfiles.

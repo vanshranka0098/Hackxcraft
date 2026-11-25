@@ -32,6 +32,32 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 
 ## Active & Historical Handoffs
 
+### [HO-004] Frontend Unification, Real Leaflet GIS Map Embedding & Bug/Fake-Data Remediation
+- **Handoff ID**: HO-004
+- **From Role**: Orchestra / Tech Lead & System Architect
+- **To Role**: Dashboard Engineer (Kshitij & Vansh)
+- **Date**: 2026-11-25
+- **Task Description**: Fix the split-frontend issue (`frontend/src/` Vite GIS app vs `frontend/projectbroad/` Next.js dashboard app), replace the fake static SVG `<CityMap />` in `projectbroad` with Kshitij's real interactive Leaflet GIS maps (`OperationsMap`, `AnalyticsMap`, `FleetMap`), wire all dead buttons and filters, remove hardcoded fake arrays (2018–2025 sample rows, static KPI numbers, static charts), and fix UI lag caused by the 2.38 MB uncompressed modal image.
+- **Current Implementation**:
+  - `frontend/src/` contains Kshitij's working Leaflet GIS map components (`DashboardMapPanel`, `EventMarkersLayer`, `LiveBusLayer`, `MapLayerControls`), `FilterPanel`, `EventDetailsModal`, and `services/api.ts`.
+  - `frontend/projectbroad/` contains Vansh's 6-page Next.js UI shell, but renders a non-interactive static SVG map (`CityMap` in `dashboard.tsx`), has 6 dead buttons in `Actionable Insights`, uses hardcoded numbers on `Dashboard` and `TrafficCongestionPage`, exports only a 1-row header CSV in `ReportsPage`, and mixes hardcoded fake rows into `RoadConditionsPage`, `ReportsPage`, and `WorkOrderPage`.
+  - All required Backend CRUD & Analytics endpoints (`/api/v1/events`, `/api/v1/devices`, `/api/v1/work-orders`, `/api/v1/analytics/*`, `/api/v1/reports/*`) are 100% implemented and verified in `backend/`.
+- **Required Implementation**:
+  1. Embed real interactive Leaflet GIS maps (`OperationsMap`, `AnalyticsMap`, `FleetMap`) inside the dashboard pages in place of the static SVG `CityMap`.
+  2. Connect all KPI cards, charts (`DefectsChart`, `CongestionChart`, donut chart), and tables (`TrafficCongestionPage` corridors/overview, `RoadConditionsPage` summary, `Dashboard` metrics) to the live Backend APIs.
+  3. Add working `onClick` handlers for all `Actionable Insights` buttons, status update controls (`PATCH /api/v1/work-orders/{id}` and `PATCH /api/v1/events/{id}/status`), and real CSV export (`GET /api/v1/reports/export.csv`).
+  4. Compress `road-pothole.png` (2.38 MB -> <100 KB) and unify the frontend package structure to eliminate lag.
+- **API/Event Contract Requirements**: Consume the live Backend endpoints documented in `docs/team/DASHBOARD_STATUS.md` Section 2.
+- **Dependencies**: Backend CRUD & Analytics endpoints (Completed in `1c51c1e` & `56696f5`).
+- **Acceptance Criteria**:
+  - [ ] Interactive Leaflet GIS Map with real zoom/pan, OpenStreetMap tiles, live markers, and bus positions renders inside the dashboard.
+  - [ ] Zero hardcoded fake data arrays or dead buttons remain across all 6 dashboard pages.
+  - [ ] Work orders and defect statuses can be updated (`Pending` -> `Completed`, `New` -> `Resolved`) from the UI.
+  - [ ] Modal and page transitions operate smoothly without lag.
+- **Status**: PENDING
+
+---
+
 ### [HO-001] Canonical Sample Event Fixture Alignment
 - **Handoff ID**: HO-001
 - **From Role**: AI Model Engineer
@@ -47,10 +73,10 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **API/Event Contract Requirements**: Conformance to `docs/API_CONTRACT.md` v1.0.0.
 - **Dependencies**: None.
 - **Acceptance Criteria**:
-  - [ ] Four valid JSON fixtures committed to `shared/examples/`.
-  - [ ] Payloads parse successfully in Pydantic schema validator.
-  - [ ] Coordinate ranges and ISO-8601 UTC timestamps adhere to spec.
-- **Status**: PENDING
+  - [x] Four valid JSON fixtures committed to `shared/examples/`.
+  - [x] Payloads parse successfully in Pydantic schema validator.
+  - [x] Coordinate ranges and ISO-8601 UTC timestamps adhere to spec.
+- **Status**: COMPLETED
 
 ---
 
@@ -60,8 +86,8 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AGI / Backend & Integration Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Define the exact pagination envelope and filter parameters for `GET /api/v1/events` so the frontend service layer and TypeScript types can be built without relying on guessed API formats.
-- **Current Implementation**: Endpoint proposed in `docs/API_CONTRACT.md` Section 8, but no backend implementation or pagination schema exists.
-- **Required Implementation**: Backend role implements `GET /api/v1/events` supporting `limit`, `offset`, `event_type`, `severity`, and returns:
+- **Current Implementation**: Implemented in `backend/app/api/v1/events.py` and connected in `frontend/src/services/api.ts`.
+- **Required Implementation**: Backend role implements `GET /api/v1/events` supporting `limit`, `offset`, `event_type`, `module`, `severity`, `bus_id`, `device_id`, `min_confidence`, `from_time`, `to_time`, `min_lat`, `max_lat`, `min_lon`, `max_lon`, and returns:
   ```json
   {
     "items": [],
@@ -73,10 +99,10 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **API/Event Contract Requirements**: Update `docs/API_CONTRACT.md` Section 8 with the finalized query schema.
 - **Dependencies**: Backend FastAPI app initialization.
 - **Acceptance Criteria**:
-  - [ ] Query parameter contract finalized and documented.
-  - [ ] Response JSON envelope defined in Pydantic schema and exported to `docs/API_CONTRACT.md`.
-  - [ ] Status updated to COMPLETED once backend route is testable.
-- **Status**: PENDING
+  - [x] Query parameter contract finalized and documented.
+  - [x] Response JSON envelope defined in Pydantic schema and exported to `docs/API_CONTRACT.md`.
+  - [x] Status updated to COMPLETED once backend route is testable.
+- **Status**: COMPLETED
 
 ---
 
@@ -86,12 +112,12 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AI Model Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Confirm the local SQLite outbox schema and acknowledgement behavior so the Edge AI sync worker does not delete pending events until receiving a confirmed HTTP 200 / MQTT QoS 1 ACK from the backend.
-- **Current Implementation**: Architectural design in `docs/SYSTEM_ARCHITECTURE.md` Section 3.6; `edge-ai/storage/` is empty.
+- **Current Implementation**: Implemented in `edge-ai/storage/outbox.py` and bridged to Backend via `edge-ai/storage/sync_worker.py`.
 - **Required Implementation**: AI Model Engineer implements SQLite outbox table (`events_outbox`) tracking `event_id`, `payload`, `state` (`pending`, `in_flight`, `acknowledged`), and retry timestamps.
 - **API/Event Contract Requirements**: `event_id` reuse on retries as specified in `docs/API_CONTRACT.md` Section 10.
 - **Dependencies**: None.
 - **Acceptance Criteria**:
-  - [ ] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
-  - [ ] Sync worker retains `event_id` across retries.
-  - [ ] Acknowledgement transition tested with mock responses.
-- **Status**: PENDING
+  - [x] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
+  - [x] Sync worker retains `event_id` across retries.
+  - [x] Acknowledgement transition tested with mock responses.
+- **Status**: COMPLETED

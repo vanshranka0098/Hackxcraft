@@ -114,6 +114,9 @@ logs/
 *.sqlite
 *.sqlite3
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
 
 # Model weights, checkpoints, and serialized artifacts
 *.pt

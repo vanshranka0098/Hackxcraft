@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "01935f2e-8a11-7c22-8f1b-abcdef123456",
+  "event_type": "traffic.vehicle_count.summary",
+  "event_time": "2026-11-25T09:18:40.000Z",
+  "device": {
+    "device_id": "BUS-204-EDGE-01",
+    "bus_id": "BUS-204"
+  },
+  "source": {
+    "camera_id": "CAM-FRONT",
+    "module": "traffic_safety",
+    "model_name": "traffic-safety-yolo",
+    "model_version": "0.1.0"
+  },
+  "location": {
+    "latitude": 21.1959,
+    "longitude": 72.8302,
+    "accuracy_m": 5.0,
+    "speed_kmh": 8.4,
+    "heading_deg": 180.0
+  },
+  "severity": "info",
+  "confidence": 0.89,
+  "detections": [
+    {
+      "detection_id": "det-0101",
+      "class_name": "car",
+      "confidence": 0.91,
+      "bbox": {
+        "x": 0.25,
+        "y": 0.45,
+        "width": 0.22,
+        "height": 0.18,
+        "coordinate_space": "normalized_frame"
+      },
+      "track_id": "track-front-00101"
+    }
+  ],
+  "attributes": {
+    "window_start": "2026-11-25T09:17:40Z",
+    "window_end": "2026-11-25T09:18:40Z",
+    "count": 18,
+    "vehicle_counts": {
+      "car": 8,
+      "motorcycle": 6,
+      "bus": 1,
+      "truck": 3
+    },
+    "measurement_region": "front-camera-line-1"
+  },
+  "evidence": {
+    "available": false,
+    "image_ref": null,
+    "clip_ref": null,
+    "sha256": null
+  },
+  "privacy": {
+    "contains_license_plate": false,
+    "contains_personal_data": false
+  }
+}

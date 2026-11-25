@@ -1,0 +1,393 @@
+{
+  "$defs": {
+    "BBoxSchema": {
+      "additionalProperties": true,
+      "description": "Schema for detection `bbox` object (API Contract Section 3.5).",
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0.0,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0.0,
+          "title": "Height",
+          "type": "number"
+        },
+        "coordinate_space": {
+          "default": "normalized_frame",
+          "minLength": 1,
+          "title": "Coordinate Space",
+          "type": "string"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "BBoxSchema",
+      "type": "object"
+    },
+    "DetectionSchema": {
+      "additionalProperties": true,
+      "description": "Schema for each item in `detections` array (API Contract Section 3.5).",
+      "properties": {
+        "detection_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Detection Id",
+          "type": "string"
+        },
+        "class_name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Class Name",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BBoxSchema"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        }
+      },
+      "required": [
+        "detection_id",
+        "class_name",
+        "confidence"
+      ],
+      "title": "DetectionSchema",
+      "type": "object"
+    },
+    "DeviceSchema": {
+      "additionalProperties": true,
+      "description": "Schema for `device` object (API Contract Section 3.2).",
+      "properties": {
+        "device_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Device Id",
+          "type": "string"
+        },
+        "bus_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Bus Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_id",
+        "bus_id"
+      ],
+      "title": "DeviceSchema",
+      "type": "object"
+    },
+    "EvidenceSchema": {
+      "additionalProperties": true,
+      "description": "Schema for `evidence` object (API Contract Section 3.6).",
+      "properties": {
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "image_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Ref"
+        },
+        "clip_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip Ref"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "title": "EvidenceSchema",
+      "type": "object"
+    },
+    "LocationSchema": {
+      "additionalProperties": true,
+      "description": "Schema for `location` object (API Contract Section 3.4).",
+      "properties": {
+        "latitude": {
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "title": "Longitude",
+          "type": "number"
+        },
+        "accuracy_m": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accuracy M"
+        },
+        "speed_kmh": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speed Kmh"
+        },
+        "heading_deg": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 360.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heading Deg"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "title": "LocationSchema",
+      "type": "object"
+    },
+    "PrivacySchema": {
+      "additionalProperties": true,
+      "description": "Schema for `privacy` object (API Contract Section 3.7).",
+      "properties": {
+        "contains_license_plate": {
+          "title": "Contains License Plate",
+          "type": "boolean"
+        },
+        "contains_personal_data": {
+          "title": "Contains Personal Data",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contains_license_plate",
+        "contains_personal_data"
+      ],
+      "title": "PrivacySchema",
+      "type": "object"
+    },
+    "SourceSchema": {
+      "additionalProperties": true,
+      "description": "Schema for `source` object (API Contract Section 3.3).",
+      "properties": {
+        "camera_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "module": {
+          "enum": [
+            "road_defect",
+            "traffic_safety",
+            "infrastructure",
+            "alpr"
+          ],
+          "title": "Module",
+          "type": "string"
+        },
+        "model_name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "model_version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Model Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "camera_id",
+        "module",
+        "model_name",
+        "model_version"
+      ],
+      "title": "SourceSchema",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "Top-level Event Envelope Schema (API Contract v1.0.0).\n\nSupports extensible `attributes` and forward-compatible minor versions (1.x.y)\nso future Edge AI models can attach rich telemetry without breaking ingestion.",
+  "properties": {
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "event_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Event Id",
+      "type": "string"
+    },
+    "event_type": {
+      "title": "Event Type",
+      "type": "string"
+    },
+    "event_time": {
+      "title": "Event Time",
+      "type": "string"
+    },
+    "device": {
+      "$ref": "#/$defs/DeviceSchema"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceSchema"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LocationSchema"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "detections": {
+      "items": {
+        "$ref": "#/$defs/DetectionSchema"
+      },
+      "title": "Detections",
+      "type": "array"
+    },
+    "attributes": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Attributes"
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceSchema"
+    },
+    "privacy": {
+      "$ref": "#/$defs/PrivacySchema"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "event_time",
+    "device",
+    "source",
+    "severity",
+    "confidence",
+    "evidence",
+    "privacy"
+  ],
+  "title": "EventEnvelopeSchema",
+  "type": "object"
+}

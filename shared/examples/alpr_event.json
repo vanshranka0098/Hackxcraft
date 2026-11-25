@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "01935f2e-ac33-7e44-ab3d-112233445566",
+  "event_type": "vehicle.plate.read",
+  "event_time": "2026-11-25T09:25:30.500Z",
+  "device": {
+    "device_id": "BUS-102-EDGE-01",
+    "bus_id": "BUS-102"
+  },
+  "source": {
+    "camera_id": "CAM-FRONT",
+    "module": "alpr",
+    "model_name": "vigilant-alpr-ocr",
+    "model_version": "0.1.0"
+  },
+  "location": {
+    "latitude": 21.1705,
+    "longitude": 72.8315,
+    "accuracy_m": 4.8,
+    "speed_kmh": 14.5,
+    "heading_deg": 95.0
+  },
+  "severity": "high",
+  "confidence": 0.90,
+  "detections": [
+    {
+      "detection_id": "det-0301",
+      "class_name": "license_plate",
+      "confidence": 0.93,
+      "bbox": {
+        "x": 0.48,
+        "y": 0.68,
+        "width": 0.08,
+        "height": 0.04,
+        "coordinate_space": "normalized_frame"
+      },
+      "track_id": "track-front-00112"
+    }
+  ],
+  "attributes": {
+    "plate_text": "GJ05AB1234",
+    "plate_detection_confidence": 0.93,
+    "ocr_confidence": 0.88,
+    "review_status": "unverified",
+    "related_event_id": "01935f2e-7c8a-7b11-9d2a-123456789abc"
+  },
+  "evidence": {
+    "available": true,
+    "image_ref": "local://evidence/2026/11/25/plate-0301.jpg",
+    "clip_ref": null,
+    "sha256": null
+  },
+  "privacy": {
+    "contains_license_plate": true,
+    "contains_personal_data": true
+  }
+}

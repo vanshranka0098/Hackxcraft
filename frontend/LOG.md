@@ -82,10 +82,65 @@ Before finishing your turn/PR:
 |---|---|---|---|---|
 | Project Bootstrap (Vite, TS, Tailwind, `package.json`) | Kshitij | `kshitij` | `package.json`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `src/App.tsx`, `src/layouts/DashboardLayout.tsx` | `DONE` |
 | TypeScript Types (`src/types/event.ts`) | Kshitij | `kshitij` | `src/types/event.ts` | `DONE` |
-| API Service Layer (`src/services/`) | Kshitij | `kshitij` | `src/services/api.ts` (mock mode flagged) | `DONE (MOCK)` |
-| GIS Map View & Live Event Feed | Kshitij | `kshitij` | `src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx` | `IMPLEMENTED (MOCK)` |
-| Filter Panel & Event Details Modal | Kshitij | `kshitij` | `src/components/filters/*`, `src/components/events/*`, `src/hooks/useFilterStore.ts` | `IMPLEMENTED (MOCK)` |
-| Traffic Analytics & Fleet Device Status | Kshitij | `kshitij` | `src/components/charts/*`, `src/components/devices/*`, `src/components/index.ts` | `IMPLEMENTED (MOCK)` |
+| API Service Layer (`src/services/`) | Kshitij / Orchestra | `kshitij` / `main` | `src/services/api.ts` (connected to live FastAPI backend with offline mock fallback) | `CONNECTED TO BACKEND` |
+| GIS Map View & Live Event Feed (`frontend/src/`) | Kshitij | `kshitij` | `src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/maps/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx` | `IMPLEMENTED IN VITE APP (NOT YET EMBEDDED IN PROJECTBROAD)` |
+| Filter Panel & Event Details Modal (`frontend/src/`) | Kshitij | `kshitij` | `src/components/filters/*`, `src/components/events/*`, `src/hooks/useFilterStore.ts` | `IMPLEMENTED IN VITE APP` |
+| Traffic Analytics & Fleet Device Status (`frontend/src/`) | Kshitij | `kshitij` | `src/components/charts/*`, `src/components/devices/*`, `src/components/index.ts` | `IMPLEMENTED IN VITE APP` |
+| ProjectBroad Municipal Dashboard UI (`frontend/projectbroad/`) | Vansh | `vansh` | `frontend/projectbroad/app/*`, `frontend/projectbroad/components/*` | `NEEDS BUG FIXES, GIS MAP EMBEDDING & HARDCODED DATA REMOVAL (SEE SECTION 4.1)` |
+
+---
+
+## 4.1 CRITICAL TECH LEAD (ORCHESTRA) AUDIT — Bugs, Fake Data, Lag & Missing GIS Map in `frontend/projectbroad/`
+
+> **MANDATORY PRIORITY FOR DASHBOARD ENGINEERS (KSHITIJ & VANSH):**
+> During the Tech Lead (`Orchestra`) review of the merged `frontend/` module on `2026-11-25`, the following critical architectural split, broken UI controls, hardcoded fake datasets, and lag issues were identified. **All items below must be fixed before the dashboard can be marked production-ready.**
+
+### A. Why the Real Leaflet GIS Map Is Missing from the Dashboard (Split-App Issue)
+1. **Two Separate Apps Exist in `frontend/`**:
+   - **Kshitij** built the **real interactive Leaflet GIS Map** (`OperationsMap`, `AnalyticsMap`, `FleetMap`, `DashboardMapPanel`, `EventMarkersLayer`, `LiveBusLayer`, `MapLayerControls`, `MapLegend`) inside the root **Vite + React 18 app** (`frontend/src/components/map/` and `frontend/src/maps/`). Kshitij intentionally made `MapPage`, `AnalyticsPage`, and `DevicesPage` map-only (`e68dda2`) so those real Leaflet maps would be embedded into the main dashboard shell.
+   - **Vansh** created a **separate nested Next.js 16 + React 19 app** inside `frontend/projectbroad/` instead of integrating with `frontend/src/`.
+2. **Fake Static SVG Map (`CityMap`) Used in `frontend/projectbroad/`**:
+   - In `frontend/projectbroad/components/dashboard.tsx` (lines 38–75), `export function CityMap()` is a **static hardcoded SVG drawing** (`<svg className="map-streets" viewBox="0 0 800 420">`) with 20 hardcoded percentage markers (`[19, 22, 'warning']`), a static callout showing New Delhi coordinates (`Lat: 28.6139 Lon: 77.2090`) even when `Ahmedabad` or `Surat` is selected, and non-functional Zoom In (`<Plus />`) / Zoom Out (`<Minus />`) buttons with **no `onClick` handlers**.
+3. **Required Action**:
+   - Unify the frontend so Vansh's 6 dashboard pages (`Dashboard`, `Road Conditions`, `Traffic & Congestion`, `Fleet`, `Reports`, `Work Order`) render Kshitij's **real interactive Leaflet GIS maps** (`OperationsMap`, `AnalyticsMap`, `FleetMap` / `DashboardMapPanel`) backed by OpenStreetMap tiles and live Backend coordinates from `GET /api/v1/events` and `GET /api/v1/devices`.
+
+### B. Page-by-Page Bugs, Broken Buttons & Hardcoded Fake Data to Remove
+Every single page in `frontend/projectbroad/components/` currently contains hardcoded fake data and dead buttons that violate `AGENTS.md` Section 1.2 & Section 6:
+
+1. **Main Overview Dashboard (`frontend/projectbroad/components/dashboard.tsx`)**:
+   - **Hardcoded KPI Cards (`metrics`, lines 26–32)**: `Total Actions: '1,247'`, `High Priority: '3'`, `Runtime Actions: '7'`, `Pending Review: '14'`, `System Online: '42/50'` are static constants. **Fix**: Fetch live counts from `GET /api/v1/reports/summary` and `GET /api/v1/devices`.
+   - **6 Dead Action Buttons in `Actionable Insights` (lines 105–108)**: The buttons `View Details`, `Create Work Order`, `View Traffic`, `Analyze Route`, `View Incidents`, and `Share Report` have **zero `onClick` handlers** and do nothing when clicked. **Fix**: Wire them to navigate to `/road-conditions`, open `CreateWorkOrderDialog`, navigate to `/traffic-congestion`, and navigate to `/reports`.
+   - **Hardcoded Charts (`DefectsChart` & `CongestionChart`, lines 77–90)**: Bar counts (`432`, `261`, `189`, `145`, `128`) and the SVG congestion curve are hardcoded. Period dropdowns (`Last 24 Hours` / `Last 7 Days` and `Today` / `This week`) have no state or `onChange` handlers. **Fix**: Connect to `GET /api/v1/analytics/road-condition` and `GET /api/v1/analytics/traffic`.
+   - **Dead Topbar Controls (line 99)**: The topbar date button (`Apr 25, 2026 10:42 AM`) is a hardcoded fake date and does nothing on click.
+
+2. **Road Conditions Page (`frontend/projectbroad/components/road-conditions/road-conditions-page.tsx`)**:
+   - **Hardcoded Fallback Defect Rows (`defects`, lines 34–41)**: `P-1000`, `C-8739`, `W-3848`, `S-7689`, `Z-2432`, `D-2158` are hardcoded arrays mixed with live events.
+   - **Hardcoded Donut Chart & Summary List (`defectTypes` & `summaryRows`, lines 43–59)**: Percentages (`48%`, `21%`, `11%`, `8%`, `7%`, `5%`) and counts (`4, 5, 7, 1, 2, 9`) never update when filters are applied or when new events arrive from the Backend. **Fix**: Compute dynamically from `GET /api/v1/analytics/road-condition` (`by_event_type`).
+   - **Static Road Segment Details (lines 134–144)**: `CG Road (Ward 5)` is hardcoded and does not change when clicking a defect row or map marker.
+   - **Missing Status Update UI**: Operators can filter by `New`, `In progress`, `Resolved`, but cannot change a defect's status in the table (Backend `PATCH /api/v1/events/{event_id}/status` is already implemented and ready to be called).
+
+3. **Traffic & Congestion Page (`frontend/projectbroad/components/traffic-congestion/traffic-congestion-page.tsx`)**:
+   - **100% Hardcoded Data**: `corridors` (lines 18–24), `chartPoints` (lines 26–33), `Traffic Overview` (`Total Vehicles Detected: 12,482`, `Avg. Speed: 24 km/h`, `Avg. Delay: +17 min`), and the map callout (`MG Road, near L.K. College, Ahmedabad`, `Apr 25, 2026`) are completely static.
+   - **Cosmetic-Only Filters**: Clicking `Apply` on `Date Range`, `Time Period`, `Zone`, and `Routes` only displays a toast notice (`Traffic view updated...`) without filtering any data or calling `GET /api/v1/analytics/traffic` or `GET /api/v1/analytics/hotspots`.
+
+4. **Fleet Management Page (`frontend/projectbroad/components/fleet/fleet-page.tsx`)**:
+   - **Hardcoded Cameras, Models & Storage**: `cameras` (`CAM_001`, `CAM_002`, `CAM_003`), `models` (`1.134.21`), `Last backup: 10 Sep 2026`, and `Storage Usage: 42% (210 GB / 500 GB)` are static placeholders.
+   - **Topbar City Search & Date Button**: Uncontrolled inputs that do not filter the fleet table.
+
+5. **Reports Page (`frontend/projectbroad/components/reports/reports-page.tsx` & `ward-five-report.tsx`)**:
+   - **Fake Historical Reports (`initialReports`, lines 23–29)**: Contains hardcoded fake reports from `2020`, `2023`, `2024`, `2025`.
+   - **Incomplete CSV Download (`downloadReport`, lines 75–86)**: Clicking `Download` generates a 1-line CSV containing only the report's title row (`Report_ID, Report Name, Type, Date Generated`) instead of downloading the real municipal event dataset from the Backend endpoint `GET http://localhost:8000/api/v1/reports/export.csv`!
+   - **Hardcoded `WardFiveReport` Modal (`ward-five-report.tsx`)**: Only opens for `id === 'R-1010'`, displays hardcoded numbers (`184 active`, `46 / 100`), and loads an external URL (`https://hebbkx1anhila5yf.public.blob.vercel-storage.com/...`) that breaks offline.
+
+6. **Work Orders Page (`frontend/projectbroad/components/work-orders/work-order-page.tsx`)**:
+   - **Hardcoded Past Work Orders (`workOrders`, lines 8–15)**: Mixes 6 fake historical items (`2018`–`2026`) with real backend work orders.
+   - **Missing Status Update Controls**: There is no dropdown or button in the preview modal or table row to update a work order's status (`Pending` &rarr; `In progress` / `Completed` / `Delayed`) via Backend `PATCH /api/v1/work-orders/{id}` or delete it via `DELETE /api/v1/work-orders/{id}`.
+
+### C. UI Lag & Performance Bottlenecks to Fix
+1. **Uncompressed 2.38 MB Modal Image (`frontend/projectbroad/public/images/road-pothole.png`)**:
+   - `CreateWorkOrderDialog` renders a `2,375,388 byte` PNG with Next.js `unoptimized: true`, causing modal open lag. Compress to `<100 KB` WebP/JPEG or serve real edge evidence thumbnails.
+2. **Duplicate Frontend Toolchains (`frontend/` Vite React 18 vs `frontend/projectbroad/` Next.js 16 React 19)**:
+   - Having two separate `package.json` and `node_modules` trees inside `frontend/` bloats disk usage and causes Next.js Turbopack workspace-root warnings. Consolidate into a single unified frontend application.
 
 ---
 

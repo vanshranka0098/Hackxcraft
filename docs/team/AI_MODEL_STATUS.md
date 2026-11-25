@@ -11,14 +11,17 @@
 
 | Sub-Module | Directory | Target Capabilities | Status | Model / Algorithm |
 |---|---|---|---|---|
+| **Common Utilities** | `edge-ai/common/` | BBox, Detection dataclasses, coordinate transformations | `IMPLEMENTED` | `BBox`, `Detection` value objects |
 | **Road Defect Detection** | `edge-ai/models/road-defects/` | Potholes, surface cracks, faded zebra crossings, waterlogging | `NOT_STARTED` | Compact YOLO (planned) |
-| **Traffic & Safety** | `edge-ai/models/traffic-safety/` | Vehicle detection (car, bus, truck, bike), pedestrian detection, crossing risk | `NOT_STARTED` | Compact YOLO + ByteTrack (planned) |
+| **Traffic & Safety** | `edge-ai/models/traffic-safety/` | Vehicle detection (car, bus, truck, bike), pedestrian detection, crossing risk | `PARTIAL` | `TrafficSafetyDetector` (`YOLODetector` subclass, tested with mocks; weights/counting pending) |
 | **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `NOT_STARTED` | Compact YOLO (planned) |
 | **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `NOT_STARTED` | Detector + OCR engine (planned) |
-| **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `NOT_STARTED` | ByteTrack (planned) |
-| **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `NOT_STARTED` | Python rules engine (planned) |
-| **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial or mock stream ingestion, timestamp sync | `NOT_STARTED` | GPS reader (planned) |
-| **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking | `NOT_STARTED` | SQLite3 (planned) |
+| **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU `linear_sum_assignment`) |
+| **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `IMPLEMENTED` | `EventBuilder` + `EventValidator` + `EventRuleEngine` |
+| **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial or mock stream ingestion, timestamp sync | `IMPLEMENTED` | `nmea_parser` + `MockFileGPSReader` / `SerialGPSReader` |
+| **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox` with WAL & state machine) |
+| **Stream Manager & Router** | `edge-ai/inference/` | Video capture, frame skipping, UTC metadata, camera-to-module routing | `IMPLEMENTED` | `VideoStreamManager`, `FrameData`, `FrameRouter` |
+| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction & `YOLODetector` adapter (no weights bundled) | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `DetectorConfig` |
 | **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `STUB` | OpenCV / GStreamer stub |
 
 ---

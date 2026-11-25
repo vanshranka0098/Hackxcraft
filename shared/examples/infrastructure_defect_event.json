@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "01935f2e-9b22-7d33-9a2c-fedcba654321",
+  "event_type": "infrastructure.signboard.damaged",
+  "event_time": "2026-11-25T09:22:05.120Z",
+  "device": {
+    "device_id": "BUS-309-EDGE-01",
+    "bus_id": "BUS-309"
+  },
+  "source": {
+    "camera_id": "CAM-SIDE",
+    "module": "infrastructure",
+    "model_name": "infra-defect-yolo",
+    "model_version": "0.1.0"
+  },
+  "location": {
+    "latitude": 21.1625,
+    "longitude": 72.7924,
+    "accuracy_m": 4.2,
+    "speed_kmh": 28.0,
+    "heading_deg": 270.0
+  },
+  "severity": "high",
+  "confidence": 0.86,
+  "detections": [
+    {
+      "detection_id": "det-0201",
+      "class_name": "damaged_signboard",
+      "confidence": 0.86,
+      "bbox": {
+        "x": 0.72,
+        "y": 0.25,
+        "width": 0.14,
+        "height": 0.22,
+        "coordinate_space": "normalized_frame"
+      },
+      "track_id": "track-side-00014"
+    }
+  ],
+  "attributes": {
+    "infrastructure_category": "traffic_signboard",
+    "damage_kind": "tilted_or_broken"
+  },
+  "evidence": {
+    "available": true,
+    "image_ref": "local://evidence/2026/11/25/signboard-0201.jpg",
+    "clip_ref": null,
+    "sha256": null
+  },
+  "privacy": {
+    "contains_license_plate": false,
+    "contains_personal_data": false
+  }
+}
