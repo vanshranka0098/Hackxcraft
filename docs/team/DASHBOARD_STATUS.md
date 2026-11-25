@@ -16,9 +16,9 @@
 | **GIS Map View** | `frontend/src/components/map/`, `MapPage.tsx` | Modular Leaflet map with clustering, module layers, severity colors, live sync, and bus/camera layer | `IMPLEMENTED` | Mock Data Flagged |
 | **Event Live Feed** | `frontend/src/components/feed/EventFeedList.tsx` | Live event feed synced with map selection and GPS-unavailable badges | `IMPLEMENTED` | Mock Data Flagged |
 | **Filter Panel** | `frontend/src/components/filters/FilterPanel.tsx`, `useFilterStore.ts` | Filters for event type, date/time range, confidence, severity, bus ID | `IMPLEMENTED` | Standalone UI |
-| **Event Details Modal** | `frontend/src/components/` | Detailed view: bounding boxes, telemetry, GPS quality, snapshot | `NOT_STARTED` | No Backend API |
-| **Traffic Analytics** | `frontend/src/pages/AnalyticsPage.tsx` | Placeholder page ready for Recharts visualizations | `IN_PROGRESS` | No Backend API |
-| **Fleet / Device Status** | `frontend/src/pages/DevicesPage.tsx` | Starter device table consuming `fetchDevices()` | `IN_PROGRESS` | Mock Data Flagged |
+| **Event Details Modal** | `frontend/src/components/events/EventDetailsModal.tsx` | Detailed view: bounding boxes, telemetry, GPS quality, privacy, evidence | `IMPLEMENTED` | Mock Data Flagged |
+| **Traffic Analytics** | `frontend/src/components/charts/TrafficAnalyticsPanel.tsx` | Recharts module breakdown & severity counts (`AnalyticsMap` in `AnalyticsPage`) | `IMPLEMENTED` | Mock Data Flagged |
+| **Fleet / Device Status** | `frontend/src/components/devices/FleetStatusPanel.tsx` | On-bus device list, last-seen timestamps, queue sync status (`FleetMap` in `DevicesPage`) | `IMPLEMENTED` | Mock Data Flagged |
 | **API Client Service** | `frontend/src/services/api.ts` | Centralized Fetch service layer with `IS_MOCK_MODE` flag | `IMPLEMENTED` | Mock Data Flagged |
 | **TypeScript Types** | `frontend/src/types/event.ts` | Data contracts reflecting `docs/API_CONTRACT.md` v1.0.0 | `IMPLEMENTED` | Schema aligned |
 

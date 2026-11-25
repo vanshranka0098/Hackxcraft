@@ -84,12 +84,16 @@ Before finishing your turn/PR:
 | TypeScript Types (`src/types/event.ts`) | Kshitij | `kshitij` | `src/types/event.ts` | `DONE` |
 | API Service Layer (`src/services/`) | Kshitij | `kshitij` | `src/services/api.ts` (mock mode flagged) | `DONE (MOCK)` |
 | GIS Map View & Live Event Feed | Kshitij | `kshitij` | `src/config/mapFeatures.ts`, `src/hooks/useLiveEvents.ts`, `src/components/map/*`, `src/components/feed/EventFeedList.tsx`, `src/pages/MapPage.tsx` | `IMPLEMENTED (MOCK)` |
-| Filter Panel & Event Details Modal | Kshitij | `kshitij` | `src/components/filters/FilterPanel.tsx`, `src/components/filters/index.ts`, `src/hooks/useFilterStore.ts` | `IN_PROGRESS` (FilterPanel DONE) |
-| Traffic Analytics & Fleet Device Status | *Unassigned* | — | `src/pages/AnalyticsPage.tsx`, `src/pages/DevicesPage.tsx` (starters) | `IN_PROGRESS` |
+| Filter Panel & Event Details Modal | Kshitij | `kshitij` | `src/components/filters/*`, `src/components/events/*`, `src/hooks/useFilterStore.ts` | `IMPLEMENTED (MOCK)` |
+| Traffic Analytics & Fleet Device Status | Kshitij | `kshitij` | `src/components/charts/*`, `src/components/devices/*`, `src/components/index.ts` | `IMPLEMENTED (MOCK)` |
 
 ---
 
 ## 5. Session Activity Log (Frontend)
+
+### [2026-11-25] Dashboard Engineer — Completed Integrable Dashboard Widget Suite (`@/components`)
+- **Action**: Added `EventDetailsModal` (`src/components/events/`), `TrafficAnalyticsPanel` (`src/components/charts/`), `FleetStatusPanel` (`src/components/devices/`), and unified `@/components` barrel exports (`src/components/index.ts`). Kept `MapPage`, `AnalyticsPage`, and `DevicesPage` map-only while making every dashboard widget independently embeddable and removable.
+- **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.
 
 ### [2026-11-25] Dashboard Engineer — Modular `FilterPanel` Component
 - **Action**: Built `src/components/filters/FilterPanel.tsx` + `index.ts` (filtering by `event_type`, `severity`, `bus_id`, `min_confidence`, `from_time`, `to_time`, with reset & active count) and wired `fromTime`/`toTime` into `useFilterStore`, `api.ts`, and `DashboardMapPanel`. Kept dashboard pages map-only so `FilterPanel` can be dropped into any page layout.
