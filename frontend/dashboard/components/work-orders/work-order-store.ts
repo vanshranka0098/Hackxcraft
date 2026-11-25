@@ -118,3 +118,27 @@ export function addWorkOrder(draft: WorkOrderDraft) {
 
   return optimisticOrder
 }
+
+export function updateWorkOrderStatus(id: string, status: WorkOrderStatus) {
+  createdWorkOrders = createdWorkOrders.map((wo) =>
+    wo.id === id ? { ...wo, status } : wo
+  )
+  notifyListeners()
+
+  if (typeof window !== 'undefined') {
+    void (async () => {
+      try {
+        await fetch(`${API_BASE_URL}/work-orders/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({ status }),
+        })
+      } catch {
+        // Retain optimistic status if backend is unreachable
+      }
+    })()
+  }
+}

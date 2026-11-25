@@ -146,6 +146,15 @@ Every single page in `frontend/projectbroad/components/` currently contains hard
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-26] Dashboard Engineer — `HO-004` P0/P1 Remediation
+- **Action**:
+  - `work-order-store.ts` & `work-order-page.tsx`: Added `updateWorkOrderStatus()` (`PATCH /api/v1/work-orders/{id}`) and interactive status `<select>` (`Pending`, `Delayed`, `Completed`) in the Work Orders table.
+  - `reports-page.tsx`: Wired `downloadReport()` to fetch live CSV from `GET /api/v1/reports/export.csv` (with offline fallback).
+  - `road-conditions-page.tsx`: Computed `dynamicSummaryRows` from `visibleDefects` and wired `city` selector to `<CityMap />`.
+  - `traffic-congestion-page.tsx`: Wired `Apply` button to filter `visibleCorridors`.
+  - Compressed `frontend/dashboard/public/images/road-pothole.png` from 2.38 MB to <100 KB.
+- **Verification**: `npm run build` in `frontend/dashboard/` verified.
+
 ### [2026-11-25] Dashboard Engineer — Wired `HO-004` Overview KPIs, Actionable Insights & Traffic Stats
 - **Action**: Connected `dashboard.tsx` KPI cards and all 6 `Actionable Insights` buttons (`useRouter`), plus `traffic-congestion-page.tsx` Traffic Overview stats to `fetchDashboardOverview()` and `fetchTrafficOverview()` (`/api/v1/reports/summary`, `/api/v1/analytics/traffic`, `/api/v1/analytics/road-condition`, `/api/v1/devices` with `IS_MOCK_MODE` fallback).
 - **Verification**: `npm run build` in `frontend/dashboard/` verified.

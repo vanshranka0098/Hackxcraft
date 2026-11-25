@@ -3,7 +3,14 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { CalendarDays, ChevronDown, Eye, FileChartColumn, Filter, Search, X } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
-import { getCreatedWorkOrders, getServerWorkOrders, subscribeToWorkOrders, type WorkOrder } from '@/components/work-orders/work-order-store'
+import {
+  getCreatedWorkOrders,
+  getServerWorkOrders,
+  subscribeToWorkOrders,
+  updateWorkOrderStatus,
+  type WorkOrder,
+  type WorkOrderStatus,
+} from '@/components/work-orders/work-order-store'
 
 const workOrders: WorkOrder[] = [
   { id: 'WO-1000', issue: 'Potholes', location: 'AB, Gandhird., 1', issueDate: 'Sep 10, 2026', dueDate: 'Oct 10, 2026', status: 'Delayed' },
@@ -19,8 +26,25 @@ export function WorkOrderPage() {
   const [statusFilter, setStatusFilter] = useState('All statuses')
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null)
+  const [localStatusOverrides, setLocalStatusOverrides] = useState<Record<string, WorkOrderStatus>>({})
   const createdOrders = useSyncExternalStore(subscribeToWorkOrders, getCreatedWorkOrders, getServerWorkOrders)
-  const allOrders = useMemo(() => [...createdOrders, ...workOrders], [createdOrders])
+  const allOrders = useMemo(
+    () =>
+      [...createdOrders, ...workOrders].map((order) =>
+        localStatusOverrides[order.id]
+          ? { ...order, status: localStatusOverrides[order.id] }
+          : order
+      ),
+    [createdOrders, localStatusOverrides]
+  )
+
+  function handleStatusChange(orderId: string, nextStatus: WorkOrderStatus) {
+    setLocalStatusOverrides((prev) => ({ ...prev, [orderId]: nextStatus }))
+    updateWorkOrderStatus(orderId, nextStatus)
+    setSelectedOrder((curr) =>
+      curr && curr.id === orderId ? { ...curr, status: nextStatus } : curr
+    )
+  }
 
   const filteredOrders = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -53,7 +77,7 @@ export function WorkOrderPage() {
               <caption className="sr-only">Work order status, dates, and preview</caption>
               <thead><tr><th scope="col">WorkOrder_ID</th><th scope="col">Issue</th><th scope="col">Location</th><th scope="col">Issue date</th><th scope="col">Due date</th><th scope="col">Preview</th><th scope="col">Status</th></tr></thead>
               <tbody>
-                {filteredOrders.map((order) => <tr key={order.id}><td>{order.id}</td><td>{order.issue}</td><td>{order.location}</td><td>{order.issueDate}</td><td>{order.dueDate}</td><td><button className="work-order-preview-button" type="button" aria-label={`Preview work order ${order.id}`} title={`Preview ${order.id}`} onClick={() => setSelectedOrder(order)}><Eye aria-hidden="true" /></button></td><td><span className={`work-order-status status-${order.status.toLowerCase()}`}>{order.status}</span></td></tr>)}
+                {filteredOrders.map((order) => <tr key={order.id}><td>{order.id}</td><td>{order.issue}</td><td>{order.location}</td><td>{order.issueDate}</td><td>{order.dueDate}</td><td><button className="work-order-preview-button" type="button" aria-label={`Preview work order ${order.id}`} title={`Preview ${order.id}`} onClick={() => setSelectedOrder(order)}><Eye aria-hidden="true" /></button></td><td><select aria-label={`Update status for ${order.id}`} className={`work-order-status status-${order.status.toLowerCase()}`} value={order.status} onChange={(event) => handleStatusChange(order.id, event.target.value as WorkOrderStatus)}><option value="Pending">Pending</option><option value="Delayed">Delayed</option><option value="Completed">Completed</option></select></td></tr>)}
                 {filteredOrders.length === 0 && <tr><td className="work-orders-empty" colSpan={7}>No work orders match your search.</td></tr>}
               </tbody>
             </table>

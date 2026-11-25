@@ -59,11 +59,19 @@ const initialFilters: TrafficFilters = {
 export function TrafficCongestionPage() {
   const [city, setCity] = useState('Ahmedabad')
   const [filters, setFilters] = useState<TrafficFilters>(initialFilters)
+  const [appliedFilters, setAppliedFilters] = useState<TrafficFilters>(initialFilters)
   const [layersEnabled, setLayersEnabled] = useState<Record<LayerKey, boolean>>({ heatmap: true, congestion: true, density: true, buses: true })
   const [chartPeriod, setChartPeriod] = useState('Today')
   const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
   const [trafficOverview, setTrafficOverview] = useState<TrafficOverview | null>(null)
   const [notice, setNotice] = useState('')
+
+  const visibleCorridors = corridors.filter((c) => {
+    if (appliedFilters.route !== 'All Routes' && !c.road.toLowerCase().includes(appliedFilters.route.toLowerCase().split(' ')[0])) {
+      return false
+    }
+    return true
+  })
 
   useEffect(() => {
     let active = true
@@ -109,7 +117,7 @@ export function TrafficCongestionPage() {
             <label className="traffic-filter-card"><span>Time Period</span><select value={filters.timePeriod} onChange={(event) => updateFilter('timePeriod', event.target.value)}><option>All Day</option><option>Morning Peak</option><option>Afternoon</option><option>Evening Peak</option></select></label>
             <label className="traffic-filter-card"><span>Zone</span><select value={filters.zone} onChange={(event) => updateFilter('zone', event.target.value)}><option>All Zones</option><option>Central</option><option>North</option><option>South</option><option>West</option></select></label>
             <label className="traffic-filter-card"><span>Routes</span><select value={filters.route} onChange={(event) => updateFilter('route', event.target.value)}><option>All Routes</option><option>CG Road</option><option>SG Highway</option><option>Ellis Bridge</option><option>Thaltej</option></select></label>
-            <button className="traffic-apply-button" type="button" onClick={() => setNotice(`Traffic view updated for ${filters.timePeriod.toLowerCase()} · ${filters.zone.toLowerCase()}.`)}>Apply</button>
+            <button className="traffic-apply-button" type="button" onClick={() => { setAppliedFilters(filters); setNotice(`Traffic view updated for ${filters.timePeriod.toLowerCase()} · ${filters.zone.toLowerCase()}.`) }}>Apply</button>
               </section>
               <article className="traffic-map-panel panel">
               <header className="traffic-map-heading">
@@ -147,7 +155,7 @@ export function TrafficCongestionPage() {
           <section className="traffic-bottom-grid">
             <article className="corridors-panel panel">
               <header className="corridors-heading"><h2>Top Congested Corridors</h2><button type="button" onClick={() => setNotice('Showing the five busiest corridors for the selected time period.')}>View all</button></header>
-              <div className="corridors-table-wrap"><table className="corridors-table"><caption className="sr-only">Most congested Ahmedabad road corridors</caption><thead><tr><th scope="col">ID</th><th scope="col">Roads</th><th scope="col">Time</th><th scope="col">Severity</th></tr></thead><tbody>{corridors.map((corridor) => <tr key={corridor.id}><td>{corridor.id}</td><td>{corridor.road}</td><td>{corridor.time} <span>mins</span></td><td><em className={`severity severity-${corridor.severity.toLowerCase()}`}>{corridor.severity}</em></td></tr>)}</tbody></table></div>
+              <div className="corridors-table-wrap"><table className="corridors-table"><caption className="sr-only">Most congested Ahmedabad road corridors</caption><thead><tr><th scope="col">ID</th><th scope="col">Roads</th><th scope="col">Time</th><th scope="col">Severity</th></tr></thead><tbody>{visibleCorridors.map((corridor) => <tr key={corridor.id}><td>{corridor.id}</td><td>{corridor.road}</td><td>{corridor.time} <span>mins</span></td><td><em className={`severity severity-${corridor.severity.toLowerCase()}`}>{corridor.severity}</em></td></tr>)}</tbody></table></div>
             </article>
 
             <article className="traffic-chart-panel panel">

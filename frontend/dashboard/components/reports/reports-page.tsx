@@ -117,7 +117,25 @@ export function ReportsPage() {
     })()
   }
 
-  function downloadReport(report: ReportRow) {
+  async function downloadReport(report: ReportRow) {
+    try {
+      const resp = await fetch(`${apiBase}/reports/export.csv`)
+      if (resp.ok) {
+        const csvText = await resp.text()
+        const file = new Blob([csvText], { type: 'text/csv;charset=utf-8' })
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `${report.id.toLowerCase()}-events-report.csv`
+        link.click()
+        URL.revokeObjectURL(url)
+        setNotice(`Exported live CSV for ${report.id}.`)
+        return
+      }
+    } catch {
+      // Fallback to local metadata CSV if backend is unreachable
+    }
+
     const csv = [['Report_ID', 'Report Name', 'Type', 'Date Generated'], [report.id, report.name, report.type, report.date]]
       .map((row) => row.map(csvValue).join(','))
       .join('\n')

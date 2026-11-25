@@ -74,6 +74,7 @@ type Filters = { dateRange: string; zone: string; type: string; severity: string
 const defaultFilters: Filters = { dateRange: 'Last 3 days', zone: 'All Zones', type: 'All Types', severity: 'All', roadClass: 'All' }
 
 export function RoadConditionsPage() {
+  const [city, setCity] = useState('Ahmedabad')
   const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [appliedFilters, setAppliedFilters] = useState<Filters>(defaultFilters)
   const [searchTerm, setSearchTerm] = useState('')
@@ -178,6 +179,30 @@ export function RoadConditionsPage() {
     })
   }, [visibleDefects])
 
+  const dynamicSummaryRows = useMemo(() => {
+    const counts = {
+      Pothole: 0,
+      Crack: 0,
+      Waterlogging: 0,
+      Signboards: 0,
+      'Zebra Crossing': 0,
+      'Missing/Broken Dividers': 0,
+    }
+    for (const d of visibleDefects) {
+      if (d.type in counts) {
+        counts[d.type as keyof typeof counts] += 1
+      }
+    }
+    return [
+      { label: 'Potholes', count: counts.Pothole, icon: TrafficCone },
+      { label: 'Cracks', count: counts.Crack, icon: Zap },
+      { label: 'Waterlogging', count: counts.Waterlogging, icon: Droplets },
+      { label: 'Missing Signboards', count: counts.Signboards, icon: Signpost },
+      { label: 'Zebra Crossing', count: counts['Zebra Crossing'], icon: Waves },
+      { label: 'Missing/Broken Dividers', count: counts['Missing/Broken Dividers'], icon: CircleAlert },
+    ]
+  }, [visibleDefects])
+
   function updateFilter(key: keyof Filters, value: string) {
     setFilters((current) => ({ ...current, [key]: value }))
   }
@@ -210,17 +235,17 @@ export function RoadConditionsPage() {
 
           <section className="road-overview-grid">
             <article className="road-map-panel panel">
-              <header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select aria-label="Map city" defaultValue="Ahmedabad"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header>
-              <CityMap compact />
+              <header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select aria-label="Map city" value={city} onChange={(event) => setCity(event.target.value)}><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header>
+              <CityMap city={city} compact />
             </article>
 
             <article className="segment-panel panel">
               <header className="segment-title"><h2>Road Segment Details</h2></header>
               <div className="segment-content">
-                <h3>CG Road (Ward 5)</h3>
+                <h3>{appliedFilters.zone === 'All Zones' ? `${city} (All Zones)` : `${city} (${appliedFilters.zone})`}</h3>
                 <div className="health-score"><div><span>Health Score</span><strong>{healthScore} / 100</strong></div><span className="segment-poor">{healthRating}</span></div>
                 <h3 className="summary-title">Default Summary</h3>
-                <ul className="summary-list">{summaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon /><span>{label}</span><strong>{count}</strong></li>)}</ul>
+                <ul className="summary-list">{dynamicSummaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon /><span>{label}</span><strong>{count}</strong></li>)}</ul>
                 <div className="priority-row"><span>Priority</span><strong>High</strong></div>
                 <button className="work-order-button" type="button" onClick={() => setIsCreateDialogOpen(true)}>Create Work Order</button>
               </div>
