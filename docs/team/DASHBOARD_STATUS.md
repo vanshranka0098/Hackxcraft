@@ -56,5 +56,5 @@ All required Backend endpoints are **IMPLEMENTED and VERIFIED** in `backend/app/
   pnpm dev
   ```
   *(Opens on `http://localhost:3000`)*
-   - Compress `frontend/projectbroad/public/images/road-pothole.png` (currently `2.38 MB`) to `<100 KB`.
-   - Consolidate `frontend/` (Vite React 18) and `frontend/projectbroad/` (Next.js 16 React 19) into a single unified frontend build so developers don't maintain two conflicting `node_modules` and lockfiles.
+- **Edge AI Diagnostic HUD**:
+  *(Available when Edge AI runs on `http://localhost:8088`)*

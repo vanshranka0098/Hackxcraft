@@ -262,6 +262,18 @@ def VideoCapture(source: Union[int, str, Path]) -> Any:
     return _FallbackVideoCapture(source)
 
 
+def imencode(ext: str, img: np.ndarray, params: Optional[Any] = None) -> Tuple[bool, Union[np.ndarray, bytes]]:
+    """Encode an image into a memory buffer (JPEG/PNG)."""
+    if HAS_NATIVE_CV2:
+        return _real_cv2.imencode(ext, img, params) if params is not None else _real_cv2.imencode(ext, img)
+    try:
+        data = _bgr_to_jpeg_bytes(img)
+        return True, data
+    except Exception as exc:
+        logger.debug("Failed fallback imencode: %s", exc)
+        return False, b""
+
+
 def VideoWriter_fourcc(*chars: str) -> int:
     if HAS_NATIVE_CV2:
         return int(_real_cv2.VideoWriter_fourcc(*chars))  # type: ignore[attr-defined]

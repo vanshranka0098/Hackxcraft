@@ -29,6 +29,7 @@ import numpy as np
 _EDGE_ROOT = Path(__file__).resolve().parent
 _SUBDIRS = [
     _EDGE_ROOT,
+    _EDGE_ROOT / "admin",
     _EDGE_ROOT / "common",
     _EDGE_ROOT / "inference",
     _EDGE_ROOT / "tracking",
@@ -62,6 +63,7 @@ from outbox import SQLiteOutbox
 from rules import ClassRuleConfig, EventRuleEngine, RuleEngineConfig
 from sync_worker import HttpSenderFn, OutboxSyncWorker
 from tracking.tracker import MultiCameraTracker, TrackerConfig
+from admin_server import EdgeAdminServer, EdgeAdminState
 
 # Import domain detectors via explicit file loading to avoid module name collision on 'detector'
 import importlib.util
@@ -337,6 +339,15 @@ class SyncConfig:
 
 
 @dataclass(frozen=True)
+class AdminConfig:
+    """Configuration for Edge AI Diagnostic Admin Dashboard."""
+
+    enabled: bool = True
+    host: str = "0.0.0.0"
+    port: int = 8088
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Top-level configuration for `EdgePipeline`."""
 
@@ -352,6 +363,7 @@ class PipelineConfig:
     gps: GPSConfig = field(default_factory=GPSConfig)
     outbox: OutboxConfig = field(default_factory=OutboxConfig)
     sync: SyncConfig = field(default_factory=SyncConfig)
+    admin: AdminConfig = field(default_factory=AdminConfig)
     max_frames_per_camera: Optional[int] = None
     display: bool = False
 
@@ -431,6 +443,61 @@ class EdgePipeline:
         self.sync_worker: Optional[OutboxSyncWorker] = None
         self.stats = PipelineStats()
         self._running = False
+        self._last_frame_time = time.time()
+        self._fps_window: List[float] = []
+
+        self.admin_server: Optional[EdgeAdminServer] = None
+        if config.admin.enabled:
+            self.admin_server = EdgeAdminServer(
+                host=config.admin.host,
+                port=config.admin.port,
+                sync_callback=self._manual_sync,
+            )
+            self._init_admin_state()
+
+    def _manual_sync(self) -> Any:
+        if self.sync_worker is not None and self.outbox is not None:
+            res = self.sync_worker.sync_once()
+            self.stats.events_synced += res.acknowledged
+            self.stats.events_retried += res.retried
+            self.stats.events_dead_lettered += res.dead_lettered
+            return res
+        return None
+
+    def _init_admin_state(self) -> None:
+        if self.admin_server is None:
+            return
+        state = self.admin_server.state
+        state.device_id = self.config.device_id
+        state.bus_id = self.config.bus_id
+        state.backend_url = self.config.sync.backend_base_url
+        state.gps_mode = self.config.gps.mode
+
+        if self.config.cameras:
+            cam = self.config.cameras[0]
+            state.camera_id = cam.camera_id
+            state.camera_source = str(cam.source)
+            src_str = str(cam.source).lower()
+            if "http://" in src_str or "https://" in src_str or "rtsp://" in src_str:
+                state.connection_mode = "Wireless (Wi-Fi/HTTP Stream)"
+            elif "127.0.0.1:4747" in src_str or "usb" in src_str:
+                state.connection_mode = "USB Cable (ADB Port Forward)"
+            elif src_str.isdigit():
+                state.connection_mode = f"Local Webcam (Index {src_str})"
+            else:
+                state.connection_mode = "Synthetic Road Camera"
+
+        model_list = []
+        for dcfg in self.config.detectors:
+            if dcfg.enabled:
+                model_list.append({
+                    "module_name": dcfg.module.replace("_", " ").title(),
+                    "model_name": dcfg.model_name or dcfg.module,
+                    "backend": dcfg.backend,
+                    "threshold": (dcfg.detector_config.conf_threshold if dcfg.detector_config else 0.25),
+                    "enabled": True,
+                })
+        state.models = model_list
 
     def _build_detector(self, dcfg: DetectorModuleConfig) -> Optional[BaseDetector]:
         if not dcfg.enabled:
@@ -559,12 +626,18 @@ class EdgePipeline:
                     cam_cfg.source,
                 )
 
+        if self.admin_server is not None:
+            self.admin_server.start()
+
         self._running = True
 
     def stop(self) -> None:
         """Final sync drain, release camera streams, unload detectors, close GPS & outbox."""
         if not self._running and self.outbox is None:
             return
+
+        if self.admin_server is not None:
+            self.admin_server.stop()
 
         # Final sync cycle before shutdown if sync_worker is active
         if self.sync_worker is not None and self.outbox is not None:
@@ -632,13 +705,13 @@ class EdgePipeline:
         self.stats.latest_gps = loc.to_dict()
         return loc
 
-    def _render_display_hud(
+    def _draw_annotations(
         self,
         frame: FrameData,
         tracked_detections: Sequence[Detection],
         location: Optional[LocationInfo],
-    ) -> bool:
-        """Render live OpenCV preview window with bounding boxes and GPS/Sync telemetry. Returns False if user pressed 'q'."""
+    ) -> np.ndarray:
+        """Render detection bounding boxes and GPS/Sync telemetry on a frame copy."""
         canvas = frame.image.copy()
         fh, fw = canvas.shape[:2]
 
@@ -675,8 +748,11 @@ class EdgePipeline:
         cv2.rectangle(canvas, (0, 0), (fw, 52), (20, 20, 20), -1)
         cv2.putText(canvas, hud_line1, (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         cv2.putText(canvas, hud_line2, (10, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (100, 255, 180), 1)
+        return canvas
 
-        cv2.imshow(f"MargDarshak Edge AI - {frame.camera_id}", canvas)
+    def _render_display_hud(self, canvas: np.ndarray, camera_id: str) -> bool:
+        """Show annotated canvas in OpenCV preview window. Returns False if user pressed 'q'."""
+        cv2.imshow(f"MargDarshak Edge AI - {camera_id}", canvas)
         key = cv2.waitKey(1) & 0xFF
         return key != ord("q")
 
@@ -771,8 +847,35 @@ class EdgePipeline:
                 if hb_resp is not None:
                     self.stats.heartbeats_sent += 1
 
+        # Draw annotated canvas for Admin Dashboard & Live Display
+        canvas = self._draw_annotations(frame, tracked_detections, location)
+
+        # Update Admin Server State, live stream, and telemetry
+        if self.admin_server is not None:
+            now = time.time()
+            dt = max(0.0001, now - self._last_frame_time)
+            self._last_frame_time = now
+            inst_fps = 1.0 / dt
+            self._fps_window.append(inst_fps)
+            if len(self._fps_window) > 10:
+                self._fps_window.pop(0)
+            avg_fps = sum(self._fps_window) / len(self._fps_window)
+
+            self.admin_server.update_frame(canvas, frame.camera_id, tracked_detections, location)
+            if all_events:
+                self.admin_server.record_events(all_events)
+            self.admin_server.update_telemetry(
+                frames_processed=self.stats.frames_processed,
+                detections_count=self.stats.detections_count,
+                events_enqueued=self.stats.events_enqueued,
+                events_synced=self.stats.events_synced,
+                heartbeats_sent=self.stats.heartbeats_sent,
+                fps=avg_fps,
+                detector_errors=self.stats.detector_errors,
+            )
+
         if self.config.display:
-            self._render_display_hud(frame, tracked_detections, location)
+            self._render_display_hud(canvas, frame.camera_id)
 
         return all_events
 
@@ -959,6 +1062,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Open live OpenCV preview window with detection bounding boxes and GPS/Sync HUD.",
     )
+    parser.add_argument(
+        "--admin",
+        action="store_true",
+        default=True,
+        help="Enable lightweight HTTP diagnostic admin panel (default: enabled on http://localhost:8088).",
+    )
+    parser.add_argument(
+        "--no-admin",
+        dest="admin",
+        action="store_false",
+        help="Disable the HTTP diagnostic admin panel.",
+    )
+    parser.add_argument(
+        "--admin-port",
+        type=int,
+        default=8088,
+        help="Port for Edge AI Admin Panel (default: 8088).",
+    )
+    parser.add_argument(
+        "--admin-host",
+        default="0.0.0.0",
+        help="Host interface for Edge AI Admin Panel (default: 0.0.0.0).",
+    )
     return parser
 
 
@@ -1078,6 +1204,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             enabled=not args.no_sync,
             backend_base_url=args.backend_url,
             use_batch_endpoint=True,
+        ),
+        admin=AdminConfig(
+            enabled=args.admin,
+            host=args.admin_host,
+            port=args.admin_port,
         ),
         max_frames_per_camera=args.max_frames,
         display=args.display,

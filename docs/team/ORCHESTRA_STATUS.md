@@ -24,3 +24,4 @@
 3. **HO-003 (Edge Outbox to Backend REST Sync)**: COMPLETED (`edge-ai/storage/sync_worker.py`).
 4. **HO-004 (Frontend Unification & Real Leaflet GIS Map Embedding)**: COMPLETED (`frontend/dashboard/components/maps/LeafletCityMap.tsx`, dynamic charts, image compression).
 5. **HO-005 (Edge AI Live Ingestion, DroidCam, Multi-Mode GPS & Outbox Batch Sync)**: COMPLETED (`edge-ai/main.py`, `edge-ai/inference/droidcam.py`, `edge-ai/gps/reader.py`).
+6. **HO-006 (Edge AI Zero-Dependency Diagnostic Admin HUD & Live Optical Stream)**: COMPLETED (`edge-ai/admin/admin_server.py`, `edge-ai/admin/templates/index.html`). Zero-overhead Python standard library HTTP daemon on port `8088`, live MJPEG `/api/stream`, telemetry polling `/api/status`, and on-demand outbox sync trigger.

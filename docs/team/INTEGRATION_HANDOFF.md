@@ -32,6 +32,33 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 
 ## Active & Historical Handoffs
 
+### [HO-006] Edge AI Zero-Dependency Diagnostic Admin HUD & Live Optical Stream
+- **Handoff ID**: HO-006
+- **From Role**: Orchestra / Tech Lead & System Architect
+- **To Role**: AI Model Engineer & Full Stack Fleet Integrator
+- **Date**: 2026-11-26
+- **Task Description**: Provide a lightweight, zero-dependency onboard diagnostic HTTP dashboard running inside the edge node process on port 8088 to monitor live optical feeds, detection overlays, GPS fixes, outbox queue depth, sync success rates, and on-demand sync triggering.
+- **Current Implementation**:
+  - `edge-ai/admin/admin_server.py`: Standard library `http.server.ThreadingHTTPServer` daemon running in background thread with minimal CPU overhead.
+  - `edge-ai/admin/templates/index.html`: Responsive dark-mode Diagnostic HUD using pure HTML5, CSS3, and Vanilla JS with zero npm/Node dependencies.
+  - Endpoints provided:
+    - `GET /`: Serves onboard diagnostic HUD.
+    - `GET /api/stream`: Multipart MJPEG live optical video stream with bounding boxes & HUD overlay.
+    - `GET /api/snapshot.jpg`: Single JPEG snapshot frame.
+    - `GET /api/status`: Real-time JSON telemetry (FPS, camera ID, detections count, outbox depth, syncs, GPS fix).
+    - `POST /api/trigger-sync`: Triggers immediate background sync of queued SQLite outbox events to Central Backend.
+  - `edge-ai/main.py`: Fully integrated via `--admin` (default: true), `--admin-port 8088`, `--admin-host 0.0.0.0`.
+- **API/Event Contract Requirements**: Strictly adheres to edge telemetry formats and API Contract v1.0.0.
+- **Dependencies**: `edge-ai/common/cv2_compat.py` (`imencode` memory buffer fallback).
+- **Acceptance Criteria**:
+  - [x] Background HTTP daemon starts on port 8088 without blocking main detection loop.
+  - [x] Live MJPEG video stream delivers annotated frames smoothly.
+  - [x] Real-time JSON status updates dynamically on the frontend.
+  - [x] Manual sync button triggers backend sync worker immediately.
+- **Status**: COMPLETED
+
+---
+
 ### [HO-005] Edge AI Live Camera, DroidCam Smartphone Input, Multi-Mode GPS & Outbox Batch Sync
 - **Handoff ID**: HO-005
 - **From Role**: AI Model Engineer & AGI / Integration Engineer
@@ -73,11 +100,11 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **API/Event Contract Requirements**: Consume the live Backend endpoints documented in `docs/team/DASHBOARD_STATUS.md` Section 2.
 - **Dependencies**: Backend CRUD & Analytics endpoints (Completed in `1c51c1e` & `56696f5`).
 - **Acceptance Criteria**:
-  - [ ] Interactive Leaflet GIS Map with real zoom/pan, OpenStreetMap tiles, live markers, and bus positions renders inside the dashboard.
-  - [ ] Zero hardcoded fake data arrays or dead buttons remain across all 6 dashboard pages.
-  - [ ] Work orders and defect statuses can be updated (`Pending` -> `Completed`, `New` -> `Resolved`) from the UI.
-  - [ ] Modal and page transitions operate smoothly without lag.
-- **Status**: PENDING
+  - [x] Interactive Leaflet GIS Map with real zoom/pan, OpenStreetMap tiles, live markers, and bus positions renders inside the dashboard.
+  - [x] Zero hardcoded fake data arrays or dead buttons remain across all 6 dashboard pages.
+  - [x] Work orders and defect statuses can be updated (`Pending` -> `Completed`, `New` -> `Resolved`) from the UI.
+  - [x] Modal and page transitions operate smoothly without lag.
+- **Status**: COMPLETED
 
 ---
 

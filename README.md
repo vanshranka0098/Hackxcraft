@@ -20,6 +20,7 @@ npm run dev
 - **Next.js Municipal Dashboard:** [http://localhost:3000](http://localhost:3000)
 - **FastAPI Backend & Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Backend Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
+- **Edge AI Diagnostic Admin HUD:** [http://localhost:8088](http://localhost:8088) *(when edge node is running)*
 
 ### Run Edge AI with Android Phone (DroidCam)
 To stream live camera footage and GPS from your Android phone into the system:
@@ -118,7 +119,8 @@ margdarshak/
 ├── scripts/
 │   └── dev.js                   # Full-stack orchestrator (Backend + Next.js Dashboard)
 ├── edge-ai/
-│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --display)
+│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --display, --admin)
+│   ├── admin/                   # Zero-dependency diagnostic HUD & live optical stream (:8088)
 │   ├── inference/               # Stream manager, DroidCam client, ONNX detector
 │   ├── models/                  # Road defect, Traffic, Infrastructure, ALPR detectors
 │   ├── tracking/                # ByteTrack multi-camera tracker

@@ -24,6 +24,7 @@
 | **Stream Manager & DroidCam** | `edge-ai/inference/` | Video capture, USB/DroidCam/Iriun phone camera, RTSP, video files | `IMPLEMENTED` | `VideoStreamManager`, `DroidCamMJPEGCapture`, `normalize_droidcam_source` |
 | **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, `ONNXDetector`, `HeuristicLiveDetector` | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector`, `HeuristicLiveDetector` |
 | **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration, CLI | `IMPLEMENTED` | `EdgePipeline` + CLI (`--droidcam`, `--gps-mode`, `--display`, failure isolation) |
+| **Diagnostic Admin HUD** | `edge-ai/admin/` | Standard library HTTP server on port 8088, live MJPEG optical stream, telemetry & manual sync trigger | `IMPLEMENTED` | `AdminServer`, `admin_server.py`, `templates/index.html` (zero external dependencies) |
 
 ---
 
