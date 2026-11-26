@@ -452,8 +452,73 @@ class EdgePipeline:
                 host=config.admin.host,
                 port=config.admin.port,
                 sync_callback=self._manual_sync,
+                camera_switch_callback=self.switch_camera_source,
             )
             self._init_admin_state()
+
+    def switch_camera_source(self, target: str) -> Tuple[bool, str]:
+        """Dynamically switch camera input stream at runtime."""
+        cleaned = target.strip()
+        if not cleaned:
+            return False, "Target camera source cannot be empty"
+
+        try:
+            if cleaned.lower() == "synthetic":
+                resolved = "synthetic"
+                factory = make_synthetic_capture_factory(total_frames=10000)
+                actual_source: Any = 0
+            else:
+                resolved = normalize_droidcam_source(cleaned)
+                factory = None
+                actual_source = int(resolved) if str(resolved).isdigit() else resolved
+
+            cam_id = self.config.cameras[0].camera_id if self.config.cameras else "CAM-FRONT"
+
+            # Release previous stream
+            old_stream = self.streams.get(cam_id)
+            if old_stream is not None:
+                try:
+                    old_stream.release()
+                except Exception:
+                    pass
+
+            # Open new stream
+            new_stream = VideoStreamManager(
+                source=actual_source,
+                camera_id=cam_id,
+                capture_factory=factory,
+            )
+
+            if new_stream.open():
+                self.streams[cam_id] = new_stream
+                if self.admin_server is not None:
+                    with self.admin_server.state._lock:
+                        self.admin_server.state.camera_source = str(cleaned)
+                        src_str = str(cleaned).lower()
+                        if "http://" in src_str or "https://" in src_str or "rtsp://" in src_str or ("." in src_str and not src_str.endswith(".mp4")):
+                            self.admin_server.state.connection_mode = "Wireless (Wi-Fi/HTTP Stream)"
+                        elif "usb" in src_str or "127.0.0.1" in src_str:
+                            self.admin_server.state.connection_mode = "USB Cable (ADB Port Forward)"
+                        elif src_str.isdigit():
+                            self.admin_server.state.connection_mode = f"Local Webcam (Index {src_str})"
+                        else:
+                            self.admin_server.state.connection_mode = "Synthetic Road Camera"
+                logger.info("Switched live camera '%s' to: %s", cam_id, cleaned)
+                return True, f"Successfully connected to {cleaned}"
+            else:
+                # If opening failed and we have no active stream, fallback to synthetic
+                if cam_id not in self.streams or not self.streams[cam_id].is_open:
+                    synth_stream = VideoStreamManager(
+                        source=0,
+                        camera_id=cam_id,
+                        capture_factory=make_synthetic_capture_factory(total_frames=10000),
+                    )
+                    synth_stream.open()
+                    self.streams[cam_id] = synth_stream
+                return False, f"Could not connect to camera source '{cleaned}'"
+        except Exception as exc:
+            logger.error("Camera switch exception: %s", exc)
+            return False, str(exc)
 
     def _manual_sync(self) -> Any:
         if self.sync_worker is not None and self.outbox is not None:

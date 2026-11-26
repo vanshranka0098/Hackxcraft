@@ -47,7 +47,9 @@ When creating a new handoff, copy this template to the top of the Active Handoff
     - `GET /api/snapshot.jpg`: Single JPEG snapshot frame.
     - `GET /api/status`: Real-time JSON telemetry (FPS, camera ID, detections count, outbox depth, syncs, GPS fix).
     - `POST /api/trigger-sync`: Triggers immediate background sync of queued SQLite outbox events to Central Backend.
-  - `edge-ai/main.py`: Fully integrated via `--admin` (default: true), `--admin-port 8088`, `--admin-host 0.0.0.0`.
+    - `POST /api/camera/connect`: Dynamically switches the active camera feed (DroidCam Wi-Fi/IP, USB ADB, local webcam, or synthetic) at runtime without restarting the service.
+  - `edge-ai/main.py`: Fully integrated via `--admin` (default: true), `--admin-port 8088`, `--admin-host 0.0.0.0`, and `switch_camera_source`.
+  - `scripts/dev.js` & `start.bat`: Single-command full-stack launcher automatically launching Central Backend, Next.js Dashboard, and Edge AI Admin HUD in parallel.
 - **API/Event Contract Requirements**: Strictly adheres to edge telemetry formats and API Contract v1.0.0.
 - **Dependencies**: `edge-ai/common/cv2_compat.py` (`imencode` memory buffer fallback).
 - **Acceptance Criteria**:
@@ -55,6 +57,8 @@ When creating a new handoff, copy this template to the top of the Active Handoff
   - [x] Live MJPEG video stream delivers annotated frames smoothly.
   - [x] Real-time JSON status updates dynamically on the frontend.
   - [x] Manual sync button triggers backend sync worker immediately.
+  - [x] Dynamic in-browser mobile camera connection via POST `/api/camera/connect` switches video source cleanly.
+  - [x] `start.bat` and `npm run dev` launch all three components in parallel.
 - **Status**: COMPLETED
 
 ---

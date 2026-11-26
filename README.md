@@ -18,12 +18,22 @@ npm run dev
 *(Or simply double-click `start.bat` on Windows)*
 
 - **Next.js Municipal Dashboard:** [http://localhost:3000](http://localhost:3000)
+- **Edge AI Diagnostic Admin HUD:** [http://localhost:8088](http://localhost:8088) *(Live optical feed & dynamic camera switch)*
 - **FastAPI Backend & Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Backend Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
-- **Edge AI Diagnostic Admin HUD:** [http://localhost:8088](http://localhost:8088) *(when edge node is running)*
 
-### Run Edge AI with Android Phone (DroidCam)
-To stream live camera footage and GPS from your Android phone into the system:
+### Connect Mobile Camera via In-Browser Admin HUD
+Once `start.bat` or `npm run dev` is running, open **[http://localhost:8088](http://localhost:8088)**:
+1. Under **Live Camera Stream & Object Tracking**, locate the **📱 Connect Mobile Camera** toolbar.
+2. Select your camera preset:
+   - **`📶 DroidCam Wi-Fi`**: Enter phone IP (e.g. `192.168.1.15`) and click **⚡ Connect**.
+   - **`🔌 DroidCam USB (ADB)`**: Connect via USB with ADB port forwarding.
+   - **`📷 Webcam 0`**: Connect to onboard or USB webcam device index `0`.
+   - **`🧪 Synthetic Demo`**: Switch to continuous simulated road defect feed.
+3. The stream and connection mode update live with zero server restarts!
+
+### Run Edge AI from Command Line (Optional)
+If running the Edge AI runner standalone from CLI:
 
 ```bash
 # Connect via DroidCam over USB cable (ADB port-forward)
