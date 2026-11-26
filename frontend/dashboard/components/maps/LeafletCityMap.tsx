@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { fetchDevices, fetchEvents, IS_MOCK_MODE } from '@/lib/api'
+import { fetchDevices, fetchEvents } from '@/lib/api'
 import type {
   DeviceSummary,
   EventEnvelope,
@@ -288,25 +288,6 @@ export function LeafletCityMap({
         ref={containerRef}
         style={{ width: '100%', height: '100%', minHeight: compact ? '320px' : '380px', zIndex: 0 }}
       />
-      {IS_MOCK_MODE && (
-        <span
-          style={{
-            position: 'absolute',
-            top: 10,
-            left: 52,
-            zIndex: 500,
-            background: 'rgba(15, 23, 42, 0.85)',
-            color: '#fcd34d',
-            fontSize: '11px',
-            fontWeight: 600,
-            padding: '3px 8px',
-            borderRadius: '6px',
-            border: '1px solid rgba(251, 191, 36, 0.4)',
-          }}
-        >
-          MOCK DATA MODE
-        </span>
-      )}
       <div
         style={{
           position: 'absolute',
