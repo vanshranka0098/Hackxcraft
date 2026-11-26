@@ -2,25 +2,25 @@
 
 **Role Owner:** Orchestra / Tech Lead & System Architect  
 **Scope:** Monorepo System Architecture, Cross-Module Integration, Release Governance  
-**Last Updated:** 2026-11-25  
+**Last Updated:** 2026-11-26  
 
 ---
 
 ## 1. Monorepo Integration Status
 
-| Domain | Branch / Lead | Ownership | Current Status | Next Critical Milestone / Blocker |
+| Domain | Branch / Lead | Ownership | Current Status | Integration Notes |
 |---|---|---|---|---|
-| **Edge AI** | `origin/jeet` (merged to `main`) | `edge-ai/` | **Milestones 1-3.2 + Outbox Sync Worker Complete** (Geometry, types, builder, validator, rules/cooldown, SQLite outbox, `OutboxSyncWorker`, GPS reader, YOLO wrapper, ByteTrack, Traffic & Safety detector) | Connect USB smartphone camera + live GPS reader and implement Road Defect, Infrastructure, and ALPR detectors |
-| **Dashboard (GIS Engine)** | `origin/kshitij` (merged to `main`) | `frontend/src/` | **Real Leaflet GIS Map Implemented** (`OperationsMap`, `AnalyticsMap`, `FleetMap`, `DashboardMapPanel`, `EventMarkersLayer`, `LiveBusLayer`, `FilterPanel`, `EventDetailsModal`) | **Handoff `HO-004` (P0)**: Must be embedded into Vansh's `frontend/projectbroad/` dashboard pages to replace the fake static SVG `CityMap` |
-| **Dashboard (UI Shell)** | `origin/vansh` (merged to `main`) | `frontend/projectbroad/` | **6-Page UI Shell Built, Needs Bug/Fake-Data Fixes (`HO-004`)** (Work orders, Fleet bus edit/delete, Road health score, and Reports CRUD connected to Backend, but static SVG map, hardcoded arrays, dead buttons, and 2.38 MB image lag remain) | **Handoff `HO-004` (P0)**: Replace fake SVG map with real Leaflet GIS map, remove hardcoded fake arrays, wire dead buttons, and optimize assets |
-| **Backend & Integration** | `main` | `backend/`, `shared/`, `tests/integration/` | **100% Complete & Verified (16/16 Tests Passing)** (`POST/GET/PATCH /events`, `POST /events/batch`, `GET/POST/PATCH/DELETE /devices`, `GET/POST/PATCH/DELETE /work-orders`, `GET /analytics/*` with 0-100 Health Score, `GET/POST/DELETE /reports`, `/reports/summary`, `/reports/export.csv`) | Ready for live Edge AI ingestion and full Frontend consumption |
+| **Edge AI** | `testing` | `edge-ai/` | **Complete (Milestones 1–6 + DroidCam Ingestion & Batch Sync)** | Supports USB smartphone camera via DroidCam (ADB port forward & HTTP MJPEG), multi-mode GPS (`simulated`, `file`, `serial`), all 4 detectors, on-demand ALPR, and SQLite outbox batch sync |
+| **Dashboard (Main Portal)** | `testing` | `frontend/dashboard/` | **100% Operational Next.js 16 Portal (HO-004 Resolved)** | Real Leaflet OpenStreetMap GIS maps embedded, live KPI stats from `/api/v1/reports/summary`, dynamic Recharts, work order updates, 75 KB compressed modal image |
+| **Backend & Integration** | `testing` | `backend/`, `shared/`, `tests/` | **100% Complete & Verified (17/17 Tests Passing)** | FastAPI + SQLite WAL / PostGIS backend with 18 endpoints active; 13 backend unit tests + 4 e2e cross-module integration tests passing cleanly |
+| **Developer Experience (DX)** | `testing` | `package.json`, `scripts/dev.js` | **Single-Command Full-Stack Runner** | `npm run dev` or `start.bat` launches FastAPI Backend + Next.js Dashboard and automatically opens browser at `http://localhost:3000` |
 
 ---
 
-## 2. Active Tech Lead Audit Findings (`HO-004`)
+## 2. Completed Integration Audits & Handoffs
 
-1. **Missing Real GIS Map in `frontend/projectbroad/`**:
-   - Kshitij built the real interactive Leaflet + OpenStreetMap GIS maps inside `frontend/src/` (Vite + React 18), while Vansh built a separate Next.js 16 app inside `frontend/projectbroad/` using a static hardcoded SVG drawing (`CityMap` in `dashboard.tsx`).
-   - Logged in `frontend/LOG.md` (Section 4.1), `docs/team/DASHBOARD_STATUS.md`, and `docs/team/INTEGRATION_HANDOFF.md` (`HO-004`) so the Dashboard Engineers unify the app and embed the real Leaflet GIS maps.
-2. **Hardcoded Data, Dead Buttons & UI Lag in `frontend/projectbroad/`**:
-   - Cataloged all hardcoded arrays (`metrics`, `defects`, `defectTypes`, `summaryRows`, `corridors`, `chartPoints`, `initialReports`, `workOrders`), 6 dead buttons in `Actionable Insights`, incomplete 1-line CSV download in `ReportsPage`, and the 2.38 MB uncompressed `road-pothole.png` causing modal lag.
+1. **HO-001 (Canonical Event Fixtures)**: COMPLETED (`shared/examples/*.json`).
+2. **HO-002 (Dashboard Event Ingestion Schema)**: COMPLETED (`shared/schemas/event_envelope_v1.json`).
+3. **HO-003 (Edge Outbox to Backend REST Sync)**: COMPLETED (`edge-ai/storage/sync_worker.py`).
+4. **HO-004 (Frontend Unification & Real Leaflet GIS Map Embedding)**: COMPLETED (`frontend/dashboard/components/maps/LeafletCityMap.tsx`, dynamic charts, image compression).
+5. **HO-005 (Edge AI Live Ingestion, DroidCam, Multi-Mode GPS & Outbox Batch Sync)**: COMPLETED (`edge-ai/main.py`, `edge-ai/inference/droidcam.py`, `edge-ai/gps/reader.py`).

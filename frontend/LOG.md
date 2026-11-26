@@ -205,6 +205,13 @@ Every single page in `frontend/projectbroad/components/` currently contains hard
   - `A	frontend/projectbroad/tsconfig.json`
 
 
+### [2026-11-26] Dashboard Engineer & Orchestra — Full Next.js Dashboard Integration (Audit `HO-004` Resolved)
+- **Action**: Renamed `frontend/projectbroad/` to `frontend/dashboard/` (Next.js 16 + React 19), replaced fake static SVG map with real interactive Leaflet + OpenStreetMap components (`LeafletCityMap.tsx` / `ProjectCityMap`), wired dynamic Recharts (`DynamicDefectsBarChart`, `DynamicCongestionLineChart`), compressed modal image (`road-pothole.png`) from 2.38 MB to 75 KB eliminating UI freeze, and connected root `npm run dev` launcher.
+- **Verification**: `pnpm dev` on port 3000 verified with HTTP 200 response; live KPI queries to `/api/v1/reports/summary` verified.
+- **Status**: Audit `HO-004` (P0/P1) completely resolved.
+
+---
+
 ### [2026-11-25] Dashboard Engineer — Completed Integrable Dashboard Widget Suite (`@/components`)
 - **Action**: Added `EventDetailsModal` (`src/components/events/`), `TrafficAnalyticsPanel` (`src/components/charts/`), `FleetStatusPanel` (`src/components/devices/`), and unified `@/components` barrel exports (`src/components/index.ts`). Kept `MapPage`, `AnalyticsPage`, and `DevicesPage` map-only while making every dashboard widget independently embeddable and removable.
 - **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.

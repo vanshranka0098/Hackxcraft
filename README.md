@@ -4,7 +4,36 @@
 
 MargDarshak turns public transport buses into mobile sensing units. AI models process bus-camera footage locally, identify road, traffic, infrastructure and safety-related events, and send compact event metadata to a centralized platform. The platform combines reports from multiple buses and presents them through a GIS dashboard for transport and civic authorities.
 
-> **Project status:** Architecture and documentation baseline for a prototype. Features described as planned are not automatically implemented. Update this README as components become runnable and verified.
+> **Project status:** **Functional Prototype**. Edge AI (with DroidCam / USB smartphone camera support and simulated/serial GPS), FastAPI Central Backend, and Next.js 16 Leaflet GIS Dashboard are fully implemented, connected, and runnable via a single command: `npm run dev`.
+
+## Quickstart (Run Full System)
+
+To start the Central Backend API and Next.js Municipal Dashboard together and open your browser automatically:
+
+```bash
+# From repository root
+npm run dev
+```
+
+*(Or simply double-click `start.bat` on Windows)*
+
+- **Next.js Municipal Dashboard:** [http://localhost:3000](http://localhost:3000)
+- **FastAPI Backend & Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Backend Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
+
+### Run Edge AI with Android Phone (DroidCam)
+To stream live camera footage and GPS from your Android phone into the system:
+
+```bash
+# Connect via DroidCam over USB cable (ADB port-forward)
+python edge-ai/main.py --droidcam usb --gps-mode simulated --bus-id BUS-102
+
+# Or connect via DroidCam over Wi-Fi / USB Tethering
+python edge-ai/main.py --droidcam <PHONE_IP>:4747 --gps-mode simulated --bus-id BUS-102
+
+# Or connect via DroidCam PC Client (virtual webcam index 0)
+python edge-ai/main.py --droidcam 0 --gps-mode simulated --bus-id BUS-102 --display
+```
 
 ## Why MargDarshak?
 
@@ -83,47 +112,39 @@ This is a proposed stack, not a claim that every dependency is already integrate
 ## Repository layout
 
 ```text
-MargDarshak/
+margdarshak/
 ├── README.md
-├── PROJECT_OVERVIEW.md
-├── SYSTEM_ARCHITECTURE.md
-├── API_CONTRACT.md
-├── REPOSITORY_PROFILE.md
-├── .gitignore
-├── docs/
-│   └── (future design notes, diagrams and decisions)
-├── edge/
-│   ├── capture/
-│   ├── modules/
-│   │   ├── road_defect/
-│   │   ├── traffic_safety/
-│   │   ├── infrastructure/
-│   │   └── alpr/
-│   ├── tracking/
-│   ├── event_builder/
-│   ├── storage/
-│   └── sync/
+├── package.json                 # Root npm script runner ("npm run dev")
+├── scripts/
+│   └── dev.js                   # Full-stack orchestrator (Backend + Next.js Dashboard)
+├── edge-ai/
+│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --display)
+│   ├── inference/               # Stream manager, DroidCam client, ONNX detector
+│   ├── models/                  # Road defect, Traffic, Infrastructure, ALPR detectors
+│   ├── tracking/                # ByteTrack multi-camera tracker
+│   ├── gps/                     # NMEA parser, GPSManager, simulated & serial readers
+│   ├── event-generator/         # EventBuilder, EventRuleEngine, Contract v1.0.0 validator
+│   ├── storage/                 # Durable SQLiteOutbox and OutboxSyncWorker
+│   └── tests/                   # 88 unit and integration tests
 ├── backend/
 │   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── workers/
-│   └── migrations/
-├── dashboard/
-├── infrastructure/
-│   ├── docker/
-│   └── broker/
-├── tests/
-│   ├── contract/
-│   ├── edge/
-│   └── backend/
-└── scripts/
+│   │   ├── main.py              # FastAPI application entrypoint
+│   │   ├── api/v1/              # Events, devices, work-orders, analytics, reports
+│   │   ├── core/                # Configuration and environment settings
+│   │   ├── database/            # SQLAlchemy models, session, migrations
+│   │   └── schemas/             # Pydantic v2 schemas conforming to Contract v1.0.0
+│   └── tests/                   # 13 backend API unit tests
+├── frontend/
+│   ├── dashboard/               # Main Next.js 16 + React 19 Municipal Dashboard (:3000)
+│   │   ├── app/                 # Next.js app router pages (Overview, Map, Road, Fleet, etc.)
+│   │   └── components/maps/     # Embedded Leaflet + OpenStreetMap GIS map components
+│   └── src/                     # Standalone Vite React 18 map prototype (:5173)
+├── shared/
+│   ├── schemas/                 # Canonical JSON schemas
+│   └── examples/                # Canonical golden JSON event fixtures
+└── tests/
+    └── integration/             # End-to-end cross-module integration tests
 ```
-
-The folders above are a suggested target structure. Create only the folders needed by the current implementation; do not add empty scaffolding just to match the diagram.
 
 ## Getting started
 
