@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MargDarshak Indian Road V2 Image Metadata",
+  "type": "object",
+  "required": [
+    "image_id",
+    "file_name",
+    "split",
+    "source",
+    "license",
+    "sha256",
+    "dhash64",
+    "road_surface",
+    "lighting",
+    "weather",
+    "camera_angle",
+    "damage_severity"
+  ],
+  "properties": {
+    "image_id": {
+      "type": "string"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "split": {
+      "type": "string",
+      "enum": [
+        "train",
+        "val",
+        "test"
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "license": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "dhash64": {
+      "type": "string"
+    },
+    "road_surface": {
+      "type": "string",
+      "enum": [
+        "asphalt",
+        "concrete",
+        "unpaved",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "lighting": {
+      "type": "string",
+      "enum": [
+        "daylight",
+        "shadow",
+        "overcast",
+        "dusk_dawn",
+        "night",
+        "glare",
+        "unknown"
+      ]
+    },
+    "weather": {
+      "type": "string",
+      "enum": [
+        "dry",
+        "wet",
+        "rain",
+        "fog_haze",
+        "unknown"
+      ]
+    },
+    "camera_angle": {
+      "type": "string",
+      "enum": [
+        "bus_windshield",
+        "dashcam_low",
+        "side_oblique",
+        "top_down",
+        "unknown"
+      ]
+    },
+    "damage_severity": {
+      "type": "string",
+      "enum": [
+        "none",
+        "minor",
+        "moderate",
+        "severe",
+        "unknown"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

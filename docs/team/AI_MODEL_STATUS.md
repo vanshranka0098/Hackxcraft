@@ -12,31 +12,33 @@
 | Sub-Module | Directory | Target Capabilities | Status | Model / Algorithm |
 |---|---|---|---|---|
 | **Common Utilities** | `edge-ai/common/` | BBox, Detection dataclasses, coordinate transformations | `IMPLEMENTED` | `BBox`, `Detection` value objects |
-| **Road Defect Detection** | `edge-ai/models/road-defects/` | Potholes, surface cracks, faded zebra crossings, waterlogging | `NOT_STARTED` | Compact YOLO (planned) |
-| **Traffic & Safety** | `edge-ai/models/traffic-safety/` | Vehicle detection (car, bus, truck, bike), pedestrian detection, crossing risk | `PARTIAL` | `TrafficSafetyDetector` (`YOLODetector` subclass, tested with mocks; weights/counting pending) |
-| **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `NOT_STARTED` | Compact YOLO (planned) |
-| **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `NOT_STARTED` | Detector + OCR engine (planned) |
+| **Road Defect Detection** | `edge-ai/models/road-defects/` | Longitudinal cracks, transverse cracks, alligator cracks, potholes | `PARTIAL` | `RoadDefectDetector` (`dronefreak/rdd2022-yolov8s`, `21.48 MB`, `AGPL-3.0`) — **Needs improvement** on India test split (`mAP@50=33.27%`, `P=74.55%`, `R=35.96%` at `conf=0.25`; see `ROAD_DAMAGE_MODEL_EVALUATION.md`) |
+| **Traffic & Safety** | `edge-ai/models/traffic-safety/` | People (`pedestrian`) & vehicle (`car`, `motorcycle`, `bus`, `truck`) detection | `IMPLEMENTED` | `TrafficSafetyDetector` (`yolo11n.pt` verified on real street imagery, CPU & CUDA GPU) |
+| **Road Segmentation** | `edge-ai/inference/road_segmenter.py` | Semantic road-area binary mask (`road` via dynamic `id2label`) | `DEPRECATED` | `SegFormerRoadSegmenter` removed from active `EdgePipeline` (files/weights preserved on disk; replaced by `RoadDefectDetector`) |
+| **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `PARTIAL` | `InfrastructureDetector` (`YOLODetector` subclass, tested with mocks; trained weights & inventory lookup pending) |
+| **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `PARTIAL` | Trigger buffer (`controller.py`) + Plate/OCR pipeline (`ocr.py`) implemented & mock-tested (trained plate weights & real-plate eval pending) |
 | **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU `linear_sum_assignment`) |
 | **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `IMPLEMENTED` | `EventBuilder` + `EventValidator` + `EventRuleEngine` |
 | **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial or mock stream ingestion, timestamp sync | `IMPLEMENTED` | `nmea_parser` + `MockFileGPSReader` / `SerialGPSReader` |
 | **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox` with WAL & state machine) |
 | **Stream Manager & Router** | `edge-ai/inference/` | Video capture, frame skipping, UTC metadata, camera-to-module routing | `IMPLEMENTED` | `VideoStreamManager`, `FrameData`, `FrameRouter` |
-| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction & `YOLODetector` adapter (no weights bundled) | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `DetectorConfig` |
-| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `STUB` | OpenCV / GStreamer stub |
+| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, and `ONNXDetector` (no weights bundled) | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector` (`CPU`/`CUDA`/`TensorRT` providers) |
+| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `IMPLEMENTED` | `EdgePipeline` + CLI (`PipelineConfig`, failure isolation, on-demand ALPR, SQLite outbox) |
 
 ---
 
 ## 2. Model Specifications & Target Classes
 
 ### 2.1 Road Defect Module
-- **Input Stream**: Front-facing camera feed.
-- **ROI / Crop**: Calibrated lower-half / road-plane crop to eliminate irrelevant sky and horizon.
-- **Target Event Classes**:
-  - `road.pothole.detected`
-  - `road.surface_damage.detected`
-  - `road.zebra_crossing.faded`
-  - `road.waterlogging.detected`
-- **Initial Target Confidence Threshold**: `0.70` (provisional)
+- **Pretrained Model**: `dronefreak/rdd2022-yolov8s` (`edge-ai/models/pretrained/rdd2022-yolov8s.pt`, `22,521,194` bytes / `21.48 MB`, `AGPL-3.0` license)
+- **Verified Model Classes**:
+  - `0: longitudinal_crack` -> mapped to API event `road.surface_damage.detected`
+  - `1: transverse_crack` -> mapped to API event `road.surface_damage.detected`
+  - `2: alligator_crack` -> mapped to API event `road.surface_damage.detected`
+  - `3: pothole` -> mapped to API event `road.pothole.detected`
+- **Input Stream**: Front-facing camera feed (optional lower-frame ROI crop).
+- **Default Confidence Threshold**: `0.25` in `RoadDefectDetector` (events gated at `0.50` for cracks and `0.70` for potholes in `EventRuleEngine`).
+- **Known Limitations**: Does not detect `faded_zebra_crossing` or `waterlogging`; `AGPL-3.0` license applies; real-world accuracy on Indian urban dashcams requires labelled validation data (not yet benchmarked against ground truth).
 
 ### 2.2 Traffic & Safety Module
 - **Input Stream**: Front and rear camera feeds.
@@ -66,13 +68,15 @@
 
 ## 3. Edge Performance & Hardware Benchmarks
 
-| Metric | Target (Jetson / Mini-PC) | Current Measured | Status |
+Measured on **NVIDIA GeForce RTX 3050 6GB Laptop GPU** (`torch==2.14.0+cu130`, `torchvision==0.29.0+cu130`, `ultralytics==8.4.218`, Python 3.14.0):
+
+| Metric | Target (Jetson / Mini-PC) | Current Measured (GPU `cuda:0`) | Status |
 |---|---|---|---|
-| Pipeline FPS (Total) | $\ge$ 15-20 FPS | Not tested | `UNVERIFIED` |
-| Road Defect Latency | $\le$ 50 ms | Not tested | `UNVERIFIED` |
-| Traffic & Safety Latency | $\le$ 60 ms | Not tested | `UNVERIFIED` |
-| RAM Footprint | $\le$ 4.0 GB | Not tested | `UNVERIFIED` |
-| GPU/NPU Utilization | $\le$ 80% | Not tested | `UNVERIFIED` |
+| Active Pipeline FPS (`yolo11n` + `rdd2022-yolov8s`) | $\ge$ 15-20 FPS | **29.09 FPS** (34.4 ms combined avg across 6 real images) | `VERIFIED` |
+| Road Defect Latency (`rdd2022-yolov8s`, `21.48 MB`) | $\le$ 50 ms | **18.4 ms** avg (**14.0 ms** med) | `VERIFIED` |
+| Traffic & Safety Latency (`yolo11n.pt`) | $\le$ 60 ms | **15.9 ms** avg (**15.3 ms** med) | `VERIFIED` |
+| GPU VRAM Footprint (`yolo11n` + `rdd2022-yolov8s`) | - | **120.6 MB** peak allocated / **158.0 MB** peak reserved | `VERIFIED` |
+| Previous SegFormer + YOLO11n Baseline (archived) | $\ge$ 15-20 FPS | `25.47 - 30.13 FPS` (`frame_interval=1`), `207.2 MB` peak VRAM | `ARCHIVED` |
 
 ---
 

@@ -1,0 +1,799 @@
+[
+  {
+    "queue_index": 0,
+    "image_filename": "India_001869.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "pothole",
+    "original_bbox": [
+      47.0,
+      518.0,
+      673.0,
+      715.0
+    ],
+    "review_status": "remove_incorrect",
+    "revised_annotation": null,
+    "reviewed_utc": "2026-11-25T15:56:18.793795+00:00"
+  },
+  {
+    "queue_index": 1,
+    "image_filename": "India_002480.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      473.0,
+      678.0,
+      655.0
+    ],
+    "review_status": "remove_incorrect",
+    "revised_annotation": null,
+    "reviewed_utc": "2026-11-25T15:59:53.317183+00:00"
+  },
+  {
+    "queue_index": 2,
+    "image_filename": "India_002666.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      38.0,
+      466.0,
+      669.0,
+      646.0
+    ],
+    "review_status": "remove_incorrect",
+    "revised_annotation": null,
+    "reviewed_utc": "2026-11-25T16:00:03.873855+00:00"
+  },
+  {
+    "queue_index": 3,
+    "image_filename": "India_003102.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      168.0,
+      272.0,
+      631.0,
+      520.0
+    ],
+    "review_status": "confirm_correct",
+    "revised_annotation": {
+      "class_name": "longitudinal_crack",
+      "bbox_xyxy": [
+        168,
+        272,
+        631,
+        520
+      ]
+    },
+    "reviewed_utc": "2026-11-25T16:00:19.983997+00:00"
+  },
+  {
+    "queue_index": 4,
+    "image_filename": "India_004060.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      520.0,
+      576.0,
+      706.0
+    ],
+    "review_status": "confirm_correct",
+    "revised_annotation": {
+      "class_name": "longitudinal_crack",
+      "bbox_xyxy": [
+        1,
+        520,
+        576,
+        706
+      ]
+    },
+    "reviewed_utc": "2026-11-25T16:00:32.939957+00:00"
+  },
+  {
+    "queue_index": 5,
+    "image_filename": "India_004132.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "pothole",
+    "original_bbox": [
+      92.0,
+      437.0,
+      706.0,
+      645.0
+    ],
+    "review_status": "confirm_correct",
+    "revised_annotation": {
+      "class_name": "longitudinal_crack",
+      "bbox_xyxy": [
+        92,
+        437,
+        706,
+        645
+      ]
+    },
+    "reviewed_utc": "2026-11-25T16:00:39.037380+00:00"
+  },
+  {
+    "queue_index": 6,
+    "image_filename": "India_004199.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      163.0,
+      500.0,
+      720.0,
+      700.0
+    ],
+    "review_status": "confirm_correct",
+    "revised_annotation": {
+      "class_name": "longitudinal_crack",
+      "bbox_xyxy": [
+        163,
+        500,
+        720,
+        700
+      ]
+    },
+    "reviewed_utc": "2026-11-25T16:00:59.938894+00:00"
+  },
+  {
+    "queue_index": 7,
+    "image_filename": "India_004274.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      18.0,
+      471.0,
+      516.0,
+      714.0
+    ],
+    "review_status": "remove_incorrect",
+    "revised_annotation": null,
+    "reviewed_utc": "2026-11-25T16:01:50.725581+00:00"
+  },
+  {
+    "queue_index": 8,
+    "image_filename": "India_004293.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      8.0,
+      485.0,
+      720.0,
+      720.0
+    ],
+    "review_status": "remove_incorrect",
+    "revised_annotation": null,
+    "reviewed_utc": "2026-11-25T16:02:44.915349+00:00"
+  },
+  {
+    "queue_index": 9,
+    "image_filename": "India_004965.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      486.0,
+      690.0,
+      654.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 10,
+    "image_filename": "India_005974.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      7.0,
+      491.0,
+      631.0,
+      700.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 11,
+    "image_filename": "India_006787.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      443.0,
+      716.0,
+      695.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 12,
+    "image_filename": "India_008249.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "longitudinal_crack / alligator_crack",
+    "original_bbox": [
+      146.0,
+      477.0,
+      360.0,
+      672.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 13,
+    "image_filename": "India_008971.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      9.0,
+      346.0,
+      449.0,
+      676.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 14,
+    "image_filename": "India_009541.jpg",
+    "source_split": "phase1_2_audit",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      232.0,
+      444.0,
+      720.0,
+      690.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 15,
+    "image_filename": "India_000053.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      173.0,
+      499.0,
+      678.0,
+      705.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 16,
+    "image_filename": "India_000285.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack / pothole",
+    "original_bbox": [
+      28.0,
+      542.0,
+      714.0,
+      638.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 17,
+    "image_filename": "India_000892.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack / pothole",
+    "original_bbox": [
+      43.0,
+      542.0,
+      316.0,
+      719.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 18,
+    "image_filename": "India_001200.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      98.0,
+      389.0,
+      693.0,
+      690.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 19,
+    "image_filename": "India_001321.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      3.0,
+      492.0,
+      720.0,
+      706.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 20,
+    "image_filename": "India_001432.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      11.0,
+      457.0,
+      577.0,
+      679.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 21,
+    "image_filename": "India_001590.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      2.0,
+      489.0,
+      552.0,
+      680.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 22,
+    "image_filename": "India_001599.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      124.0,
+      475.0,
+      631.0,
+      706.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 23,
+    "image_filename": "India_002411.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      120.0,
+      368.0,
+      701.0,
+      708.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 24,
+    "image_filename": "India_002689.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      515.0,
+      703.0,
+      702.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 25,
+    "image_filename": "India_002981.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      166.0,
+      480.0,
+      720.0,
+      692.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 26,
+    "image_filename": "India_003002.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      34.0,
+      320.0,
+      502.0,
+      698.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 27,
+    "image_filename": "India_003265.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      14.0,
+      479.0,
+      658.0,
+      651.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 28,
+    "image_filename": "India_004162.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      21.0,
+      468.0,
+      579.0,
+      675.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 29,
+    "image_filename": "India_004548.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      23.0,
+      490.0,
+      641.0,
+      685.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 30,
+    "image_filename": "India_004768.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "pothole / pothole",
+    "original_bbox": [
+      449.0,
+      497.0,
+      532.0,
+      613.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 31,
+    "image_filename": "India_004768.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "pothole / pothole",
+    "original_bbox": [
+      525.0,
+      615.0,
+      607.0,
+      718.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 32,
+    "image_filename": "India_006386.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      496.0,
+      632.0,
+      707.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 33,
+    "image_filename": "India_006580.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      28.0,
+      504.0,
+      608.0,
+      694.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 34,
+    "image_filename": "India_007224.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      495.0,
+      624.0,
+      687.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 35,
+    "image_filename": "India_007377.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack / pothole",
+    "original_bbox": [
+      1.0,
+      568.0,
+      537.0,
+      701.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 36,
+    "image_filename": "India_007539.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "longitudinal_crack / alligator_crack",
+    "original_bbox": [
+      520.0,
+      547.0,
+      657.0,
+      645.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 37,
+    "image_filename": "India_008853.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      1.0,
+      454.0,
+      608.0,
+      662.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 38,
+    "image_filename": "India_009068.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      7.0,
+      528.0,
+      676.0,
+      710.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 39,
+    "image_filename": "India_009339.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      308.0,
+      387.0,
+      704.0,
+      709.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 40,
+    "image_filename": "India_009666.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "alligator_crack",
+    "original_bbox": [
+      3.0,
+      490.0,
+      613.0,
+      685.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 41,
+    "image_filename": "India_000492.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      15.0,
+      383.3,
+      720.0,
+      719.4
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 42,
+    "image_filename": "India_002689.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      269.2,
+      544.6,
+      352.8,
+      658.4
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 43,
+    "image_filename": "India_002860.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      489.5,
+      513.6,
+      720.0,
+      718.9
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 44,
+    "image_filename": "India_004548.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      212.8,
+      564.9,
+      284.5,
+      669.3
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 45,
+    "image_filename": "India_005507.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      1.0,
+      536.1,
+      303.1,
+      720.0
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 46,
+    "image_filename": "India_005936.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      374.9,
+      508.4,
+      468.1,
+      655.7
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 47,
+    "image_filename": "India_005975.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      336.7,
+      471.9,
+      410.5,
+      670.6
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 48,
+    "image_filename": "India_006338.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      473.3,
+      470.8,
+      529.9,
+      520.8
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 49,
+    "image_filename": "India_008226.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      254.3,
+      530.4,
+      354.1,
+      693.9
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  },
+  {
+    "queue_index": 50,
+    "image_filename": "India_008237.jpg",
+    "source_split": "phase3_validation",
+    "original_class": "NONE (unlabelled)",
+    "original_bbox": [
+      337.9,
+      499.6,
+      382.7,
+      644.2
+    ],
+    "review_status": "PENDING_HUMAN_REVIEW",
+    "revised_annotation": null,
+    "reviewed_utc": null
+  }
+]
