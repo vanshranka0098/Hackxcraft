@@ -29,48 +29,48 @@ const CITY_CENTERS: Record<string, [number, number]> = {
   Vadodara: [22.3072, 73.1812],
 }
 
-const SEVERITY_RING: Record<Severity, string> = {
-  critical: '#ef4444',
-  high: '#f97316',
-  medium: '#eab308',
-  low: '#3b82f6',
-  info: '#64748b',
+const SEVERITY_CLASS: Record<Severity, string> = {
+  critical: 'map-ring-critical',
+  high: 'map-ring-high',
+  medium: 'map-ring-medium',
+  low: 'map-ring-low',
+  info: 'map-ring-info',
 }
 
 interface IssuePointerStyle {
   symbol: string
-  bg: string
+  toneClass: string
   label: string
 }
 
-const ISSUE_POINTER_LEGEND: { key: string; symbol: string; bg: string; label: string }[] = [
-  { key: 'pothole', symbol: '▲', bg: '#f59e0b', label: 'Road Defect' },
-  { key: 'waterlogging', symbol: '💧', bg: '#0ea5e9', label: 'Waterlogging' },
-  { key: 'infrastructure', symbol: '⚑', bg: '#8b5cf6', label: 'Infrastructure' },
-  { key: 'traffic', symbol: '🚗', bg: '#f43f5e', label: 'Traffic' },
-  { key: 'incident', symbol: '!', bg: '#dc2626', label: 'Safety / Incident' },
+const ISSUE_POINTER_LEGEND: { key: string; symbol: string; toneClass: string; label: string }[] = [
+  { key: 'pothole', symbol: '▲', toneClass: 'map-pin-defect', label: 'Road Defect' },
+  { key: 'waterlogging', symbol: 'W', toneClass: 'map-pin-water', label: 'Waterlogging' },
+  { key: 'infrastructure', symbol: 'I', toneClass: 'map-pin-infra', label: 'Infrastructure' },
+  { key: 'traffic', symbol: 'T', toneClass: 'map-pin-traffic', label: 'Traffic' },
+  { key: 'incident', symbol: '!', toneClass: 'map-pin-incident', label: 'Safety / Incident' },
 ]
 
 function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
   if (eventType === 'road.waterlogging.detected') {
-    return { symbol: '💧', bg: '#0ea5e9', label: 'Waterlogging' }
+    return { symbol: 'W', toneClass: 'map-pin-water', label: 'Waterlogging' }
   }
   if (eventType.startsWith('road.')) {
-    return { symbol: '▲', bg: '#f59e0b', label: 'Road Defect' }
+    return { symbol: '▲', toneClass: 'map-pin-defect', label: 'Road Defect' }
   }
   if (eventType.startsWith('infrastructure.')) {
-    return { symbol: '⚑', bg: '#8b5cf6', label: 'Infrastructure' }
+    return { symbol: 'I', toneClass: 'map-pin-infra', label: 'Infrastructure' }
   }
   if (
     eventType === 'safety.pedestrian_crossing_risk' ||
     eventType === 'incident.candidate'
   ) {
-    return { symbol: '!', bg: '#dc2626', label: 'Safety / Incident' }
+    return { symbol: '!', toneClass: 'map-pin-incident', label: 'Safety / Incident' }
   }
   if (eventType === 'vehicle.plate.read') {
-    return { symbol: '◉', bg: '#6366f1', label: 'ALPR' }
+    return { symbol: 'P', toneClass: 'map-pin-alpr', label: 'ALPR' }
   }
-  return { symbol: '🚗', bg: '#f43f5e', label: 'Traffic' }
+  return { symbol: 'T', toneClass: 'map-pin-traffic', label: 'Traffic' }
 }
 
 const VARIANT_MODULES: Record<MapVariant, ModuleName[]> = {
@@ -124,7 +124,6 @@ export function LeafletCityMap({
   const [devices, setDevices] = useState<DeviceSummary[]>([])
   const [zoom, setZoom] = useState(12)
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
@@ -153,7 +152,6 @@ export function LeafletCityMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Fly to city when city selector changes
   useEffect(() => {
     const map = mapRef.current
     const center = CITY_CENTERS[city]
@@ -162,7 +160,6 @@ export function LeafletCityMap({
     }
   }, [city])
 
-  // Real-time polling for events and devices
   useEffect(() => {
     let active = true
 
@@ -194,7 +191,6 @@ export function LeafletCityMap({
     return events.filter((ev) => allowed.includes(ev.source.module))
   }, [events, showEvents, variant])
 
-  // Render issue-type pointers, clusters & live bus markers
   useEffect(() => {
     const map = mapRef.current
     const group = layerGroupRef.current
@@ -207,10 +203,10 @@ export function LeafletCityMap({
       if (cluster.items.length === 1) {
         const ev = cluster.items[0]
         const pointer = getIssuePointerStyle(ev.event_type)
-        const ringColor = SEVERITY_RING[ev.severity]
+        const ringClass = SEVERITY_CLASS[ev.severity]
 
         const issueIcon = L.divIcon({
-          html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${pointer.bg};color:#fff;font-size:13px;font-weight:700;border:2.5px solid ${ringColor};box-shadow:0 2px 8px rgba(0,0,0,0.35);">${pointer.symbol}</div>`,
+          html: `<div class="map-div-pin ${pointer.toneClass} ${ringClass}">${pointer.symbol}</div>`,
           className: '',
           iconSize: [28, 28],
           iconAnchor: [14, 14],
@@ -222,16 +218,16 @@ export function LeafletCityMap({
             ? `<br/>Location: ${ev.attributes.road_name}`
             : ''
         marker.bindPopup(
-          `<div style="font-size:12px;line-height:1.45">
-            <strong>${pointer.label}</strong> &middot; <code>${ev.event_type}</code>${roadName}<br/>
-            Bus: ${ev.device.bus_id} &middot; Severity: <b>${ev.severity}</b><br/>
+          `<div class="map-popup-box">
+            <strong>${pointer.label}</strong> (${ev.event_type})${roadName}<br/>
+            Bus: ${ev.device.bus_id} | Severity: <b>${ev.severity}</b><br/>
             Confidence: ${Math.round(ev.confidence * 100)}%
           </div>`
         )
         marker.addTo(group)
       } else {
         const icon = L.divIcon({
-          html: `<div style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9999px;background:#0284c7;color:#fff;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${cluster.items.length}</div>`,
+          html: `<div class="map-div-cluster">${cluster.items.length}</div>`,
           className: '',
           iconSize: [30, 30],
           iconAnchor: [15, 15],
@@ -247,23 +243,23 @@ export function LeafletCityMap({
     if (showBuses) {
       for (const dev of devices) {
         if (!dev.location) continue
-        const bg =
+        const statusClass =
           dev.status === 'active'
-            ? '#10b981'
+            ? 'map-bus-active'
             : dev.status === 'degraded'
-              ? '#f59e0b'
-              : '#64748b'
+              ? 'map-bus-degraded'
+              : 'map-bus-offline'
         const busIcon = L.divIcon({
-          html: `<div style="padding:2px 6px;border-radius:6px;background:${bg};color:#fff;font-weight:700;font-size:10px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">BUS</div>`,
+          html: `<div class="map-div-bus ${statusClass}">BUS</div>`,
           className: '',
-          iconSize: [34, 22],
-          iconAnchor: [17, 11],
+          iconSize: [36, 22],
+          iconAnchor: [18, 11],
         })
         const busMarker = L.marker([dev.location.latitude, dev.location.longitude], {
           icon: busIcon,
         })
         busMarker.bindPopup(
-          `<div style="font-size:12px;line-height:1.4">
+          `<div class="map-popup-box">
             <strong>${dev.bus_id}</strong> (${dev.status})<br/>
             Device: ${dev.device_id}<br/>
             Pending queue: ${dev.pending_queue_count ?? 0}<br/>
@@ -280,69 +276,15 @@ export function LeafletCityMap({
   }, [visibleEvents, devices, zoom, showBuses])
 
   return (
-    <div
-      className={`map-canvas ${compact ? 'road-map-canvas' : ''}`}
-      style={{ position: 'relative', minHeight: compact ? '320px' : '380px' }}
-    >
-      <div
-        ref={containerRef}
-        style={{ width: '100%', height: '100%', minHeight: compact ? '320px' : '380px', zIndex: 0 }}
-      />
+    <div className={`map-canvas ${compact ? 'road-map-canvas' : ''}`}>
+      <div ref={containerRef} className="leaflet-host" />
       {IS_MOCK_MODE && (
-        <span
-          style={{
-            position: 'absolute',
-            top: 10,
-            left: 52,
-            zIndex: 500,
-            background: 'rgba(15, 23, 42, 0.85)',
-            color: '#fcd34d',
-            fontSize: '11px',
-            fontWeight: 600,
-            padding: '3px 8px',
-            borderRadius: '6px',
-            border: '1px solid rgba(251, 191, 36, 0.4)',
-          }}
-        >
-          MOCK DATA MODE
-        </span>
+        <span className="map-mock-badge">MOCK DATA MODE</span>
       )}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 10,
-          left: 10,
-          zIndex: 500,
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '8px',
-          background: 'rgba(255, 255, 255, 0.92)',
-          padding: '5px 10px',
-          borderRadius: '8px',
-          fontSize: '11px',
-          color: '#1e293b',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-        }}
-      >
+      <div className="map-pointer-legend">
         {ISSUE_POINTER_LEGEND.map((item) => (
-          <span
-            key={item.key}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '16px',
-                height: '16px',
-                borderRadius: '9999px',
-                background: item.bg,
-                color: '#fff',
-                fontSize: '10px',
-                fontWeight: 700,
-              }}
-            >
+          <span key={item.key} className="map-pointer-legend-item">
+            <span className={`map-pointer-glyph ${item.toneClass}`}>
               {item.symbol}
             </span>
             {item.label}

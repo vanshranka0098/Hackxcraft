@@ -8,18 +8,8 @@ const DynamicLeafletCityMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        className="map-canvas"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '340px',
-          fontSize: '13px',
-          color: '#64748b',
-        }}
-      >
-        Loading interactive map...
+      <div className="map-canvas map-loading-state">
+        Loading interactive map…
       </div>
     ),
   }
