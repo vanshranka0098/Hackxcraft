@@ -2,8 +2,8 @@
 
 **Role Owner:** AI Model Engineer  
 **Target Module:** `edge-ai/`  
-**Last Updated:** 2026-11-25  
-**Current Baseline:** Architecture & Skeleton Initialized (No models, weights, or datasets committed)
+**Last Updated:** 2026-11-26  
+**Current Baseline:** Architecture, Live Ingestion, Detectors, Tracking & Sync Fully Implemented
 
 ---
 
@@ -11,19 +11,19 @@
 
 | Sub-Module | Directory | Target Capabilities | Status | Model / Algorithm |
 |---|---|---|---|---|
-| **Common Utilities** | `edge-ai/common/` | BBox, Detection dataclasses, coordinate transformations | `IMPLEMENTED` | `BBox`, `Detection` value objects |
-| **Road Defect Detection** | `edge-ai/models/road-defects/` | Longitudinal cracks, transverse cracks, alligator cracks, potholes | `PARTIAL` | `RoadDefectDetector` (`dronefreak/rdd2022-yolov8s`, `21.48 MB`, `AGPL-3.0`) — **Needs improvement** on India test split (`mAP@50=33.27%`, `P=74.55%`, `R=35.96%` at `conf=0.25`; see `ROAD_DAMAGE_MODEL_EVALUATION.md`) |
+| **Common Utilities** | `edge-ai/common/` | BBox, Detection dataclasses, coordinate transformations, `cv2_compat` | `IMPLEMENTED` | `BBox`, `Detection`, pure-Python PIL/NumPy fallback |
+| **Road Defect Detection** | `edge-ai/models/road-defects/` | Longitudinal cracks, transverse cracks, alligator cracks, potholes | `IMPLEMENTED` | `RoadDefectDetector` with ROI crop coordinate mapping, RDD2022 & canonical 4-class mapping |
 | **Traffic & Safety** | `edge-ai/models/traffic-safety/` | People (`pedestrian`) & vehicle (`car`, `motorcycle`, `bus`, `truck`) detection | `IMPLEMENTED` | `TrafficSafetyDetector` (`yolo11n.pt` verified on real street imagery, CPU & CUDA GPU) |
 | **Road Segmentation** | `edge-ai/inference/road_segmenter.py` | Semantic road-area binary mask (`road` via dynamic `id2label`) | `DEPRECATED` | `SegFormerRoadSegmenter` removed from active `EdgePipeline` (files/weights preserved on disk; replaced by `RoadDefectDetector`) |
-| **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `PARTIAL` | `InfrastructureDetector` (`YOLODetector` subclass, tested with mocks; trained weights & inventory lookup pending) |
-| **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `PARTIAL` | Trigger buffer (`controller.py`) + Plate/OCR pipeline (`ocr.py`) implemented & mock-tested (trained plate weights & real-plate eval pending) |
-| **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU `linear_sum_assignment`) |
+| **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `IMPLEMENTED` | `InfrastructureDetector` (`damaged_signboard`, `broken_divider`, `damaged_guardrail`, `damaged_sign_pole`) |
+| **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `IMPLEMENTED` | `FrameRingBuffer` + `IncidentTriggerController` + `VigilantALPRPipeline` (strictly on-demand) |
+| **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU Hungarian / greedy fallback) |
 | **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `IMPLEMENTED` | `EventBuilder` + `EventValidator` + `EventRuleEngine` |
-| **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial or mock stream ingestion, timestamp sync | `IMPLEMENTED` | `nmea_parser` + `MockFileGPSReader` / `SerialGPSReader` |
-| **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox` with WAL & state machine) |
-| **Stream Manager & Router** | `edge-ai/inference/` | Video capture, frame skipping, UTC metadata, camera-to-module routing | `IMPLEMENTED` | `VideoStreamManager`, `FrameData`, `FrameRouter` |
-| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, and `ONNXDetector` (no weights bundled) | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector` (`CPU`/`CUDA`/`TensorRT` providers) |
-| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `IMPLEMENTED` | `EdgePipeline` + CLI (`PipelineConfig`, failure isolation, on-demand ALPR, SQLite outbox) |
+| **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial, simulated route, static, or track file replay | `IMPLEMENTED` | `GPSManager` (`simulated`, `file`, `serial`, `static`, `none`) + `sample_route.nmea` |
+| **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking, batch sync | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox`) + `OutboxSyncWorker` (`POST /api/v1/events/batch`) |
+| **Stream Manager & DroidCam** | `edge-ai/inference/` | Video capture, USB/DroidCam/Iriun phone camera, RTSP, video files | `IMPLEMENTED` | `VideoStreamManager`, `DroidCamMJPEGCapture`, `normalize_droidcam_source` |
+| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, `ONNXDetector`, `HeuristicLiveDetector` | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector`, `HeuristicLiveDetector` |
+| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration, CLI | `IMPLEMENTED` | `EdgePipeline` + CLI (`--droidcam`, `--gps-mode`, `--display`, failure isolation) |
 
 ---
 

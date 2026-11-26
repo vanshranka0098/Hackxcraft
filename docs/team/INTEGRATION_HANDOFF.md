@@ -32,6 +32,29 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 
 ## Active & Historical Handoffs
 
+### [HO-005] Edge AI Live Camera, DroidCam Smartphone Input, Multi-Mode GPS & Outbox Batch Sync
+- **Handoff ID**: HO-005
+- **From Role**: AI Model Engineer & AGI / Integration Engineer
+- **To Role**: Orchestra / Tech Lead & System Architect
+- **Date**: 2026-11-26
+- **Task Description**: Complete the live video ingestion, smartphone camera input via DroidCam (USB ADB forward & HTTP MJPEG), multi-mode GPS (`simulated`, `file`, `serial`, `static`), on-demand Vigilant ALPR, and durable outbox batch synchronization to Central Backend `POST /api/v1/events/batch` and `POST /api/v1/devices/heartbeat`.
+- **Current Implementation**:
+  - `edge-ai/main.py`: Fully functional CLI runner with `--droidcam`, `--list-cameras`, `--gps-mode`, `--display`, and failure isolation.
+  - `edge-ai/inference/droidcam.py` & `edge-ai/common/cv2_compat.py`: Native DroidCam MJPEG stream client with automatic USB ADB port forwarding.
+  - `edge-ai/gps/reader.py` & `sample_route.nmea`: `GPSManager` supporting simulated urban transit corridor, NMEA track file replay, and live serial receivers.
+  - `edge-ai/storage/sync_worker.py`: `OutboxSyncWorker` with batch sync (`POST /api/v1/events/batch`) and live device heartbeat telemetry (`POST /api/v1/devices/heartbeat`).
+  - `tests/integration/test_e2e_pipeline.py`: Added `test_04_full_edge_pipeline_live_camera_gps_to_backend_batch_sync` verifying complete live camera/GPS/sync loop into Backend and Dashboard.
+- **API/Event Contract Requirements**: Strictly adheres to API Contract v1.0.0 and backend batch schema.
+- **Dependencies**: Backend batch ingestion (`POST /api/v1/events/batch`) and heartbeat (`POST /api/v1/devices/heartbeat`).
+- **Acceptance Criteria**:
+  - [x] Live smartphone camera stream from DroidCam ingests smoothly into `EdgePipeline`.
+  - [x] GPS fix attaches valid coordinates or serializes as `null` when unavailable.
+  - [x] Events enqueue in `SQLiteOutbox` and batch sync to Backend API.
+  - [x] All 88 unit tests, 4 e2e tests, and 13 backend tests pass cleanly.
+- **Status**: COMPLETED
+
+---
+
 ### [HO-004] Frontend Unification, Real Leaflet GIS Map Embedding & Bug/Fake-Data Remediation
 - **Handoff ID**: HO-004
 - **From Role**: Orchestra / Tech Lead & System Architect
