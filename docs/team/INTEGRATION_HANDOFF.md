@@ -86,12 +86,15 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AI Model Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Confirm the local SQLite outbox schema and acknowledgement behavior so the Edge AI sync worker does not delete pending events until receiving a confirmed HTTP 200 / MQTT QoS 1 ACK from the backend.
-- **Current Implementation**: Architectural design in `docs/SYSTEM_ARCHITECTURE.md` Section 3.6; `edge-ai/storage/` is empty.
-- **Required Implementation**: AI Model Engineer implements SQLite outbox table (`events_outbox`) tracking `event_id`, `payload`, `state` (`pending`, `in_flight`, `acknowledged`), and retry timestamps.
+- **Current Implementation**: Edge-side `SQLiteOutbox` (`edge-ai/storage/outbox.py`) and `SyncWorker` (`edge-ai/storage/sync_worker.py`) are implemented and unit-tested (`test_outbox.py`, `test_sync_worker.py`). `backend/app/main.py` is still a placeholder stub without `POST /api/v1/events/batch`.
+- **Required Implementation**:
+  - AI Model Engineer: Completed Edge-side `SQLiteOutbox` (`events_outbox` with `pending`, `in_flight`, `acknowledged`, `retry`, `dead_letter` states) and `SyncWorker` batch uploader (`event_id` reused on retries, mocked HTTP transport tested).
+  - AGI / Backend & Integration Engineer: Implement `POST /api/v1/events/batch` and verify live end-to-end acknowledgment with `SyncWorker`.
 - **API/Event Contract Requirements**: `event_id` reuse on retries as specified in `docs/API_CONTRACT.md` Section 10.
-- **Dependencies**: None.
+- **Dependencies**: Backend `POST /api/v1/events/batch` endpoint implementation.
 - **Acceptance Criteria**:
-  - [ ] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
-  - [ ] Sync worker retains `event_id` across retries.
-  - [ ] Acknowledgement transition tested with mock responses.
+  - [x] SQLite outbox schema documented and implemented in `edge-ai/storage/` and `docs/team/AI_MODEL_STATUS.md`.
+  - [x] Sync worker retains `event_id` across retries (`edge-ai/storage/sync_worker.py`).
+  - [x] Acknowledgement transition tested with mock responses (`edge-ai/tests/test_sync_worker.py`).
+  - [ ] Live end-to-end acknowledgment verified against implemented backend `/api/v1/events/batch` endpoint.
 - **Status**: PENDING

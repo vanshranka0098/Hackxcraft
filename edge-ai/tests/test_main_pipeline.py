@@ -610,6 +610,405 @@ class TestEdgePipeline(unittest.TestCase):
         self.assertEqual(stats.events_enqueued, 0)
         self.assertEqual(stats.outbox_errors, 1)
 
+    def test_pipeline_traffic_behavioral_events_to_outbox(self) -> None:
+        """Tracked traffic detections flow through Tracker -> EventRuleEngine -> SQLiteOutbox."""
+        import time
+        from rules import EventRuleEngine, TrafficBehaviorConfig
+
+        frames = [np.zeros((100, 100, 3), dtype=np.uint8) for _ in range(3)]
+
+        class _TimedFakeCapture(_FakeVideoCapture):
+            def read(self):
+                calls = getattr(self, "_calls", 0)
+                if calls > 0:
+                    time.sleep(0.03)
+                self._calls = calls + 1
+                return super().read()
+
+        def _traffic_dets(img, camera_id, ts):
+            return [
+                Detection(2, "car", 0.90, BBox(0.05, 0.1, 0.20, 0.25), camera_id, ts),
+                Detection(7, "truck", 0.88, BBox(0.30, 0.1, 0.50, 0.30), camera_id, ts),
+                Detection(5, "bus", 0.85, BBox(0.55, 0.1, 0.75, 0.30), camera_id, ts),
+                Detection(3, "motorcycle", 0.82, BBox(0.80, 0.1, 0.90, 0.25), camera_id, ts),
+                Detection(0, "pedestrian", 0.87, BBox(0.10, 0.6, 0.16, 0.80), camera_id, ts),
+            ]
+
+        fake_cap = _TimedFakeCapture(frames)
+        builder = EventBuilder(device=DeviceInfo(device_id="BUS-TEST-01", bus_id="BUS-TEST"))
+        rule_engine = EventRuleEngine(
+            event_builder=builder,
+            traffic_config=TrafficBehaviorConfig(
+                vehicle_count_window_seconds=0.05,
+                congestion_min_vehicles_per_frame=10,
+                incident_min_overlap_frames=10,
+            ),
+        )
+        pipeline = EdgePipeline(
+            config=self._base_config(),
+            streams={"CAM-FRONT": VideoStreamManager(0, "CAM-FRONT", capture_factory=lambda _: fake_cap)},
+            detectors={"traffic_safety": _FakeDetector("traffic-det", _traffic_dets)},
+            rule_engine=rule_engine,
+        )
+        stats = pipeline.run()
+        self.assertGreaterEqual(stats.events_enqueued, 1)
+
+        with SQLiteOutbox(self.db_path) as outbox:
+            pending = outbox.fetch_pending_batch(batch_size=10)
+            event_types = [ev.event_type for ev in pending]
+            self.assertIn("traffic.vehicle_count.summary", event_types)
+
+    def test_pipeline_road_defect_severity_to_outbox(self) -> None:
+        """Road-defect severity assessment persists dynamic severity and metadata to SQLiteOutbox."""
+        frames = [np.zeros((100, 100, 3), dtype=np.uint8)]
+        fake_cap = _FakeVideoCapture(frames)
+
+        def _road_dets(img, camera_id, ts):
+            return [
+                # Large pothole (area 0.25 >= 0.12) -> critical
+                Detection(3, "pothole", 0.91, BBox(0.10, 0.10, 0.60, 0.60), camera_id, ts),
+                # Small crack (area 0.01 < 0.03) -> low
+                Detection(0, "longitudinal_crack", 0.80, BBox(0.70, 0.70, 0.80, 0.80), camera_id, ts),
+            ]
+
+        pipeline = EdgePipeline(
+            config=self._base_config(),
+            streams={"CAM-FRONT": VideoStreamManager(0, "CAM-FRONT", capture_factory=lambda _: fake_cap)},
+            detectors={"road_defect": _FakeDetector("road-det", _road_dets)},
+        )
+        stats = pipeline.run()
+        self.assertEqual(stats.events_enqueued, 2)
+
+        with SQLiteOutbox(self.db_path) as outbox:
+            pending = outbox.fetch_pending_batch(batch_size=10)
+            by_type = {ev.event_type: ev.payload for ev in pending}
+            self.assertEqual(by_type["road.pothole.detected"]["severity"], "critical")
+            self.assertEqual(by_type["road.pothole.detected"]["confidence"], 0.91)
+            self.assertIn("severity_assessment", by_type["road.pothole.detected"]["attributes"])
+            self.assertEqual(by_type["road.surface_damage.detected"]["severity"], "low")
+
+    def test_pipeline_with_sync_worker_offline_continues_and_stops_cleanly(self) -> None:
+        """EdgePipeline starts/stops SyncWorker cleanly and still generates local events offline."""
+        from sync_worker import SyncConfig, SyncWorker
+
+        class _OfflineTransport:
+            def post_batch(self, url, payload, headers, timeout_seconds):
+                raise ConnectionError("Offline test environment")
+
+        frames = [np.zeros((100, 100, 3), dtype=np.uint8)]
+        fake_cap = _FakeVideoCapture(frames)
+        sync_cfg = SyncConfig(enabled=True, poll_interval_seconds=0.05)
+        worker = SyncWorker(
+            config=sync_cfg,
+            db_path=self.db_path,
+            transport=_OfflineTransport(),
+        )
+        cfg = self._base_config()
+        pipeline = EdgePipeline(
+            config=cfg,
+            streams={"CAM-FRONT": VideoStreamManager(0, "CAM-FRONT", capture_factory=lambda _: fake_cap)},
+            detectors={"road_defect": _FakeDetector("road-det", lambda img, c, t: [Detection(3, "pothole", 0.9, BBox(0.1, 0.1, 0.3, 0.3), c, t)])},
+            sync_worker=worker,
+        )
+        stats = pipeline.run()
+        self.assertEqual(stats.events_enqueued, 1)
+        self.assertFalse(worker.is_running)
+
+        with SQLiteOutbox(self.db_path) as outbox:
+            pending = outbox.fetch_pending_batch(batch_size=10)
+            self.assertEqual(len(pending), 1)
+
+    def test_end_to_end_multi_camera_traffic_road_defect_and_recovery_sync(self) -> None:
+        """Full E2E: Stream -> Router -> Detector -> Tracker -> Rules (6.1+6.2) -> Outbox -> SyncWorker."""
+        import time
+        from main import build_arg_parser, build_pipeline_config_from_args
+        from outbox import OutboxState
+        from rules import EventRuleEngine, TrafficBehaviorConfig
+        from sync_worker import SyncConfig, SyncWorker, TransportResponse
+
+        # CLI sync configuration & validation checks
+        parser = build_arg_parser()
+        default_cfg = build_pipeline_config_from_args(parser.parse_args(["--camera", "0"]))
+        self.assertFalse(default_cfg.sync.enabled)
+
+        sync_args = parser.parse_args(
+            [
+                "--camera", "0",
+                "--sync-enabled",
+                "--sync-url", "https://api.example.com/api/v1/events/batch",
+                "--sync-token", "tok-cli-123",
+                "--sync-interval", "2.5",
+                "--sync-batch-size", "25",
+            ]
+        )
+        sync_cfg_cli = build_pipeline_config_from_args(sync_args)
+        self.assertTrue(sync_cfg_cli.sync.enabled)
+        self.assertEqual(sync_cfg_cli.sync.batch_size, 25)
+        self.assertEqual(sync_cfg_cli.sync.auth_token, "tok-cli-123")
+
+        with self.assertRaises(ValueError):
+            build_pipeline_config_from_args(
+                parser.parse_args(["--camera", "0", "--sync-interval", "0"])
+            )
+
+        # Multi-camera E2E run while network is offline
+        class _TimedCap(_FakeVideoCapture):
+            def read(self):
+                calls = getattr(self, "_calls", 0)
+                if calls > 0:
+                    time.sleep(0.03)
+                self._calls = calls + 1
+                return super().read()
+
+        frames_front = [np.zeros((100, 100, 3), dtype=np.uint8) for _ in range(3)]
+        frames_rear = [np.zeros((100, 100, 3), dtype=np.uint8) for _ in range(3)]
+
+        def _traffic_dets(img, cam_id, ts):
+            return [
+                Detection(2, "car", 0.90, BBox(0.05, 0.1, 0.20, 0.25), cam_id, ts),
+                Detection(0, "pedestrian", 0.88, BBox(0.75, 0.5, 0.85, 0.80), cam_id, ts),
+            ]
+
+        def _road_dets(img, cam_id, ts):
+            if cam_id == "CAM-FRONT":
+                # Large pothole (area 0.25 >= 0.12) -> critical
+                return [Detection(3, "pothole", 0.93, BBox(0.10, 0.10, 0.60, 0.60), cam_id, ts)]
+            return []
+
+        class _ToggleTransport:
+            def __init__(self) -> None:
+                self.online = False
+                self.uploaded_ids: List[str] = []
+
+            def post_batch(self, url, payload, headers, timeout_seconds):
+                if not self.online:
+                    raise ConnectionError("Offline")
+                ids = [e["event_id"] for e in payload["events"]]
+                self.uploaded_ids.extend(ids)
+                return TransportResponse(200, body={"acknowledged_ids": ids})
+
+        transport = _ToggleTransport()
+        rule_engine = EventRuleEngine(
+            event_builder=EventBuilder(device=DeviceInfo(device_id="BUS-E2E", bus_id="BUS-E2E")),
+            traffic_config=TrafficBehaviorConfig(
+                vehicle_count_window_seconds=0.05,
+                congestion_min_vehicles_per_frame=10,
+                incident_min_overlap_frames=10,
+            ),
+        )
+        worker = SyncWorker(
+            config=SyncConfig(enabled=True, poll_interval_seconds=0.05, base_backoff_seconds=0.01),
+            db_path=self.db_path,
+            transport=transport,
+        )
+        pipeline = EdgePipeline(
+            config=self._base_config(),
+            streams={
+                "CAM-FRONT": VideoStreamManager(0, "CAM-FRONT", capture_factory=lambda _: _TimedCap(frames_front)),
+                "CAM-REAR": VideoStreamManager(1, "CAM-REAR", capture_factory=lambda _: _TimedCap(frames_rear)),
+            },
+            detectors={
+                "traffic_safety": _FakeDetector("traffic-det", _traffic_dets),
+                "road_defect": _FakeDetector("road-det", _road_dets),
+            },
+            rule_engine=rule_engine,
+            sync_worker=worker,
+        )
+        stats = pipeline.run()
+        self.assertGreaterEqual(stats.events_enqueued, 3)  # pothole + front summary + rear summary
+        self.assertFalse(worker.is_running)
+
+        # Connectivity returns -> pending/retry events upload once and are not duplicated
+        transport.online = True
+        time.sleep(0.05)
+        with SQLiteOutbox(self.db_path) as outbox:
+            sync_back = SyncWorker(
+                config=SyncConfig(enabled=True, batch_size=50),
+                outbox=outbox,
+                transport=transport,
+            )
+            acked = sync_back.sync_once()
+            self.assertGreaterEqual(acked, 3)
+            self.assertEqual(sync_back.sync_once(), 0)  # no duplicate re-upload
+
+            counts = outbox.count_by_state()
+            self.assertEqual(counts[OutboxState.PENDING.value], 0)
+            self.assertEqual(counts[OutboxState.RETRY.value], 0)
+            self.assertGreaterEqual(counts[OutboxState.ACKNOWLEDGED.value], 3)
+
+    def test_outbox_max_retries_authoritative_over_sync_config(self) -> None:
+        """EdgePipeline.start() enforces OutboxConfig.max_retries on SyncWorker."""
+        from sync_worker import SyncConfig
+
+        cfg = PipelineConfig(
+            device_id="BUS-AUTH-01",
+            bus_id="BUS-AUTH",
+            outbox=OutboxConfig(db_path=self.db_path, max_retries=2, base_backoff_seconds=1.0),
+            sync=SyncConfig(enabled=True, max_retries=9, base_backoff_seconds=99.0, poll_interval_seconds=60.0),
+        )
+        pipeline = EdgePipeline(config=cfg, streams={}, detectors={})
+        pipeline.start()
+        try:
+            self.assertIsNotNone(pipeline._sync_worker)
+            self.assertEqual(pipeline._sync_worker.config.max_retries, 2)  # type: ignore[union-attr]
+            self.assertEqual(pipeline._sync_worker.config.base_backoff_seconds, 1.0)  # type: ignore[union-attr]
+        finally:
+            pipeline.stop()
+
+    def test_partial_startup_failure_cleans_up_resources(self) -> None:
+        """If EdgePipeline.start() fails mid-way, already-opened outbox and streams are closed."""
+        fake_cap = _FakeVideoCapture([np.zeros((50, 50, 3), dtype=np.uint8)])
+        stream = VideoStreamManager(0, "CAM-FRONT", capture_factory=lambda _: fake_cap)
+        pipeline = EdgePipeline(
+            config=self._base_config(),
+            streams={"CAM-FRONT": stream},
+            detectors={},
+        )
+        with patch.object(pipeline, "_init_alpr", side_effect=RuntimeError("ALPR init boom")):
+            with self.assertRaises(RuntimeError):
+                pipeline.start()
+
+        self.assertTrue(fake_cap.released)
+        self.assertIsNone(pipeline._outbox)
+        self.assertFalse(pipeline.is_running)
+
+    def test_multiple_real_synthetic_video_streams_to_outbox(self) -> None:
+        """Simultaneous OpenCV-encoded video streams (320x240 + 640x480) persist events to SQLiteOutbox."""
+        import cv2
+
+        def _write_avi(path: Path, width: int, height: int, fps: float, count: int) -> None:
+            fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # type: ignore[attr-defined]
+            writer = cv2.VideoWriter(str(path), fourcc, fps, (width, height))
+            try:
+                for i in range(count):
+                    writer.write(np.full((height, width, 3), (i * 40) % 255, dtype=np.uint8))
+            finally:
+                writer.release()
+
+        vid_front = self.db_path.parent / "front_640x480.avi"
+        vid_side = self.db_path.parent / "side_320x240.avi"
+        _write_avi(vid_front, 640, 480, 10.0, 3)
+        _write_avi(vid_side, 320, 240, 30.0, 3)
+
+        cfg = PipelineConfig(
+            device_id="BUS-VID-01",
+            bus_id="BUS-VID",
+            cameras=(
+                CameraConfig(camera_id="CAM-FRONT", source=vid_front),
+                CameraConfig(camera_id="CAM-SIDE", source=vid_side),
+            ),
+            outbox=OutboxConfig(db_path=self.db_path),
+        )
+        pipeline = EdgePipeline(
+            config=cfg,
+            detectors={
+                "road_defect": _FakeDetector(
+                    "rd",
+                    lambda img, cam, ts: [Detection(3, "pothole", 0.9, BBox(0.1, 0.1, 0.3, 0.3), cam, ts)],
+                ),
+                "infrastructure": _FakeDetector(
+                    "inf",
+                    lambda img, cam, ts: [Detection(0, "damaged_signboard", 0.88, BBox(0.2, 0.2, 0.4, 0.4), cam, ts)],
+                ),
+            },
+        )
+        stats = pipeline.run()
+        self.assertEqual(stats.frames_processed, 6)
+        self.assertEqual(stats.events_enqueued, 2)
+
+        with SQLiteOutbox(self.db_path) as outbox:
+            pending = outbox.fetch_pending_batch(batch_size=10)
+            cams = {ev.payload["source"]["camera_id"] for ev in pending}
+            self.assertEqual(cams, {"CAM-FRONT", "CAM-SIDE"})
+
+    def test_live_camera_reconnect_and_isolation_in_pipeline(self) -> None:
+        """One failing camera exhausting reconnects does not stop a healthy video stream."""
+        import cv2
+
+        vid_ok = self.db_path.parent / "healthy.avi"
+        fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # type: ignore[attr-defined]
+        writer = cv2.VideoWriter(str(vid_ok), fourcc, 10.0, (320, 240))
+        try:
+            for _ in range(2):
+                writer.write(np.zeros((240, 320, 3), dtype=np.uint8))
+        finally:
+            writer.release()
+
+        dead_cap = _FakeVideoCapture([], raise_on_read=True)
+        dead_stream = VideoStreamManager(
+            source="rtsp://127.0.0.1:8554/dead",
+            camera_id="CAM-REAR",
+            reconnect=True,
+            max_reconnect_attempts=2,
+            reconnect_base_delay_seconds=0.0,
+            reconnect_max_delay_seconds=0.0,
+            capture_factory=lambda _: dead_cap,
+            sleep_fn=lambda _: None,
+        )
+        ok_stream = VideoStreamManager(source=vid_ok, camera_id="CAM-FRONT")
+
+        pipeline = EdgePipeline(
+            config=self._base_config(),
+            streams={"CAM-REAR": dead_stream, "CAM-FRONT": ok_stream},
+            detectors={
+                "road_defect": _FakeDetector(
+                    "rd",
+                    lambda img, cam, ts: [Detection(3, "pothole", 0.9, BBox(0.1, 0.1, 0.3, 0.3), cam, ts)],
+                )
+            },
+        )
+        stats = pipeline.run()
+        self.assertEqual(stats.frames_processed, 2)
+        self.assertEqual(stats.events_enqueued, 1)
+
+    def test_deployment_config_validation_and_secret_safe_diagnostics(self) -> None:
+        """Invalid deployment configs raise clear ValueError; startup diagnostics never log tokens."""
+        from main import collect_startup_diagnostics, log_startup_diagnostics
+        from sync_worker import SyncConfig
+
+        with self.assertRaises(ValueError):
+            CameraConfig(camera_id="CAM-1", source=-1)
+        with self.assertRaises(ValueError):
+            CameraConfig(camera_id="CAM-1", source="   ")
+        with self.assertRaises(ValueError):
+            CameraConfig(camera_id="CAM-1", source=0, max_reconnect_attempts=-1)
+        with self.assertRaises(ValueError):
+            OutboxConfig(db_path="   ")
+        with self.assertRaises(ValueError):
+            OutboxConfig(max_retries=0)
+        with self.assertRaises(ValueError):
+            DetectorModuleConfig(device="  ")
+        with self.assertRaises(ValueError):
+            DetectorModuleConfig(road_roi_top_ratio=1.0)
+        with self.assertRaises(ValueError):
+            SyncConfig(enabled=True, endpoint_url="ftp://invalid")
+
+        cfg = PipelineConfig(
+            device_id="BUS-DIAG-01",
+            bus_id="BUS-DIAG",
+            cameras=(CameraConfig(camera_id="CAM-FRONT", source=0),),
+            outbox=OutboxConfig(db_path=self.db_path),
+            sync=SyncConfig(enabled=True, auth_token="secret-deploy-token-xyz"),
+        )
+        diag = collect_startup_diagnostics(cfg)
+        self.assertIn("python_version", diag)
+        self.assertIn("opencv_version", diag)
+        self.assertIn("torch_version", diag)
+        self.assertTrue(diag["sync_enabled"])
+        self.assertNotIn("secret-deploy-token-xyz", str(diag))
+
+        with self.assertLogs("main", level="INFO") as cm:
+            log_startup_diagnostics(diag)
+        self.assertNotIn("secret-deploy-token-xyz", "\n".join(cm.output))
+
+    def test_cuda_unavailable_falls_back_to_cpu_safely(self) -> None:
+        """When CUDA is unavailable, resolve_torch_device('cuda') logs warning and falls back to 'cpu'."""
+        from inference.road_segmenter import resolve_torch_device
+
+        with patch("torch.cuda.is_available", return_value=False):
+            self.assertEqual(resolve_torch_device("cuda"), "cpu")
+            self.assertEqual(resolve_torch_device("auto"), "cpu")
+
 
 if __name__ == "__main__":
     unittest.main()

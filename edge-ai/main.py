@@ -12,8 +12,13 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import logging
+import os
+import platform
 import sys
-from dataclasses import dataclass, field
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
@@ -37,10 +42,12 @@ from inference.frame_router import FrameRouter
 from inference.onnx_detector import ONNXConfig, ONNXDetector
 from inference.road_segmenter import resolve_torch_device
 from inference.stream_manager import FrameData, VideoSource, VideoStreamManager
+from monitoring import EdgeHealthMonitor, MonitoringConfig
 from nmea_parser import GPSReading
 from outbox import SQLiteOutbox
 from reader import BaseGPSReader, MockFileGPSReader, SerialGPSReader
 from rules import DEFAULT_CLASS_RULES, EventRuleEngine
+from sync_worker import SyncConfig, SyncWorker
 from tracking.tracker import MultiCameraTracker, TrackerConfig
 
 
@@ -99,12 +106,38 @@ class CameraConfig:
     source: VideoSource
     frame_skip: int = 0
     enabled: bool = True
+    reconnect: bool = False
+    max_reconnect_attempts: int = 3
+    reconnect_base_delay_seconds: float = 0.5
+    reconnect_max_delay_seconds: float = 10.0
+    use_video_timestamps: bool = False
+    pace_to_fps: bool = False
 
     def __post_init__(self) -> None:
         if not self.camera_id or not self.camera_id.strip():
             raise ValueError("CameraConfig.camera_id cannot be empty")
+        if isinstance(self.source, int):
+            if self.source < 0:
+                raise ValueError(f"CameraConfig.source index must be >= 0, got {self.source}")
+        elif isinstance(self.source, (str, Path)):
+            if not str(self.source).strip():
+                raise ValueError("CameraConfig.source path/URL cannot be empty")
+        else:
+            raise TypeError(f"CameraConfig.source must be int, str, or Path, got {type(self.source).__name__}")
         if self.frame_skip < 0:
-            raise ValueError(f"frame_skip must be >= 0, got {self.frame_skip}")
+            raise ValueError(f"CameraConfig.frame_skip must be >= 0, got {self.frame_skip}")
+        if self.max_reconnect_attempts < 0:
+            raise ValueError(
+                f"CameraConfig.max_reconnect_attempts must be >= 0, got {self.max_reconnect_attempts}"
+            )
+        if self.reconnect_base_delay_seconds < 0.0:
+            raise ValueError(
+                f"CameraConfig.reconnect_base_delay_seconds must be >= 0, got {self.reconnect_base_delay_seconds}"
+            )
+        if self.reconnect_max_delay_seconds < self.reconnect_base_delay_seconds:
+            raise ValueError(
+                "CameraConfig.reconnect_max_delay_seconds must be >= reconnect_base_delay_seconds"
+            )
 
 
 @dataclass(frozen=True)
@@ -122,13 +155,21 @@ class DetectorModuleConfig:
 
     def __post_init__(self) -> None:
         if not (0.0 <= self.conf_threshold <= 1.0):
-            raise ValueError("conf_threshold must be in [0.0, 1.0]")
+            raise ValueError(f"DetectorModuleConfig.conf_threshold must be in [0.0, 1.0], got {self.conf_threshold}")
         if not (0.0 <= self.iou_threshold <= 1.0):
-            raise ValueError("iou_threshold must be in [0.0, 1.0]")
+            raise ValueError(f"DetectorModuleConfig.iou_threshold must be in [0.0, 1.0], got {self.iou_threshold}")
         if self.imgsz <= 0:
-            raise ValueError("imgsz must be > 0")
+            raise ValueError(f"DetectorModuleConfig.imgsz must be > 0, got {self.imgsz}")
         if self.backend not in ("yolo", "onnx"):
             raise ValueError(f"Unsupported backend '{self.backend}'")
+        if not self.device or not self.device.strip():
+            raise ValueError("DetectorModuleConfig.device cannot be empty")
+        if self.model_path is not None and not str(self.model_path).strip():
+            raise ValueError("DetectorModuleConfig.model_path cannot be empty when provided")
+        if self.road_roi_top_ratio is not None and not (0.0 <= self.road_roi_top_ratio < 1.0):
+            raise ValueError(
+                f"DetectorModuleConfig.road_roi_top_ratio must be in [0.0, 1.0), got {self.road_roi_top_ratio}"
+            )
 
 
 @dataclass(frozen=True)
@@ -183,6 +224,16 @@ class OutboxConfig:
     max_retries: int = 5
     base_backoff_seconds: float = 5.0
 
+    def __post_init__(self) -> None:
+        if not str(self.db_path).strip():
+            raise ValueError("OutboxConfig.db_path cannot be empty")
+        if self.max_retries < 1:
+            raise ValueError(f"OutboxConfig.max_retries must be >= 1, got {self.max_retries}")
+        if self.base_backoff_seconds < 0.0:
+            raise ValueError(
+                f"OutboxConfig.base_backoff_seconds must be >= 0, got {self.base_backoff_seconds}"
+            )
+
 
 @dataclass(frozen=True)
 class PipelineConfig:
@@ -206,6 +257,8 @@ class PipelineConfig:
     alpr: ALPRConfig = field(default_factory=ALPRConfig)
     gps: GPSConfig = field(default_factory=GPSConfig)
     outbox: OutboxConfig = field(default_factory=OutboxConfig)
+    sync: SyncConfig = field(default_factory=lambda: SyncConfig(enabled=False))
+    monitoring: MonitoringConfig = field(default_factory=MonitoringConfig)
     tracker_config: TrackerConfig = field(default_factory=TrackerConfig)
     max_cycles: Optional[int] = None
 
@@ -238,6 +291,109 @@ class PipelineStats:
     outbox_errors: int = 0
 
 
+def collect_startup_diagnostics(config: PipelineConfig) -> Dict[str, Any]:
+    """
+    Collect environment, hardware, model, camera, outbox, and sync diagnostics.
+    Never includes authentication tokens or secrets.
+    """
+    try:
+        import cv2  # type: ignore[import-not-found]
+        cv2_ver = getattr(cv2, "__version__", "unknown")
+    except Exception:
+        cv2_ver = "unavailable"
+
+    cuda_ok = False
+    torch_ver = "unavailable"
+    gpu_name: Optional[str] = None
+    try:
+        import torch  # type: ignore[import-not-found]
+        torch_ver = getattr(torch, "__version__", "unknown")
+        cuda_ok = bool(torch.cuda.is_available())
+        if cuda_ok:
+            gpu_name = torch.cuda.get_device_name(0)
+    except Exception:
+        pass
+
+    try:
+        import onnxruntime  # type: ignore[import-not-found]
+        ort_ver: Optional[str] = getattr(onnxruntime, "__version__", "unknown")
+    except Exception:
+        ort_ver = None
+
+    models_info: Dict[str, Dict[str, Any]] = {}
+    for mod_name, mod_cfg in (
+        ("traffic_safety", config.traffic_safety),
+        ("road_defect", config.road_defect),
+        ("infrastructure", config.infrastructure),
+    ):
+        if not mod_cfg.enabled:
+            continue
+        p = Path(mod_cfg.model_path) if mod_cfg.model_path is not None else None
+        models_info[mod_name] = {
+            "backend": mod_cfg.backend,
+            "requested_device": mod_cfg.device,
+            "resolved_device": resolve_torch_device(mod_cfg.device),
+            "model_path": str(p) if p is not None else None,
+            "model_exists": bool(p is not None and p.is_file()),
+        }
+
+    cameras_info = [
+        {"camera_id": cam.camera_id, "source": str(cam.source), "enabled": cam.enabled}
+        for cam in config.cameras
+    ]
+
+    return {
+        "python_version": platform.python_version(),
+        "os": platform.platform(),
+        "opencv_version": cv2_ver,
+        "torch_version": torch_ver,
+        "cuda_available": cuda_ok,
+        "gpu_model": gpu_name,
+        "onnxruntime_version": ort_ver,
+        "models": models_info,
+        "cameras": cameras_info,
+        "outbox_db": str(config.outbox.db_path),
+        "sync_enabled": config.sync.enabled,
+        "sync_endpoint": config.sync.endpoint_url if config.sync.enabled else None,
+    }
+
+
+def log_startup_diagnostics(diag: Dict[str, Any]) -> None:
+    """Emit structured startup diagnostics and warnings without leaking secrets."""
+    logger.info(
+        "Startup diagnostics: python=%s, os=%s, cv2=%s, torch=%s, cuda=%s, gpu=%s",
+        diag["python_version"],
+        diag["os"],
+        diag["opencv_version"],
+        diag["torch_version"],
+        diag["cuda_available"],
+        diag["gpu_model"],
+    )
+    logger.info(
+        "Pipeline config: cameras=%s, outbox_db=%s, sync_enabled=%s",
+        diag["cameras"],
+        diag["outbox_db"],
+        diag["sync_enabled"],
+    )
+    for mod_name, m in diag["models"].items():
+        logger.info(
+            "Model '%s': backend=%s, device=%s (requested=%s), path=%s, exists=%s",
+            mod_name,
+            m["backend"],
+            m["resolved_device"],
+            m["requested_device"],
+            m["model_path"],
+            m["model_exists"],
+        )
+        if m["backend"] == "onnx" and diag["onnxruntime_version"] is None:
+            logger.warning(
+                "Detector '%s' configured with backend='onnx' but optional 'onnxruntime' is not installed.",
+                mod_name,
+            )
+    if diag["onnxruntime_version"] is None:
+        logger.debug("Optional dependency 'onnxruntime' not installed (PyTorch backend active).")
+
+
 class EdgePipeline:
     """
     Central Edge AI orchestrator connecting streams, detectors, ByteTrack,
@@ -257,6 +413,8 @@ class EdgePipeline:
         frame_buffer: Optional[FrameRingBuffer] = None,
         trigger_controller: Optional[IncidentTriggerController] = None,
         alpr_pipeline: Optional[VigilantALPRPipeline] = None,
+        sync_worker: Optional[SyncWorker] = None,
+        monitor: Optional[EdgeHealthMonitor] = None,
     ) -> None:
         self.config = config
         self._injected_streams = streams
@@ -264,6 +422,8 @@ class EdgePipeline:
         self._injected_gps = gps_reader
         self._injected_outbox = outbox
         self._injected_alpr_pipeline = alpr_pipeline
+        self._injected_sync_worker = sync_worker
+        self._injected_monitor = monitor
 
         self._frame_router = frame_router or FrameRouter()
         self._tracker = tracker or MultiCameraTracker(config=config.tracker_config)
@@ -280,8 +440,12 @@ class EdgePipeline:
         self._frame_buffer: Optional[FrameRingBuffer] = frame_buffer
         self._trigger_controller: Optional[IncidentTriggerController] = trigger_controller
         self._alpr_pipeline: Optional[VigilantALPRPipeline] = alpr_pipeline
+        self._sync_worker: Optional[SyncWorker] = None
+        self._monitor: Optional[EdgeHealthMonitor] = monitor
 
         self._running: bool = False
+        self._owner_thread_id: Optional[int] = None
+        self._last_outbox_monitor_refresh_mono: float = 0.0
         self.stats = PipelineStats()
 
     @property
@@ -299,6 +463,44 @@ class EdgePipeline:
     @property
     def latest_detections(self) -> Dict[str, List[Detection]]:
         return {cam: list(dets) for cam, dets in self._latest_detections.items()}
+
+    def _refresh_outbox_monitor_snapshot(self) -> None:
+        """Query SQLiteOutbox on the owning thread and publish a thread-safe copy."""
+        if self._monitor is None:
+            return
+        if self._owner_thread_id is not None and threading.get_ident() != self._owner_thread_id:
+            return
+        self._last_outbox_monitor_refresh_mono = time.monotonic()
+        if self._outbox is None:
+            self._monitor.update_outbox_snapshot(None, available=False)
+            return
+        try:
+            self._monitor.update_outbox_snapshot(self._outbox.count_by_state(), available=True)
+        except Exception as exc:
+            logger.debug("Outbox monitor snapshot refresh failed: %s", exc)
+            self._monitor.update_outbox_snapshot(None, available=False)
+
+    def get_health_snapshot(self) -> Optional[Dict[str, Any]]:
+        """Return a thread-safe health snapshot if monitoring is enabled, else None."""
+        if self._monitor is None:
+            return None
+        outbox_counts: Optional[Dict[str, int]] = None
+        outbox_ok = self._outbox is not None
+        # Only query SQLiteOutbox directly when called from the owning pipeline thread
+        if self._outbox is not None and threading.get_ident() == self._owner_thread_id:
+            try:
+                outbox_counts = self._outbox.count_by_state()
+                self._monitor.update_outbox_snapshot(outbox_counts, available=True)
+            except Exception:
+                outbox_ok = False
+        sync_stats = asdict(self._sync_worker.stats) if self._sync_worker is not None else None
+        sync_enabled = self._sync_worker is not None or self.config.sync.enabled
+        return self._monitor.snapshot(
+            outbox_counts=outbox_counts,
+            outbox_available=outbox_ok,
+            sync_enabled=sync_enabled,
+            sync_stats=sync_stats,
+        )
 
     def _build_detector(
         self, module_name: str, mod_cfg: DetectorModuleConfig
@@ -419,77 +621,132 @@ class EdgePipeline:
         if self._running:
             return
 
-        self._outbox = self._injected_outbox or SQLiteOutbox(
-            db_path=self.config.outbox.db_path,
-            max_retries=self.config.outbox.max_retries,
-            base_backoff_seconds=self.config.outbox.base_backoff_seconds,
-        )
         try:
-            self._outbox.recover_in_flight()
-        except Exception as exc:
-            logger.warning("Failed to recover in_flight outbox events: %s", exc)
-
-        self._gps_reader = self._init_gps()
-
-        # Initialize and load detectors with failure isolation
-        self._detectors = {}
-        candidate_detectors: Dict[str, Optional[BaseDetector]]
-        if self._injected_detectors is not None:
-            candidate_detectors = dict(self._injected_detectors)
-        else:
-            candidate_detectors = {
-                "traffic_safety": self._build_detector(
-                    "traffic_safety", self.config.traffic_safety
-                ),
-                "road_defect": self._build_detector(
-                    "road_defect", self.config.road_defect
-                ),
-                "infrastructure": self._build_detector(
-                    "infrastructure", self.config.infrastructure
-                ),
-            }
-
-        for mod_name, detector in candidate_detectors.items():
-            if detector is None:
-                continue
+            self._owner_thread_id = threading.get_ident()
+            log_startup_diagnostics(collect_startup_diagnostics(self.config))
+            self._outbox = self._injected_outbox or SQLiteOutbox(
+                db_path=self.config.outbox.db_path,
+                max_retries=self.config.outbox.max_retries,
+                base_backoff_seconds=self.config.outbox.base_backoff_seconds,
+            )
             try:
-                if not detector.is_loaded:
-                    detector.load()
-                self._detectors[mod_name] = detector
+                self._outbox.recover_in_flight()
             except Exception as exc:
-                logger.error(
-                    "Failed to load detector '%s'; isolating and continuing: %s",
-                    mod_name,
-                    exc,
+                logger.warning("Failed to recover in_flight outbox events: %s", exc)
+
+            self._gps_reader = self._init_gps()
+
+            # Initialize and load detectors with failure isolation
+            self._detectors = {}
+            candidate_detectors: Dict[str, Optional[BaseDetector]]
+            if self._injected_detectors is not None:
+                candidate_detectors = dict(self._injected_detectors)
+            else:
+                candidate_detectors = {
+                    "traffic_safety": self._build_detector(
+                        "traffic_safety", self.config.traffic_safety
+                    ),
+                    "road_defect": self._build_detector(
+                        "road_defect", self.config.road_defect
+                    ),
+                    "infrastructure": self._build_detector(
+                        "infrastructure", self.config.infrastructure
+                    ),
+                }
+
+            for mod_name, detector in candidate_detectors.items():
+                if detector is None:
+                    continue
+                try:
+                    if not detector.is_loaded:
+                        detector.load()
+                    self._detectors[mod_name] = detector
+                except Exception as exc:
+                    logger.error(
+                        "Failed to load detector '%s'; isolating and continuing: %s",
+                        mod_name,
+                        exc,
+                    )
+
+            # Initialize and open camera streams with failure isolation
+            self._streams = {}
+            if self._injected_streams is not None:
+                stream_candidates = dict(self._injected_streams)
+            else:
+                stream_candidates = {
+                    cam.camera_id: VideoStreamManager(
+                        source=cam.source,
+                        camera_id=cam.camera_id,
+                        frame_skip=cam.frame_skip,
+                        reconnect=cam.reconnect,
+                        max_reconnect_attempts=cam.max_reconnect_attempts,
+                        reconnect_base_delay_seconds=cam.reconnect_base_delay_seconds,
+                        reconnect_max_delay_seconds=cam.reconnect_max_delay_seconds,
+                        use_video_timestamps=cam.use_video_timestamps,
+                        pace_to_fps=cam.pace_to_fps,
+                    )
+                    for cam in self.config.cameras
+                    if cam.enabled
+                }
+
+            for cam_id, stream in stream_candidates.items():
+                try:
+                    if stream.open():
+                        self._streams[cam_id] = stream
+                    else:
+                        logger.warning("Camera '%s' unavailable on startup; skipping.", cam_id)
+                except Exception as exc:
+                    logger.warning("Error opening camera '%s': %s", cam_id, exc)
+
+            self._init_alpr()
+
+            if self._injected_sync_worker is not None:
+                self._sync_worker = self._injected_sync_worker
+                self._sync_worker.start()
+            elif self.config.sync.enabled:
+                effective_sync_cfg = _dc_replace(
+                    self.config.sync,
+                    max_retries=self.config.outbox.max_retries,
+                    base_backoff_seconds=self.config.outbox.base_backoff_seconds,
                 )
-
-        # Initialize and open camera streams with failure isolation
-        self._streams = {}
-        if self._injected_streams is not None:
-            stream_candidates = dict(self._injected_streams)
-        else:
-            stream_candidates = {
-                cam.camera_id: VideoStreamManager(
-                    source=cam.source,
-                    camera_id=cam.camera_id,
-                    frame_skip=cam.frame_skip,
+                self._sync_worker = SyncWorker(
+                    config=effective_sync_cfg,
+                    db_path=self.config.outbox.db_path,
                 )
-                for cam in self.config.cameras
-                if cam.enabled
-            }
+                self._sync_worker.start()
 
-        for cam_id, stream in stream_candidates.items():
-            try:
-                if stream.open():
-                    self._streams[cam_id] = stream
-                else:
-                    logger.warning("Camera '%s' unavailable on startup; skipping.", cam_id)
-            except Exception as exc:
-                logger.warning("Error opening camera '%s': %s", cam_id, exc)
+            if self._injected_monitor is not None:
+                self._monitor = self._injected_monitor
+            elif self.config.monitoring.enabled:
+                self._monitor = EdgeHealthMonitor(config=self.config.monitoring)
 
-        self._init_alpr()
+            if self._monitor is not None:
+                for cam_id, stream in self._streams.items():
+                    self._monitor.register_camera(
+                        camera_id=cam_id,
+                        source=str(stream.source),
+                        resolution=stream.resolution,
+                        connected=stream.is_open,
+                    )
+                for cam_cfg in self.config.cameras:
+                    if cam_cfg.enabled and cam_cfg.camera_id not in self._streams:
+                        self._monitor.register_camera(
+                            camera_id=cam_cfg.camera_id,
+                            source=str(cam_cfg.source),
+                            connected=False,
+                        )
+                if self.config.monitoring.enabled:
+                    self._refresh_outbox_monitor_snapshot()
+                    self._monitor.start_periodic_reporting(self.get_health_snapshot)
+                    logger.info(
+                        "Health monitoring enabled (interval=%.1fs)",
+                        self.config.monitoring.report_interval_seconds,
+                    )
 
-        self._running = True
+            self._running = True
+        except Exception:
+            self.stop()
+            raise
         logger.info(
             "EdgePipeline started (device=%s, cameras=%s, detectors=%s, alpr=%s)",
             self.config.device_id,
@@ -527,8 +784,13 @@ class EdgePipeline:
                 self.stats.events_enqueued += 1
                 if is_alpr:
                     self.stats.alpr_events_enqueued += 1
+                if self._monitor is not None:
+                    self._monitor.record_event_enqueued()
+                    self._refresh_outbox_monitor_snapshot()
         except Exception as exc:
             self.stats.outbox_errors += 1
+            if self._monitor is not None:
+                self._monitor.record_outbox_error()
             logger.error("Failed to enqueue event %s: %s", event.get("event_id"), exc)
 
     def _process_frame(self, frame: FrameData, location: Optional[LocationInfo]) -> None:
@@ -543,10 +805,27 @@ class EdgePipeline:
             if detector is None or not detector.is_loaded:
                 continue
             try:
-                dets = detector.predict(frame)
+                if self._monitor is not None:
+                    t_inf0 = time.perf_counter()
+                    dets = detector.predict(frame)
+                    self._monitor.record_detector_inference(
+                        mod_name,
+                        (time.perf_counter() - t_inf0) * 1000.0,
+                        success=True,
+                        device=detector.config.device,
+                    )
+                else:
+                    dets = detector.predict(frame)
                 frame_detections.extend(dets)
             except Exception as exc:
                 self.stats.detector_errors += 1
+                if self._monitor is not None:
+                    self._monitor.record_detector_inference(
+                        mod_name,
+                        0.0,
+                        success=False,
+                        device=detector.config.device,
+                    )
                 logger.error(
                     "Detector '%s' error on camera '%s' frame %d: %s",
                     mod_name,
@@ -558,12 +837,33 @@ class EdgePipeline:
         tracked_detections = self._tracker.update(frame.camera_id, frame_detections)
         self._latest_detections[frame.camera_id] = list(tracked_detections)
 
-        emitted_events = self._rule_engine.evaluate(
-            tracked_detections,
-            location=location,
-            frame_width=float(frame.width),
-            frame_height=float(frame.height),
-        )
+        if self._monitor is not None and frame_detections:
+            self._monitor.record_detections([d.class_name for d in frame_detections])
+
+        try:
+            if isinstance(self._rule_engine, EventRuleEngine):
+                emitted_events = self._rule_engine.evaluate(
+                    tracked_detections,
+                    location=location,
+                    frame_width=float(frame.width),
+                    frame_height=float(frame.height),
+                    camera_id=frame.camera_id,
+                    frame_time=frame.timestamp,
+                )
+            else:
+                emitted_events = self._rule_engine.evaluate(
+                    tracked_detections,
+                    location=location,
+                    frame_width=float(frame.width),
+                    frame_height=float(frame.height),
+                )
+        except Exception:
+            if self._monitor is not None:
+                self._monitor.record_event_generation_failure()
+            raise
+
+        if self._monitor is not None and emitted_events:
+            self._monitor.record_events_generated(len(emitted_events))
 
         for event in emitted_events:
             self._enqueue_event(event, is_alpr=False)
@@ -609,18 +909,47 @@ class EdgePipeline:
                 frame = stream.read_frame()
             except Exception as exc:
                 logger.warning("Stream read failed on '%s': %s", cam_id, exc)
+                if self._monitor is not None:
+                    self._monitor.record_camera_failure(
+                        cam_id,
+                        connected=False,
+                        reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                    )
                 stream.release()
                 continue
 
             if frame is None:
+                if self._monitor is not None:
+                    self._monitor.record_camera_failure(
+                        cam_id,
+                        connected=False,
+                        reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                    )
                 stream.release()
                 continue
+
+            if self._monitor is not None:
+                self._monitor.record_camera_frame(
+                    camera_id=cam_id,
+                    frame_timestamp=frame.iso_timestamp,
+                    frame_skip=stream.frame_skip,
+                    resolution=stream.resolution,
+                    reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                )
 
             self._process_frame(frame, location=location)
             processed_in_cycle += 1
             self.stats.frames_processed += 1
 
         self.stats.cycles += 1
+        if self._monitor is not None:
+            refresh_interval = (
+                self._monitor.config.outbox_refresh_interval_seconds
+                if hasattr(self._monitor, "config")
+                else 5.0
+            )
+            if (time.monotonic() - self._last_outbox_monitor_refresh_mono) >= refresh_interval:
+                self._refresh_outbox_monitor_snapshot()
         return processed_in_cycle
 
     def run(self, max_cycles: Optional[int] = None) -> PipelineStats:
@@ -648,6 +977,19 @@ class EdgePipeline:
         """
         was_running = self._running
         self._running = False
+
+        if self._monitor is not None:
+            try:
+                self._monitor.stop_periodic_reporting()
+            except Exception as exc:
+                logger.debug("Error stopping health monitor: %s", exc)
+
+        if self._sync_worker is not None:
+            try:
+                self._sync_worker.stop()
+            except Exception as exc:
+                logger.debug("Error stopping SyncWorker: %s", exc)
+            self._sync_worker = None
 
         for stream in self._streams.values():
             try:
@@ -746,6 +1088,40 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--gps-file", default=None, help="Path to mock NMEA GPS file")
     parser.add_argument("--outbox-db", default="./edge_storage.db", help="SQLite outbox path")
+    parser.add_argument(
+        "--sync-enabled",
+        action="store_true",
+        default=False,
+        help="Enable background REST batch sync worker (disabled by default)",
+    )
+    parser.add_argument(
+        "--sync-url",
+        default="http://localhost:8000/api/v1/events/batch",
+        help="Backend batch ingestion endpoint URL",
+    )
+    parser.add_argument(
+        "--sync-token",
+        default=None,
+        help="Optional Bearer token for backend batch ingestion",
+    )
+    parser.add_argument(
+        "--sync-interval",
+        type=float,
+        default=5.0,
+        help="Sync worker polling interval in seconds (> 0)",
+    )
+    parser.add_argument(
+        "--sync-batch-size",
+        type=int,
+        default=50,
+        help="Max events per sync batch upload (>= 1)",
+    )
+    parser.add_argument(
+        "--health-interval",
+        type=float,
+        default=None,
+        help="Optional periodic health summary interval in seconds (> 0; disabled by default)",
+    )
     parser.add_argument("--max-cycles", type=int, default=None, help="Max loop cycles (>= 1)")
     parser.add_argument(
         "--log-level",
@@ -824,6 +1200,27 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
     )
     infra_cfg = DetectorModuleConfig(enabled=False)
 
+    sync_token_cli = getattr(args, "sync_token", None)
+    sync_token = sync_token_cli if sync_token_cli is not None else os.environ.get("MARGDARSHAK_SYNC_TOKEN")
+    outbox_cfg = OutboxConfig(db_path=args.outbox_db)
+    sync_cfg = SyncConfig(
+        enabled=bool(getattr(args, "sync_enabled", False)),
+        endpoint_url=getattr(args, "sync_url", "http://localhost:8000/api/v1/events/batch"),
+        auth_token=sync_token,
+        device_id=args.device_id,
+        poll_interval_seconds=float(getattr(args, "sync_interval", 5.0)),
+        batch_size=int(getattr(args, "sync_batch_size", 50)),
+        max_retries=outbox_cfg.max_retries,
+        base_backoff_seconds=outbox_cfg.base_backoff_seconds,
+    )
+
+    health_interval = getattr(args, "health_interval", None)
+    monitoring_cfg = (
+        MonitoringConfig(enabled=True, report_interval_seconds=float(health_interval))
+        if health_interval is not None
+        else MonitoringConfig(enabled=False)
+    )
+
     return PipelineConfig(
         device_id=args.device_id,
         bus_id=args.bus_id,
@@ -832,7 +1229,9 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         road_defect=road_cfg,
         infrastructure=infra_cfg,
         gps=gps_cfg,
-        outbox=OutboxConfig(db_path=args.outbox_db),
+        outbox=outbox_cfg,
+        sync=sync_cfg,
+        monitoring=monitoring_cfg,
         max_cycles=args.max_cycles,
     )
 

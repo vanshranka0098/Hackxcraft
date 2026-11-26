@@ -2,8 +2,8 @@
 
 **Role Owner:** AI Model Engineer  
 **Target Module:** `edge-ai/`  
-**Last Updated:** 2026-11-25  
-**Current Baseline:** Architecture & Skeleton Initialized (No models, weights, or datasets committed)
+**Last Updated:** 2026-11-26
+**Current Baseline:** Milestone 6.14 Conditionally Accepted (`198` passing automated tests; no weights or datasets committed)
 
 ---
 
@@ -20,10 +20,13 @@
 | **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU `linear_sum_assignment`) |
 | **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `IMPLEMENTED` | `EventBuilder` + `EventValidator` + `EventRuleEngine` |
 | **GPS Ingestion** | `edge-ai/gps/` | NMEA / GPS serial or mock stream ingestion, timestamp sync | `IMPLEMENTED` | `nmea_parser` + `MockFileGPSReader` / `SerialGPSReader` |
-| **Edge Storage & Outbox** | `edge-ai/storage/` | Durable SQLite event queue, retry policy, ACK tracking | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox` with WAL & state machine) |
-| **Stream Manager & Router** | `edge-ai/inference/` | Video capture, frame skipping, UTC metadata, camera-to-module routing | `IMPLEMENTED` | `VideoStreamManager`, `FrameData`, `FrameRouter` |
-| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, and `ONNXDetector` (no weights bundled) | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector` (`CPU`/`CUDA`/`TensorRT` providers) |
-| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `IMPLEMENTED` | `EdgePipeline` + CLI (`PipelineConfig`, failure isolation, on-demand ALPR, SQLite outbox) |
+| **Edge Storage & Outbox** | `edge-ai/storage/outbox.py` | Durable SQLite event queue, retry policy, ACK tracking | `IMPLEMENTED` | `SQLiteOutbox` (`events_outbox` with WAL & state machine) |
+| **Sync Worker** | `edge-ai/storage/sync_worker.py` | Offline-first REST batch upload with retry/backoff & token env fallback | `PARTIAL` | `SyncWorker`, `UrllibBatchTransport` (mock-tested; live backend `/api/v1/events/batch` pending) |
+| **Health Monitoring** | `edge-ai/monitoring/health.py` | Thread-safe metrics, cold-start vs. steady-state latency, cached outbox snapshot | `IMPLEMENTED` | `EdgeHealthMonitor` (background reporter never queries SQLite directly) |
+| **Stream Manager & Router** | `edge-ai/inference/` | Video capture, frame skipping, UTC metadata, camera-to-module routing | `IMPLEMENTED` | `VideoStreamManager`, `FrameData`, `FrameRouter` (bounded reconnect backoff & FPS pacing) |
+| **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, and `ONNXDetector` (no weights bundled) | `PARTIAL` | `BaseDetector`, `YOLODetector` (verified), `ONNXDetector` (mock-tested; `onnxruntime` not installed) |
+| **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration | `IMPLEMENTED` | `EdgePipeline` + CLI (`PipelineConfig`, failure isolation, on-demand ALPR, outbox, monitoring) |
+| **Benchmark, Deployment & Field Scripts** | `edge-ai/scripts/` | CPU/CUDA benchmarking, pre-flight deployment check, field validation | `IMPLEMENTED` | `benchmark_edge_ai.py`, `verify_deployment.py`, `field_validate.py` (`198` automated tests pass) |
 
 ---
 
@@ -68,31 +71,35 @@
 
 ## 3. Edge Performance & Hardware Benchmarks
 
-Measured on **NVIDIA GeForce RTX 3050 6GB Laptop GPU** (`torch==2.14.0+cu130`, `torchvision==0.29.0+cu130`, `ultralytics==8.4.218`, Python 3.14.0):
+Validated in Milestone 6.8 via `edge-ai/scripts/benchmark_edge_ai.py` (`640x480` synthetic frames/videos; `torch==2.14.0+cu130`, `ultralytics==8.4.218`, Python `3.14.0`, **NVIDIA GeForce RTX 3050 6GB Laptop GPU** (`6143.5 MB` total VRAM) and `16` logical CPUs):
 
-| Metric | Target (Jetson / Mini-PC) | Current Measured (GPU `cuda:0`) | Status |
-|---|---|---|---|
-| Active Pipeline FPS (`yolo11n` + `rdd2022-yolov8s`) | $\ge$ 15-20 FPS | **29.09 FPS** (34.4 ms combined avg across 6 real images) | `VERIFIED` |
-| Road Defect Latency (`rdd2022-yolov8s`, `21.48 MB`) | $\le$ 50 ms | **18.4 ms** avg (**14.0 ms** med) | `VERIFIED` |
-| Traffic & Safety Latency (`yolo11n.pt`) | $\le$ 60 ms | **15.9 ms** avg (**15.3 ms** med) | `VERIFIED` |
-| GPU VRAM Footprint (`yolo11n` + `rdd2022-yolov8s`) | - | **120.6 MB** peak allocated / **158.0 MB** peak reserved | `VERIFIED` |
-| Previous SegFormer + YOLO11n Baseline (archived) | $\ge$ 15-20 FPS | `25.47 - 30.13 FPS` (`frame_interval=1`), `207.2 MB` peak VRAM | `ARCHIVED` |
+| Benchmark Scenario | Device | Load / Cold Start | Mean / P95 Latency | Throughput / Memory | Status |
+|---|---|---|---|---|---|
+| `yolo11n` (warmup=3, n=10) | CPU | `211.714 ms` / `2069.005 ms` | `25.314 ms` / `32.298 ms` | `39.502 FPS` | `VERIFIED` (synthetic) |
+| `rdd2022` (warmup=3, n=10) | CPU | `37.923 ms` / `131.308 ms` | `73.042 ms` / `84.151 ms` | `13.691 FPS` | `VERIFIED` (synthetic) |
+| `yolo11n` (warmup=5, n=20) | CUDA | `179.208 ms` / `2427.71 ms` | `9.227 ms` / `11.891 ms` | `108.309 FPS` / `71.626 MB` peak alloc | `VERIFIED` (synthetic) |
+| `rdd2022` (warmup=5, n=20) | CUDA | `36.024 ms` / `138.237 ms` | `9.237 ms` / `9.579 ms` | `108.175 FPS` / `111.808 MB` peak alloc | `VERIFIED` (synthetic) |
+| Multi-camera (`2` `.avi` streams, 15 frames/cam, warmup=5) | CUDA | - | `video_decode_mean=1.089 ms` | `67.178 combined FPS`, `0` drops, `149.047 MB` peak alloc | `VERIFIED` (synthetic) |
+| Sustained `yolo11n` (`2.0 s`) | CUDA | - | `latency_drift=0.468 ms` | `120.434 FPS` (`241` frames), `0.0 MB` CPU growth | `VERIFIED` (synthetic) |
+| Downstream (`Tracker -> Rules/Builder -> Outbox`, 30 frames) | CPU | - | `tracker=0.201 ms`, `rules=0.0309 ms`, `outbox=0.0154 ms` | `3789.984 FPS` | `VERIFIED` (synthetic) |
+
+- **Automated Test Suite:** `Ran 198 tests in 5.205s` (`OK`, `0` failures, `0` errors, `0` skipped) via `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v`.
+- **Field Validation Smoke (`field_validate.py` on synthetic `smoke_611.avi`, `320x240`, `10` frames, CUDA):** `final_status="COMPLETED"`, `functional_execution.passed=True`, `detection_quality.status="UNVERIFIED"`, `event_quality.status="UNVERIFIED"`.
+- **Note:** Real-world CCTV/dashcam detection accuracy (`precision`/`recall`/`mAP`) and physical camera/hardware execution are **not yet verified**.
 
 ---
 
 ## 4. Dependencies & Runtime Environment
 
-- **Python Version**: 3.11+
-- **Inference Runtime**: ONNX Runtime (CPU / CUDA / TensorRT execution providers)
-- **Computer Vision**: OpenCV (`cv2`)
-- **Tracking**: ByteTrack
-- **Local Storage**: Built-in SQLite3
-- **Network Client**: Paho-MQTT / Requests for sync worker
+- **Python Version:** Tested on Python `3.14.0` (Windows 11); `3.11+` / Linux targeted (untested in this environment).
+- **Core Dependencies (`edge-ai/requirements.txt`):** `torch==2.14.0+cu130`, `torchvision==0.29.0+cu130`, `ultralytics==8.4.218`, `opencv-python`, `numpy`, `scipy`, `pydantic`.
+- **Optional Dependencies (`edge-ai/requirements-optional.txt`):** `psutil` (`7.2.2` installed), `onnxruntime` (not installed), `pyserial` (not installed), `easyocr`.
+- **Local Storage:** Built-in `sqlite3` (`WAL` mode).
 
 ---
 
 ## 5. Active Blockers & Next Actions
 
-1. **Test Dataset Selection**: Curate permitted sample video clips representing Indian urban road conditions (potholes, traffic, signboards).
-2. **Model Selection**: Evaluate compact YOLO variants (YOLOv8n / YOLOv11n) for ONNX export.
-3. **Contract Alignment**: Coordinate with Backend role via Handoff `HO-001` on sample event JSON payloads.
+1. **Real-Footage & Hardware Validation:** Run `edge-ai/scripts/field_validate.py` on real recorded bus/CCTV clips and test live camera/RTSP/serial GPS feeds on target Linux/Jetson edge hardware.
+2. **Backend Batch Sync (`HO-003`):** Coordinate with Backend role to implement `POST /api/v1/events/batch` in `backend/` and run an end-to-end `SyncWorker` acknowledgment test.
+3. **Model & Runtime Follow-ups:** Complete `Phase 7A` Indian road-damage retraining, acquire trained weights for `InfrastructureDetector` and `VigilantALPR`, and verify `ONNXDetector` in an environment with `onnxruntime` installed.

@@ -28,6 +28,32 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-26] AI Model Engineer — Milestones 6.4–6.14: Sync Worker, Benchmarking, Deployment Readiness, Monitoring, Field Validation & Acceptance Audit
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - **Milestones 6.4–6.7 (Hardening & Sync Boundary):** Enhanced `edge-ai/event-generator/rules.py` and `edge-ai/inference/stream_manager.py` (live-source reconnect backoff, video timestamps, FPS pacing) and implemented `edge-ai/storage/sync_worker.py` (`SyncWorker`, `SyncConfig`, `UrllibBatchTransport`) for offline-first REST batch upload with `MARGDARSHAK_SYNC_TOKEN` env fallback and `OutboxConfig.max_retries` alignment.
+  - **Milestones 6.8–6.9 (Benchmark Validation & ONNX Evaluation):** Audited and updated `edge-ai/scripts/benchmark_edge_ai.py` for wall-clock FPS, warmup exclusion, CUDA synchronization, separate load/cold-start latency, and PyTorch allocated/reserved VRAM reporting on CPU and CUDA (`RTX 3050 6GB`). Verified `ONNXDetector` status (`onnx`, `onnxscript`, and `onnxruntime` not installed in Python `3.14.0`).
+  - **Milestones 6.10–6.12.1 (Deployment Packaging & Observability):** Added `edge-ai/requirements.txt`, `edge-ai/requirements-optional.txt`, `edge-ai/configs/*.example.json`, `edge-ai/scripts/verify_deployment.py`, and `edge-ai/monitoring/health.py` (`EdgeHealthMonitor`) with thread-safe cached `SQLiteOutbox` snapshots refreshed from the pipeline owner thread.
+  - **Milestones 6.13–6.14 (Field Validation & Final Acceptance Audit):** Added `edge-ai/scripts/field_validate.py` separating cold-start and steady-state latency and keeping `detection_quality` / `event_quality` marked `UNVERIFIED` without ground-truth labels. Completed Milestone 6.14 read-only acceptance audit with verdict **`CONDITIONALLY ACCEPTED`** (real CCTV/hardware validation and backend `/api/v1/events/batch` route remain external dependencies).
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/README.md`, `edge-ai/event-generator/rules.py`, `edge-ai/inference/stream_manager.py`, `edge-ai/storage/__init__.py`, `edge-ai/storage/sync_worker.py`
+  - `edge-ai/monitoring/`, `edge-ai/configs/`, `edge-ai/requirements.txt`, `edge-ai/requirements-optional.txt`
+  - `edge-ai/scripts/benchmark_edge_ai.py`, `edge-ai/scripts/verify_deployment.py`, `edge-ai/scripts/field_validate.py`
+  - `edge-ai/tests/test_benchmark_edge_ai.py`, `edge-ai/tests/test_event_rules.py`, `edge-ai/tests/test_field_validate.py`, `edge-ai/tests/test_main_pipeline.py`, `edge-ai/tests/test_monitoring.py`, `edge-ai/tests/test_stream_manager.py`, `edge-ai/tests/test_sync_worker.py`, `edge-ai/tests/test_verify_deployment.py`
+  - `docs/team/AI_MODEL_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`, `docs/team/INTEGRATION_HANDOFF.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> PASS (`Ran 198 tests in 5.205s`, `OK`)
+  - `python edge-ai/scripts/verify_deployment.py --device auto ...` -> `overall_status: WARN` (core deps, CUDA RTX 3050, `yolo11n.pt`, `rdd2022-yolov8s.pt`, `SQLiteOutbox` PASS; optional `onnxruntime` and `serial` not installed)
+  - `field_validate.py` synthetic smoke (`smoke_611.avi`, `320x240`, `10` frames, CUDA) -> `final_status="COMPLETED"`, `functional_execution.passed=True`, `detection_quality.status="UNVERIFIED"`, `event_quality.status="UNVERIFIED"`
+- **Pending Tasks**:
+  - Run `field_validate.py` on real recorded CCTV/dashcam footage and live camera/GPS hardware.
+  - End-to-end `SyncWorker` integration test once `backend/` implements `POST /api/v1/events/batch`.
+- **Handoffs Created / Updated**:
+  - `HO-003` (Edge-side `SQLiteOutbox` and `SyncWorker` implemented; live ACK pending Backend endpoint)
+- **Commit Reference**: Pending (uncommitted on branch `jeet`)
+
+---
+
 ### [2026-11-25] AI Model Engineer — Replace SegFormer Road-Area Segmentation with Pretrained RDD2022 Road-Damage Detection
 - **Role**: AI Model Engineer
 - **Completed Work**:
