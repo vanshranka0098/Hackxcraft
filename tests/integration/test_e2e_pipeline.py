@@ -204,6 +204,73 @@ class TestEndToEndIntegration(unittest.TestCase):
         feed = self.client.get("/api/v1/events").json()
         self.assertEqual(feed["total"], 2)
 
+    def test_04_full_edge_pipeline_live_camera_gps_to_backend_batch_sync(self) -> None:
+        """
+        Verify complete EdgePipeline (Camera + Detectors + ByteTracker + GPSManager +
+        EventRuleEngine + SQLiteOutbox + OutboxSyncWorker Batch POST & Heartbeat)
+        streaming live events into the Central Backend and Dashboard APIs.
+        """
+        from main import (
+            CameraConfig,
+            DetectorModuleConfig,
+            EdgePipeline,
+            GPSConfig,
+            OutboxConfig,
+            PipelineConfig,
+            SyncConfig,
+            make_synthetic_capture_factory,
+        )
+
+        def testclient_sender(method: str, url: str, body: dict, headers: dict):
+            path = url.replace("http://localhost:8000", "")
+            resp = self.client.request(method, path, json=body, headers=headers)
+            return resp.status_code, resp.json()
+
+        cfg = PipelineConfig(
+            device_id="BUS-303-EDGE-01",
+            bus_id="BUS-303",
+            cameras=[
+                CameraConfig(
+                    camera_id="CAM-FRONT",
+                    source=0,
+                    capture_factory=make_synthetic_capture_factory(total_frames=6),
+                )
+            ],
+            detectors=[
+                DetectorModuleConfig(module="road_defect", backend="demo"),
+                DetectorModuleConfig(module="traffic_safety", backend="demo"),
+            ],
+            gps=GPSConfig(mode="simulated"),
+            outbox=OutboxConfig(db_path=self.outbox_db_path),
+            sync=SyncConfig(
+                enabled=True,
+                backend_base_url="http://localhost:8000/api/v1",
+                use_batch_endpoint=True,
+                sync_every_n_frames=2,
+                heartbeat_every_n_frames=3,
+                http_sender=testclient_sender,
+            ),
+            max_frames_per_camera=6,
+        )
+
+        pipeline = EdgePipeline(cfg)
+        stats = pipeline.run()
+
+        self.assertEqual(stats.frames_processed, 6)
+        self.assertGreater(stats.events_generated, 0)
+        self.assertEqual(stats.events_synced, stats.events_enqueued)
+        self.assertGreaterEqual(stats.heartbeats_sent, 1)
+
+        # Verify events and device telemetry are live in the Backend for the Dashboard
+        feed = self.client.get("/api/v1/events?bus_id=BUS-303").json()
+        self.assertEqual(feed["total"], stats.events_synced)
+        self.assertIsNotNone(feed["items"][0]["location"])
+
+        devices = self.client.get("/api/v1/devices").json()
+        bus_303 = [d for d in devices if d["bus_id"] == "BUS-303"]
+        self.assertEqual(len(bus_303), 1)
+        self.assertEqual(bus_303[0]["pending_queue_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

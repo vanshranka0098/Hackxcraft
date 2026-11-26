@@ -14,8 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Union
 
-import cv2
 import numpy as np
+
+from common import cv2_compat as cv2
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,13 @@ class VideoStreamManager:
         if frame_skip < 0:
             raise ValueError(f"frame_skip must be >= 0, got {frame_skip}")
 
-        self.source = str(source) if isinstance(source, Path) else source
+        if isinstance(source, Path):
+            self.source: Union[int, str] = str(source)
+        elif isinstance(source, str) and source.strip().isdigit():
+            # Convert numeric strings like "0" or "1" to integer camera device index
+            self.source = int(source.strip())
+        else:
+            self.source = source
         self.camera_id = camera_id
         self.frame_skip = frame_skip
         self._capture_factory = capture_factory or cv2.VideoCapture

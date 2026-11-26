@@ -9,8 +9,13 @@ from datetime import timezone
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
-import cv2
 import numpy as np
+
+_EDGE_DIR = str(Path(__file__).resolve().parent.parent)
+if _EDGE_DIR not in sys.path:
+    sys.path.insert(0, _EDGE_DIR)
+
+from common import cv2_compat as cv2
 
 _INFERENCE_DIR = str(Path(__file__).resolve().parent.parent / "inference")
 if _INFERENCE_DIR not in sys.path:

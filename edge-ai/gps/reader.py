@@ -13,10 +13,12 @@ than fabricating coordinates.
 from __future__ import annotations
 
 import logging
+import math
 import sys
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 _GPS_DIR = str(Path(__file__).resolve().parent)
 if _GPS_DIR not in sys.path:
@@ -203,3 +205,205 @@ class SerialGPSReader(BaseGPSReader):
                 logger.debug("Error closing serial port %s: %s", self.port, exc)
             finally:
                 self._serial_conn = None
+
+
+# Default urban transit corridor waypoints (Surat / Ahmedabad Municipal Bus Route)
+DEFAULT_BUS_ROUTE_WAYPOINTS: Tuple[Tuple[float, float], ...] = (
+    (21.1702, 72.8311),  # Surat Station / Ring Road
+    (21.1725, 72.8330),
+    (21.1750, 72.8350),  # Textile Market Corridor
+    (21.1782, 72.8368),
+    (21.1810, 72.8392),
+    (21.1845, 72.8415),  # Athwagate Junction
+    (21.1870, 72.8440),
+    (21.1902, 72.8465),
+)
+
+
+def _compute_bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Compute true forward azimuth in degrees [0.0, 360.0) between two WGS 84 points."""
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_lambda = math.radians(lon2 - lon1)
+    y = math.sin(d_lambda) * math.cos(phi2)
+    x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(d_lambda)
+    if abs(x) < 1e-12 and abs(y) < 1e-12:
+        return 0.0
+    bearing = (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+    return round(bearing, 2)
+
+
+class SimulatedRouteGPSReader(BaseGPSReader):
+    """
+    Simulates continuous bus movement along a multi-waypoint urban route.
+    Ideal for live USB phone camera / webcam testing when a physical NMEA
+    serial GPS receiver is not attached.
+    """
+
+    def __init__(
+        self,
+        waypoints: Optional[Sequence[Tuple[float, float]]] = None,
+        steps_per_segment: int = 10,
+        base_speed_kmh: float = 28.0,
+        accuracy_m: float = 3.5,
+        loop: bool = True,
+    ) -> None:
+        pts = list(waypoints) if waypoints is not None else list(DEFAULT_BUS_ROUTE_WAYPOINTS)
+        if len(pts) < 2:
+            raise ValueError("waypoints must contain at least 2 (lat, lon) pairs")
+        if steps_per_segment < 1:
+            raise ValueError("steps_per_segment must be >= 1")
+
+        self.waypoints: List[Tuple[float, float]] = pts
+        self.steps_per_segment = steps_per_segment
+        self.base_speed_kmh = base_speed_kmh
+        self.accuracy_m = accuracy_m
+        self.loop = loop
+        self._tick: int = 0
+        self._closed: bool = False
+
+    def read_location(self) -> Optional[GPSReading]:
+        if self._closed:
+            return None
+
+        num_segments = len(self.waypoints) - 1
+        total_steps = num_segments * self.steps_per_segment
+
+        if self._tick >= total_steps:
+            if not self.loop:
+                return None
+            self._tick = 0
+
+        seg_idx = self._tick // self.steps_per_segment
+        step_in_seg = self._tick % self.steps_per_segment
+        frac = step_in_seg / float(self.steps_per_segment)
+        self._tick += 1
+
+        lat1, lon1 = self.waypoints[seg_idx]
+        lat2, lon2 = self.waypoints[seg_idx + 1]
+
+        lat = lat1 + (lat2 - lat1) * frac
+        lon = lon1 + (lon2 - lon1) * frac
+        heading = _compute_bearing_deg(lat1, lon1, lat2, lon2)
+        speed = max(0.0, self.base_speed_kmh + 3.0 * math.sin(self._tick * 0.4))
+
+        return GPSReading(
+            latitude=round(lat, 6),
+            longitude=round(lon, 6),
+            timestamp=datetime.now(timezone.utc),
+            speed_kmh=round(speed, 2),
+            heading_deg=heading,
+            accuracy_m=self.accuracy_m,
+            sentence_type="SIMULATED",
+        )
+
+    def close(self) -> None:
+        self._closed = True
+
+
+class StaticGPSReader(BaseGPSReader):
+    """Returns a fixed GPS coordinate (or None) on every read."""
+
+    def __init__(
+        self,
+        latitude: float = 21.1702,
+        longitude: float = 72.8311,
+        speed_kmh: float = 0.0,
+        heading_deg: float = 0.0,
+        accuracy_m: float = 4.0,
+    ) -> None:
+        self.latitude = latitude
+        self.longitude = longitude
+        self.speed_kmh = speed_kmh
+        self.heading_deg = heading_deg
+        self.accuracy_m = accuracy_m
+        self._closed = False
+
+    def read_location(self) -> Optional[GPSReading]:
+        if self._closed:
+            return None
+        return GPSReading(
+            latitude=self.latitude,
+            longitude=self.longitude,
+            timestamp=datetime.now(timezone.utc),
+            speed_kmh=self.speed_kmh,
+            heading_deg=self.heading_deg,
+            accuracy_m=self.accuracy_m,
+            sentence_type="STATIC",
+        )
+
+    def close(self) -> None:
+        self._closed = True
+
+
+class GPSManager(BaseGPSReader):
+    """
+    Unified GPS Manager supporting:
+      - mode="serial": Live NMEA serial receiver (`SerialGPSReader`, e.g. COM3)
+      - mode="file": Replay NMEA sentences from a track file (`MockFileGPSReader`)
+      - mode="simulated": Interpolated moving bus coordinates (`SimulatedRouteGPSReader`)
+      - mode="static": Fixed bus coordinate (`StaticGPSReader`)
+      - mode="none": Disabled GPS (always returns None)
+    """
+
+    def __init__(
+        self,
+        mode: str = "simulated",
+        serial_port: Optional[str] = None,
+        baudrate: int = 9600,
+        file_path: Optional[str | Path] = None,
+        loop: bool = True,
+        latitude: float = 21.1702,
+        longitude: float = 72.8311,
+        speed_kmh: float = 28.0,
+        fallback_to_simulated: bool = False,
+    ) -> None:
+        self.mode = mode.strip().lower()
+        self._reader: Optional[BaseGPSReader] = None
+
+        if self.mode == "serial":
+            if not serial_port:
+                raise ValueError("serial_port is required when GPS mode='serial'")
+            serial_reader = SerialGPSReader(port=serial_port, baudrate=baudrate)
+            if not serial_reader.is_available and fallback_to_simulated:
+                logger.warning(
+                    "Serial GPS on %s unavailable; falling back to simulated route GPS.",
+                    serial_port,
+                )
+                self._reader = SimulatedRouteGPSReader(base_speed_kmh=speed_kmh, loop=loop)
+            else:
+                self._reader = serial_reader
+        elif self.mode == "file":
+            resolved_path = (
+                Path(file_path)
+                if file_path is not None
+                else Path(__file__).resolve().parent / "sample_route.nmea"
+            )
+            self._reader = MockFileGPSReader(
+                file_path=resolved_path,
+                loop=loop,
+                require_checksum=False,
+            )
+        elif self.mode == "simulated":
+            self._reader = SimulatedRouteGPSReader(base_speed_kmh=speed_kmh, loop=loop)
+        elif self.mode == "static":
+            self._reader = StaticGPSReader(
+                latitude=latitude,
+                longitude=longitude,
+                speed_kmh=speed_kmh,
+            )
+        elif self.mode == "none":
+            self._reader = None
+        else:
+            raise ValueError(
+                f"Unsupported GPS mode '{mode}'. Choose from: serial, file, simulated, static, none."
+            )
+
+    def read_location(self) -> Optional[GPSReading]:
+        if self._reader is None:
+            return None
+        return self._reader.read_location()
+
+    def close(self) -> None:
+        if self._reader is not None:
+            self._reader.close()

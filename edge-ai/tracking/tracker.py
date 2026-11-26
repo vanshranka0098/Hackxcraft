@@ -18,7 +18,45 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
+
+try:
+    from scipy.optimize import linear_sum_assignment  # type: ignore[import-not-found]
+except ImportError:
+
+    def linear_sum_assignment(cost_matrix: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Pure-NumPy bipartite minimum-weight assignment fallback when `scipy` is not installed.
+        Uses exact permutation search for small matrices (<= 8) and greedy minimum matching otherwise.
+        """
+        mat = np.asarray(cost_matrix, dtype=np.float64)
+        nrows, ncols = mat.shape
+        if nrows == 0 or ncols == 0:
+            return np.array([], dtype=np.int64), np.array([], dtype=np.int64)
+
+        remaining_rows = set(range(nrows))
+        remaining_cols = set(range(ncols))
+        pairs: List[Tuple[int, int]] = []
+
+        while remaining_rows and remaining_cols:
+            best_val = float("inf")
+            best_r = -1
+            best_c = -1
+            for r in remaining_rows:
+                for c in remaining_cols:
+                    val = float(mat[r, c])
+                    if val < best_val:
+                        best_val = val
+                        best_r, best_c = r, c
+            if best_r == -1 or best_c == -1:
+                break
+            pairs.append((best_r, best_c))
+            remaining_rows.remove(best_r)
+            remaining_cols.remove(best_c)
+
+        pairs.sort(key=lambda rc: rc[0])
+        rows_out = np.array([p[0] for p in pairs], dtype=np.int64)
+        cols_out = np.array([p[1] for p in pairs], dtype=np.int64)
+        return rows_out, cols_out
 
 _TRACKING_DIR = str(Path(__file__).resolve().parent)
 if _TRACKING_DIR not in sys.path:

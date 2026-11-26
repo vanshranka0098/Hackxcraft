@@ -28,6 +28,43 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-26] AI Model & Integration Engineer — Edge AI Full Pipeline, DroidCam/USB Phone Ingestion & Live Cloud Sync
+- **Role**: AI Model Engineer & AGI / Integration Engineer
+- **Completed Work**:
+  - Implemented complete Edge AI detection modules: `RoadDefectDetector` (supporting canonical classes and RDD2022 cracks/pothole + ROI cropping), `InfrastructureDetector`, `TrafficSafetyDetector`, and `ONNXDetector`.
+  - Implemented on-demand `VigilantALPRPipeline` with `FrameRingBuffer` and `IncidentTriggerController` strictly triggered on `incident.candidate` events.
+  - Implemented native `DroidCamMJPEGCapture` and `normalize_droidcam_source` in `edge-ai/inference/droidcam.py` supporting USB cable ADB forward (`http://127.0.0.1:4747/video`), direct phone IP (`http://<ip>:4747/video`), and virtual webcam indices (`0`, `1`).
+  - Added pure-Python `common/cv2_compat.py` fallback and Hungarian assignment fallback so edge capture and tracking run reliably across Python environments.
+  - Implemented `GPSManager` supporting `simulated` urban bus route, `file` (`sample_route.nmea`), `serial` (NMEA COM port), `static`, and `none` modes.
+  - Upgraded `OutboxSyncWorker` with batch sync (`POST /api/v1/events/batch`) and live device heartbeat telemetry (`POST /api/v1/devices/heartbeat`).
+  - Implemented CLI runner in `edge-ai/main.py` with `--droidcam`, `--list-cameras`, `--gps-mode`, `--display`, and failure isolation.
+  - Added end-to-end integration test `test_04_full_edge_pipeline_live_camera_gps_to_backend_batch_sync` in `tests/integration/test_e2e_pipeline.py`.
+- **Files Changed**:
+  - `edge-ai/main.py` (Updated)
+  - `edge-ai/common/cv2_compat.py` (Created)
+  - `edge-ai/inference/droidcam.py` (Created)
+  - `edge-ai/inference/stream_manager.py` (Updated)
+  - `edge-ai/inference/onnx_detector.py` (Created)
+  - `edge-ai/models/road-defects/*` (Created)
+  - `edge-ai/models/infrastructure/*` (Created)
+  - `edge-ai/models/vigilant-alpr/*` (Created)
+  - `edge-ai/gps/reader.py` (Updated)
+  - `edge-ai/gps/sample_route.nmea` (Created)
+  - `edge-ai/event-generator/rules.py` (Updated)
+  - `edge-ai/tracking/tracker.py` (Updated)
+  - `edge-ai/storage/sync_worker.py` (Updated)
+  - `edge-ai/tests/test_main_pipeline.py` (Created)
+  - `tests/integration/test_e2e_pipeline.py` (Updated)
+- **Tests Actually Executed & Results**:
+  - `python -m unittest discover -s edge-ai/tests -v` -> 88 tests executed, 88 PASSED (0 failures, 0 errors, 0.192s).
+  - `python -m unittest discover -s tests/integration -v` -> 4 tests executed, 4 PASSED (0 failures, 0 errors, 0.435s).
+  - `python -m unittest discover -s backend/tests -v` -> 13 tests executed, 13 PASSED (0 failures, 0 errors, 0.505s).
+- **Handoffs Created / Updated**:
+  - `HO-005` (COMPLETED — Edge AI Smartphone Camera & GPS Ingestion Pipeline)
+- **Commit Reference**: Pending (branch `testing`)
+
+---
+
 ### [2026-11-25] Orchestra / Tech Lead — Frontend Bug Audit, GIS Map Split Analysis (`HO-004`) & Backend CRUD Extension
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:
