@@ -99,7 +99,7 @@ export function RoadConditionsPage() {
                 ev.source?.module === 'road_defect' || ev.source?.module === 'infrastructure'
               )
               .map((ev: any, idx: number) => ({
-                id: `E-${String(ev.event_id).slice(0, 4).toUpperCase() || 1000 + idx}`,
+                id: `E-${1001 + idx}`,
                 type:
                   ev.event_type === 'road.pothole.detected'
                     ? 'Pothole'
@@ -159,7 +159,7 @@ export function RoadConditionsPage() {
       { key: 'Pothole', label: 'Pothole', color: 'var(--color-accent)' },
       { key: 'Crack', label: 'Crack', color: 'var(--color-accent-2)' },
       { key: 'Waterlogging', label: 'Waterlogging', color: 'var(--color-error)' },
-      { key: 'Signboards', label: 'Sign Missing', color: 'var(--color-ink)' },
+      { key: 'Signboards', label: 'Sign Missing', color: 'var(--color-ink-2)' },
       { key: 'Zebra Crossing', label: 'Zebra Crossing', color: 'var(--color-success)' },
       { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: 'var(--color-muted)' },
     ]

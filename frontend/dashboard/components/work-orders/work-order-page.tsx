@@ -36,23 +36,20 @@ export function WorkOrderPage() {
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null)
   const [localStatusOverrides, setLocalStatusOverrides] = useState<Record<string, WorkOrderStatus>>({})
   const createdOrders = useSyncExternalStore(subscribeToWorkOrders, getCreatedWorkOrders, getServerWorkOrders)
-  const allOrders = useMemo(
-    () => {
-      const orderMap = new Map<string, WorkOrder>()
-      for (const order of workOrders) {
-        orderMap.set(order.id, order)
-      }
-      for (const order of createdOrders) {
-        orderMap.set(order.id, order)
-      }
-      return Array.from(orderMap.values()).map((order) =>
+  const allOrders = useMemo(() => {
+    const seenIds = new Set<string>()
+    const merged: WorkOrder[] = []
+    for (const order of [...createdOrders, ...workOrders]) {
+      if (seenIds.has(order.id)) continue
+      seenIds.add(order.id)
+      merged.push(
         localStatusOverrides[order.id]
           ? { ...order, status: localStatusOverrides[order.id] }
           : order
       )
-    },
-    [createdOrders, localStatusOverrides]
-  )
+    }
+    return merged
+  }, [createdOrders, localStatusOverrides])
 
   function handleStatusChange(orderId: string, nextStatus: WorkOrderStatus) {
     setLocalStatusOverrides((prev) => ({ ...prev, [orderId]: nextStatus }))

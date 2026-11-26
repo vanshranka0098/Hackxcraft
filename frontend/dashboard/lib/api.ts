@@ -436,7 +436,7 @@ export async function fetchDashboardAnalytics({
           value:
             (byType['infrastructure.signboard.damaged'] ?? 0) +
             (byType['infrastructure.signboard.possible_missing'] ?? 0),
-          color: 'var(--color-ink)',
+          color: 'var(--color-ink-2)',
         },
         {
           label: 'Others',
@@ -470,7 +470,7 @@ export async function fetchDashboardAnalytics({
     { label: 'Potholes', value: scale(432), color: 'var(--color-error)' },
     { label: 'Cracks', value: scale(261), color: 'var(--color-accent-2)' },
     { label: 'Waterlogging', value: scale(189), color: 'var(--color-accent)' },
-    { label: 'Missing Signboards', value: scale(145), color: 'var(--color-ink)' },
+    { label: 'Missing Signboards', value: scale(145), color: 'var(--color-ink-2)' },
     { label: 'Others', value: scale(128), color: 'var(--color-success)' },
   ]
 
