@@ -146,6 +146,62 @@ Every single page in `frontend/projectbroad/components/` currently contains hard
 
 ## 5. Session Activity Log (Frontend)
 
+### [2026-11-26 15:03 UTC] Auto-Log — Push to `vansh` by @vanshranka0098
+- **Commits**:
+  - `9403096 | vanshranka0098 | fix(frontend): remove MOCK DATA MODE badge from LeafletCityMap`
+  - `c5beaeb | dv-builder | feat(dx): add root npm run dev and scripts/dev.js to launch full stack in parallel`
+  - `e72cd39 | Kshitij | fix(frontend): resolve HO-004 P0/P1 work-order status, CSV export, dynamic summary, and image lag [skip ci]`
+  - `36708b2 | Kshitij | feat(frontend): wire HO-004 overview KPIs, actionable insights buttons, and traffic stats [skip ci]`
+  - `177b319 | Kshitij | fix(frontend): track frontend/dashboard/lib API and event-types files in git [skip ci]`
+  - `2d34c53 | Kshitij | feat(frontend): add distinct issue-type pointers and legend to LeafletCityMap [skip ci]`
+  - `9e7a929 | Kshitij | feat(frontend): rename projectbroad to dashboard, integrate Leaflet maps and dynamic charts [skip ci]`
+  - `2b330a3 | dv-builder | fix(frontend): configure turbopack root in projectbroad next.config.mjs`
+  - `56696f5 | dv-builder | feat(backend,frontend): add work-orders CRUD, fleet bus CRUD, road health score, persisted reports, and connect projectbroad UI`
+  - `1c51c1e | dv-builder | feat(backend): implement central FastAPI backend, outbox sync worker, golden fixtures, and e2e integration tests`
+- **Frontend Files Changed**:
+  - `A	frontend/README.md`
+  - `A	frontend/dashboard/AGENTS.md`
+  - `R100	frontend/projectbroad/app/fleet/page.tsx	frontend/dashboard/app/fleet/page.tsx`
+  - `R100	frontend/projectbroad/app/globals.css	frontend/dashboard/app/globals.css`
+  - `R100	frontend/projectbroad/app/layout.tsx	frontend/dashboard/app/layout.tsx`
+  - `R100	frontend/projectbroad/app/page.tsx	frontend/dashboard/app/page.tsx`
+  - `R100	frontend/projectbroad/app/reports/page.tsx	frontend/dashboard/app/reports/page.tsx`
+  - `R100	frontend/projectbroad/app/road-conditions/page.tsx	frontend/dashboard/app/road-conditions/page.tsx`
+  - `R100	frontend/projectbroad/app/traffic-congestion/page.tsx	frontend/dashboard/app/traffic-congestion/page.tsx`
+  - `R100	frontend/projectbroad/app/work-order/page.tsx	frontend/dashboard/app/work-order/page.tsx`
+  - `R100	frontend/projectbroad/components/app-sidebar.tsx	frontend/dashboard/components/app-sidebar.tsx`
+  - `A	frontend/dashboard/components/charts/DynamicCharts.tsx`
+  - `A	frontend/dashboard/components/dashboard.tsx`
+  - `R087	frontend/projectbroad/components/fleet/fleet-page.tsx	frontend/dashboard/components/fleet/fleet-page.tsx`
+  - `A	frontend/dashboard/components/maps/LeafletCityMap.tsx`
+  - `A	frontend/dashboard/components/maps/index.tsx`
+  - `R081	frontend/projectbroad/components/reports/reports-page.tsx	frontend/dashboard/components/reports/reports-page.tsx`
+  - `R100	frontend/projectbroad/components/reports/ward-five-report.tsx	frontend/dashboard/components/reports/ward-five-report.tsx`
+  - `R100	frontend/projectbroad/components/road-conditions/create-work-order-dialog.tsx	frontend/dashboard/components/road-conditions/create-work-order-dialog.tsx`
+  - `R063	frontend/projectbroad/components/road-conditions/road-conditions-page.tsx	frontend/dashboard/components/road-conditions/road-conditions-page.tsx`
+  - `R073	frontend/projectbroad/components/traffic-congestion/traffic-congestion-page.tsx	frontend/dashboard/components/traffic-congestion/traffic-congestion-page.tsx`
+  - `R081	frontend/projectbroad/components/work-orders/work-order-page.tsx	frontend/dashboard/components/work-orders/work-order-page.tsx`
+  - `A	frontend/dashboard/components/work-orders/work-order-store.ts`
+  - `A	frontend/dashboard/lib/api.ts`
+  - `A	frontend/dashboard/lib/event-types.ts`
+  - `R100	frontend/projectbroad/next-env.d.ts	frontend/dashboard/next-env.d.ts`
+  - `A	frontend/dashboard/next.config.mjs`
+  - `A	frontend/dashboard/package-lock.json`
+  - `R088	frontend/projectbroad/package.json	frontend/dashboard/package.json`
+  - `R099	frontend/projectbroad/pnpm-lock.yaml	frontend/dashboard/pnpm-lock.yaml`
+  - `R100	frontend/projectbroad/postcss.config.mjs	frontend/dashboard/postcss.config.mjs`
+  - `R100	frontend/projectbroad/public/icon-dark-32x32.png	frontend/dashboard/public/icon-dark-32x32.png`
+  - `R100	frontend/projectbroad/public/icon-light-32x32.png	frontend/dashboard/public/icon-light-32x32.png`
+  - `R100	frontend/projectbroad/public/icon.svg	frontend/dashboard/public/icon.svg`
+  - `A	frontend/dashboard/public/images/road-pothole.png`
+  - `R100	frontend/projectbroad/tsconfig.json	frontend/dashboard/tsconfig.json`
+  - `D	frontend/projectbroad/components/dashboard.tsx`
+  - `D	frontend/projectbroad/components/work-orders/work-order-store.ts`
+  - `D	frontend/projectbroad/next.config.mjs`
+  - `D	frontend/projectbroad/public/images/road-pothole.png`
+  - `M	frontend/src/services/api.ts`
+
+
 ### [2026-11-26] Dashboard Engineer — `HO-004` P0/P1 Remediation
 - **Action**:
   - `work-order-store.ts` & `work-order-page.tsx`: Added `updateWorkOrderStatus()` (`PATCH /api/v1/work-orders/{id}`) and interactive status `<select>` (`Pending`, `Delayed`, `Completed`) in the Work Orders table.
