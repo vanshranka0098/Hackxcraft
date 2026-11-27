@@ -463,8 +463,8 @@ class GPSConfig:
     loop: bool = True
     serial_port: Optional[str] = None
     baudrate: int = 9600
-    latitude: float = 21.1702
-    longitude: float = 72.8311
+    latitude: float = 23.2266
+    longitude: float = 72.6336
     speed_kmh: float = 28.0
     fallback_to_simulated: bool = True
     reader_instance: Optional[BaseGPSReader] = None
