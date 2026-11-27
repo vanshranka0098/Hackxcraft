@@ -15,9 +15,11 @@ via any of DroidCam's 3 connection modes:
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import subprocess
 import urllib.request
+from pathlib import Path
 from typing import Optional, Union
 
 logger = logging.getLogger(__name__)
@@ -57,12 +59,34 @@ def normalize_droidcam_source(target: str) -> Union[int, str]:
     return f"http://{cleaned}:{DEFAULT_DROIDCAM_PORT}/video"
 
 
+def _find_adb_binary() -> Optional[str]:
+    """Locate `adb` in PATH or common Windows DroidCam / Android SDK directories."""
+    adb_bin = shutil.which("adb")
+    if adb_bin:
+        return adb_bin
+
+    candidates = [
+        Path(r"D:\System file\Client\data\obs-plugins\droidcam-obs\adb\adb.exe"),
+        Path(r"C:\Program Files (x86)\DroidCam\adb\adb.exe"),
+        Path(r"C:\Program Files\DroidCam\adb\adb.exe"),
+        Path(r"C:\Program Files\DroidCam\data\obs-plugins\droidcam-obs\adb\adb.exe"),
+    ]
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(Path(local_app_data) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
 def setup_adb_usb_forward(port: int = DEFAULT_DROIDCAM_PORT) -> bool:
     """
     If `adb` is installed on the host, forward `tcp:<port>` over the USB cable
     to the Android phone's DroidCam server (`tcp:<port>`).
     """
-    adb_bin = shutil.which("adb")
+    adb_bin = _find_adb_binary()
     if not adb_bin:
         logger.info(
             "ADB binary not found in PATH; if using DroidCam over USB without the Windows client, "

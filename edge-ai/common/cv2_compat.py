@@ -16,6 +16,10 @@ from __future__ import annotations
 import io
 import json
 import logging
+import re
+import shutil
+import subprocess
+import threading
 import urllib.request
 from pathlib import Path
 from typing import Any, List, Optional, Tuple, Union
@@ -107,7 +111,22 @@ class DroidCamMJPEGCapture:
                 self.url,
                 headers={"User-Agent": "MargDarshak-EdgeAI/1.0"},
             )
-            self._resp = urllib.request.urlopen(req, timeout=self.timeout)
+            resp = urllib.request.urlopen(req, timeout=self.timeout)
+            ctype = str(resp.headers.get("Content-Type", "")).lower()
+            if "text/html" in ctype:
+                logger.info(
+                    "DroidCam HTTP endpoint %s returned HTML (DroidCam is Busy / desktop client active); "
+                    "will fall back to DirectShow virtual camera if available.",
+                    self.url,
+                )
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                self._resp = None
+                self._opened = False
+                return
+            self._resp = resp
             self._opened = True
             logger.info("Connected to live DroidCam MJPEG stream at %s", self.url)
         except Exception as exc:
@@ -307,11 +326,200 @@ class _FallbackVideoCapture:
             self._mjpeg_stream.release()
 
 
+def list_dshow_video_devices() -> List[str]:
+    """Return available Windows DirectShow video input device names via ffmpeg."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return []
+    try:
+        proc = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            capture_output=True,
+            text=True,
+            timeout=4.0,
+            check=False,
+        )
+        output = (proc.stderr or "") + "\n" + (proc.stdout or "")
+        devices: List[str] = []
+        for line in output.splitlines():
+            if "(video)" in line:
+                m = re.search(r'"([^"]+)"\s+\(video\)', line)
+                if m:
+                    devices.append(m.group(1))
+        return devices
+    except Exception as exc:
+        logger.debug("Failed to list DirectShow devices via ffmpeg: %s", exc)
+        return []
+
+
+class FFmpegDirectShowCapture:
+    """
+    Zero-OpenCV Windows DirectShow webcam & DroidCam Virtual Camera reader powered by FFmpeg.
+    Supports 'DroidCam Video', 'Integrated Webcam', or integer camera indices (0, 1).
+    """
+
+    def __init__(self, source: Union[int, str], fps: int = 15) -> None:
+        self.source = source
+        self.fps = fps
+        self.device_name: Optional[str] = None
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._buffer = bytearray()
+        self._first_frame: Optional[np.ndarray] = None
+        self._width: int = 0
+        self._height: int = 0
+        self._opened = False
+        self._lock = threading.Lock()
+        self._open_device()
+
+    def _resolve_device_name(self) -> Optional[str]:
+        devices = list_dshow_video_devices()
+        if isinstance(self.source, str):
+            cleaned = self.source.strip()
+            if cleaned.lower().startswith("video="):
+                cleaned = cleaned[6:].strip()
+            for d in devices:
+                if d.lower() == cleaned.lower():
+                    return d
+            for d in devices:
+                if cleaned.lower() in d.lower():
+                    return d
+            return cleaned if cleaned else None
+
+        if isinstance(self.source, int):
+            if 0 <= self.source < len(devices):
+                return devices[self.source]
+            return None
+        return None
+
+    def _open_device(self) -> None:
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if not ffmpeg_bin:
+            return
+        dev_name = self._resolve_device_name()
+        if not dev_name:
+            return
+        self.device_name = dev_name
+        try:
+            self._proc = subprocess.Popen(
+                [
+                    ffmpeg_bin,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "dshow",
+                    "-i",
+                    f"video={dev_name}",
+                    "-r",
+                    str(self.fps),
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "mjpeg",
+                    "-q:v",
+                    "5",
+                    "-",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                bufsize=0,
+            )
+            frame = self._read_next_jpeg_frame()
+            if frame is not None:
+                self._first_frame = frame
+                self._height, self._width = int(frame.shape[0]), int(frame.shape[1])
+                self._opened = True
+                logger.info(
+                    "Connected to DirectShow camera '%s' (%dx%d)",
+                    dev_name,
+                    self._width,
+                    self._height,
+                )
+            else:
+                self.release()
+        except Exception as exc:
+            logger.warning("Failed to open DirectShow device '%s': %s", dev_name, exc)
+            self.release()
+
+    def _read_next_jpeg_frame(self) -> Optional[np.ndarray]:
+        if self._proc is None or self._proc.stdout is None:
+            return None
+        max_bytes = 4 * 1024 * 1024
+        while len(self._buffer) < max_bytes:
+            soi = self._buffer.find(b"\xff\xd8")
+            if soi != -1:
+                eoi = self._buffer.find(b"\xff\xd9", soi + 2)
+                if eoi != -1:
+                    jpg_data = bytes(self._buffer[soi : eoi + 2])
+                    del self._buffer[: eoi + 2]
+                    frame = _jpeg_bytes_to_bgr(jpg_data)
+                    if frame is not None:
+                        return frame
+                    continue
+            try:
+                chunk = self._proc.stdout.read(8192)
+            except Exception:
+                return None
+            if not chunk:
+                return None
+            self._buffer.extend(chunk)
+        self._buffer.clear()
+        return None
+
+    def isOpened(self) -> bool:
+        return self._opened and self._proc is not None
+
+    def get(self, prop_id: int) -> float:
+        if prop_id == CAP_PROP_FPS:
+            return float(self.fps)
+        if prop_id == CAP_PROP_FRAME_WIDTH:
+            return float(self._width)
+        if prop_id == CAP_PROP_FRAME_HEIGHT:
+            return float(self._height)
+        return 0.0
+
+    def read(self) -> Tuple[bool, Optional[np.ndarray]]:
+        with self._lock:
+            if not self.isOpened():
+                return False, None
+            if self._first_frame is not None:
+                f = self._first_frame
+                self._first_frame = None
+                return True, f
+            frame = self._read_next_jpeg_frame()
+            if frame is None:
+                self.release()
+                return False, None
+            return True, frame
+
+    def release(self) -> None:
+        self._opened = False
+        proc = self._proc
+        self._proc = None
+        if proc is not None:
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except Exception:
+                pass
+            try:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+
 def VideoCapture(source: Union[int, str, Path]) -> Any:
     """
     Open a video capture stream.
-    For HTTP MJPEG URLs (DroidCam `http://<ip>:4747/video`), uses `DroidCamMJPEGCapture`
-    directly or as an automatic fallback if native OpenCV fails to open the URL.
+    - For HTTP MJPEG URLs (DroidCam `http://<ip>:4747/video`), uses `DroidCamMJPEGCapture`
+      and automatically falls back to `FFmpegDirectShowCapture('DroidCam Video')` if the
+      DroidCam desktop client is holding the USB ADB stream.
+    - For integer camera indices (0, 1) when native OpenCV is absent, opens DirectShow
+      cameras via `FFmpegDirectShowCapture`.
     """
     if isinstance(source, str) and (
         source.startswith("http://") or source.startswith("https://")
@@ -322,10 +530,29 @@ def VideoCapture(source: Union[int, str, Path]) -> Any:
                 return cap
             if cap is not None:
                 cap.release()
-        return DroidCamMJPEGCapture(source)
+        mjpeg_cap = DroidCamMJPEGCapture(source)
+        if mjpeg_cap.isOpened():
+            return mjpeg_cap
+        if "127.0.0.1" in source or "localhost" in source:
+            dshow_cap = FFmpegDirectShowCapture("DroidCam Video")
+            if dshow_cap.isOpened():
+                logger.info(
+                    "Using active DroidCam Client DirectShow virtual camera ('DroidCam Video') for USB source."
+                )
+                return dshow_cap
+        return mjpeg_cap
 
     if HAS_NATIVE_CV2:
         return _real_cv2.VideoCapture(source)
+
+    if isinstance(source, int):
+        return FFmpegDirectShowCapture(source)
+    if isinstance(source, str) and (
+        source.lower().startswith("video=")
+        or "droidcam video" in source.lower()
+        or "webcam" in source.lower()
+    ):
+        return FFmpegDirectShowCapture(source)
     return _FallbackVideoCapture(source)
 
 

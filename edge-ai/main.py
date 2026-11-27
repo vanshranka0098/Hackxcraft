@@ -743,6 +743,8 @@ class EdgePipeline:
         self._parallel_runner: Optional[ParallelEdgeRunner] = None
 
         self._running: bool = False
+        self._stream_lock = threading.RLock()
+        self._step_lock = threading.RLock()
         self._owner_thread_id: Optional[int] = None
         self._last_outbox_monitor_refresh_mono: float = 0.0
         self._last_frame_time: float = time.time()
@@ -887,7 +889,7 @@ class EdgePipeline:
 
         try:
             if cleaned.lower() == "synthetic":
-                factory = make_synthetic_capture_factory(total_frames=10000)
+                factory = make_synthetic_capture_factory(total_frames=1_000_000)
                 actual_source: Any = 0
             else:
                 resolved = normalize_droidcam_source(cleaned)
@@ -896,13 +898,7 @@ class EdgePipeline:
 
             cam_id = self.config.cameras[0].camera_id if self.config.cameras else "CAM-FRONT"
 
-            old_stream = self._streams.get(cam_id)
-            if old_stream is not None:
-                try:
-                    old_stream.release()
-                except Exception:
-                    pass
-
+            # Open and verify the new stream BEFORE releasing or swapping the active stream
             new_stream = VideoStreamManager(
                 source=actual_source,
                 camera_id=cam_id,
@@ -910,7 +906,15 @@ class EdgePipeline:
             )
 
             if new_stream.open():
-                self._streams[cam_id] = new_stream
+                with self._stream_lock:
+                    old_stream = self._streams.get(cam_id)
+                    self._streams[cam_id] = new_stream
+                if old_stream is not None and old_stream is not new_stream:
+                    try:
+                        old_stream.release()
+                    except Exception:
+                        pass
+
                 if self.admin_server is not None:
                     with self.admin_server.state._lock:
                         self.admin_server.state.camera_source = str(cleaned)
@@ -923,7 +927,7 @@ class EdgePipeline:
                         ):
                             self.admin_server.state.connection_mode = "Wireless (Wi-Fi/HTTP Stream)"
                         elif "usb" in src_str or "127.0.0.1" in src_str:
-                            self.admin_server.state.connection_mode = "USB Cable (ADB Port Forward)"
+                            self.admin_server.state.connection_mode = "USB Cable (DroidCam USB / Virtual Cam)"
                         elif src_str.isdigit():
                             self.admin_server.state.connection_mode = f"Local Webcam (Index {src_str})"
                         else:
@@ -931,14 +935,15 @@ class EdgePipeline:
                 logger.info("Switched live camera '%s' to: %s", cam_id, cleaned)
                 return True, f"Successfully connected to {cleaned}"
 
-            if cam_id not in self._streams or not self._streams[cam_id].is_open:
-                synth_stream = VideoStreamManager(
-                    source=0,
-                    camera_id=cam_id,
-                    capture_factory=make_synthetic_capture_factory(total_frames=10000),
-                )
-                synth_stream.open()
-                self._streams[cam_id] = synth_stream
+            with self._stream_lock:
+                if cam_id not in self._streams or not self._streams[cam_id].is_open:
+                    synth_stream = VideoStreamManager(
+                        source=0,
+                        camera_id=cam_id,
+                        capture_factory=make_synthetic_capture_factory(total_frames=1_000_000),
+                    )
+                    synth_stream.open()
+                    self._streams[cam_id] = synth_stream
             return False, f"Could not connect to camera source '{cleaned}'"
         except Exception as exc:
             logger.error("Camera switch exception: %s", exc)
@@ -1672,73 +1677,76 @@ class EdgePipeline:
         Returns:
             Number of frames processed in this cycle.
         """
-        if not self._running:
-            return 0
+        with self._step_lock:
+            if not self._running:
+                return 0
 
-        location = self._read_gps_location()
-        processed_in_cycle = 0
-        max_per_cam = self.config.max_frames_per_camera
+            location = self._read_gps_location()
+            processed_in_cycle = 0
+            max_per_cam = self.config.max_frames_per_camera
 
-        for cam_id in list(self._streams.keys()):
-            if (
-                max_per_cam is not None
-                and per_cam_counts is not None
-                and per_cam_counts.get(cam_id, 0) >= max_per_cam
-            ):
-                continue
+            with self._stream_lock:
+                stream_items = list(self._streams.items())
 
-            stream = self._streams[cam_id]
-            if not stream.is_open:
-                continue
-            try:
-                frame = stream.read_frame()
-            except Exception as exc:
-                self.stats.camera_errors += 1
-                logger.warning("Stream read failed on '%s': %s", cam_id, exc)
+            for cam_id, stream in stream_items:
+                if (
+                    max_per_cam is not None
+                    and per_cam_counts is not None
+                    and per_cam_counts.get(cam_id, 0) >= max_per_cam
+                ):
+                    continue
+
+                if not stream.is_open:
+                    continue
+                try:
+                    frame = stream.read_frame()
+                except Exception as exc:
+                    self.stats.camera_errors += 1
+                    logger.warning("Stream read failed on '%s': %s", cam_id, exc)
+                    if self._monitor is not None:
+                        self._monitor.record_camera_failure(
+                            cam_id,
+                            connected=False,
+                            reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                        )
+                    stream.release()
+                    continue
+
+                if frame is None:
+                    if self._monitor is not None:
+                        self._monitor.record_camera_failure(
+                            cam_id,
+                            connected=False,
+                            reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                        )
+                    stream.release()
+                    continue
+
                 if self._monitor is not None:
-                    self._monitor.record_camera_failure(
-                        cam_id,
-                        connected=False,
+                    self._monitor.record_camera_frame(
+                        camera_id=cam_id,
+                        frame_timestamp=frame.iso_timestamp,
+                        frame_skip=stream.frame_skip,
+                        resolution=stream.resolution,
                         reconnect_attempts=getattr(stream, "reconnect_attempts", None),
                     )
-                stream.release()
-                continue
 
-            if frame is None:
-                if self._monitor is not None:
-                    self._monitor.record_camera_failure(
-                        cam_id,
-                        connected=False,
-                        reconnect_attempts=getattr(stream, "reconnect_attempts", None),
-                    )
-                stream.release()
-                continue
+                self.stats.frames_processed += 1
+                if per_cam_counts is not None:
+                    per_cam_counts[cam_id] = per_cam_counts.get(cam_id, 0) + 1
+                self._process_frame(frame, location=location, count_frame_stat=False)
+                processed_in_cycle += 1
 
+            self.stats.cycles += 1
             if self._monitor is not None:
-                self._monitor.record_camera_frame(
-                    camera_id=cam_id,
-                    frame_timestamp=frame.iso_timestamp,
-                    frame_skip=stream.frame_skip,
-                    resolution=stream.resolution,
-                    reconnect_attempts=getattr(stream, "reconnect_attempts", None),
+                refresh_interval = (
+                    self._monitor.config.outbox_refresh_interval_seconds
+                    if hasattr(self._monitor, "config")
+                    else 5.0
                 )
-
-            self.stats.frames_processed += 1
-            if per_cam_counts is not None:
-                per_cam_counts[cam_id] = per_cam_counts.get(cam_id, 0) + 1
-            self._process_frame(frame, location=location, count_frame_stat=False)
-            processed_in_cycle += 1
-
-        self.stats.cycles += 1
-        if self._monitor is not None:
-            refresh_interval = (
-                self._monitor.config.outbox_refresh_interval_seconds
-                if hasattr(self._monitor, "config")
-                else 5.0
-            )
-            if (time.monotonic() - self._last_outbox_monitor_refresh_mono) >= refresh_interval:
-                self._refresh_outbox_monitor_snapshot()
-        return processed_in_cycle
+                if (time.monotonic() - self._last_outbox_monitor_refresh_mono) >= refresh_interval:
+                    self._refresh_outbox_monitor_snapshot()
+            return processed_in_cycle
 
     def run(self, max_cycles: Optional[int] = None) -> PipelineStats:
         """
@@ -1759,11 +1767,19 @@ class EdgePipeline:
                     self.stats.heartbeats_sent += 1
 
             per_cam_counts: Dict[str, int] = {cid: 0 for cid in self._streams.keys()}
+            keep_admin_alive = (
+                self.admin_server is not None
+                and limit is None
+                and self.config.max_frames_per_camera is None
+            )
             while self._running:
                 if limit is not None and self.stats.cycles >= limit:
                     break
                 processed = self.step(per_cam_counts=per_cam_counts)
                 if processed == 0:
+                    if keep_admin_alive:
+                        time.sleep(0.05)
+                        continue
                     break
         finally:
             self.stop()
@@ -1776,91 +1792,92 @@ class EdgePipeline:
         """
         was_running = self._running
         self._running = False
+        with self._step_lock, self._stream_lock:
 
-        if self.admin_server is not None:
-            try:
-                self.admin_server.stop()
-            except Exception as exc:
-                logger.debug("Error stopping Admin server: %s", exc)
+            if self.admin_server is not None:
+                try:
+                    self.admin_server.stop()
+                except Exception as exc:
+                    logger.debug("Error stopping Admin server: %s", exc)
 
-        if self._outbox_sync_worker is not None and self._outbox is not None:
-            try:
-                res = self._outbox_sync_worker.sync_once()
-                self.stats.events_synced += res.acknowledged
-                self.stats.events_retried += res.retried
-                self.stats.events_dead_lettered += res.dead_lettered
-            except Exception as exc:
-                logger.debug("Final OutboxSyncWorker drain skipped: %s", exc)
-            self._outbox_sync_worker = None
+            if self._outbox_sync_worker is not None and self._outbox is not None:
+                try:
+                    res = self._outbox_sync_worker.sync_once()
+                    self.stats.events_synced += res.acknowledged
+                    self.stats.events_retried += res.retried
+                    self.stats.events_dead_lettered += res.dead_lettered
+                except Exception as exc:
+                    logger.debug("Final OutboxSyncWorker drain skipped: %s", exc)
+                self._outbox_sync_worker = None
 
-        if self._monitor is not None:
-            try:
-                self._monitor.stop_periodic_reporting()
-            except Exception as exc:
-                logger.debug("Error stopping health monitor: %s", exc)
+            if self._monitor is not None:
+                try:
+                    self._monitor.stop_periodic_reporting()
+                except Exception as exc:
+                    logger.debug("Error stopping health monitor: %s", exc)
 
-        if self._sync_worker is not None:
-            try:
-                self._sync_worker.stop()
-            except Exception as exc:
-                logger.debug("Error stopping SyncWorker: %s", exc)
-            self._sync_worker = None
+            if self._sync_worker is not None:
+                try:
+                    self._sync_worker.stop()
+                except Exception as exc:
+                    logger.debug("Error stopping SyncWorker: %s", exc)
+                self._sync_worker = None
 
-        if self._parallel_runner is not None:
-            try:
-                self._parallel_runner.stop()
-            except Exception as exc:
-                logger.debug("Error stopping ParallelEdgeRunner: %s", exc)
-            self._parallel_runner = None
+            if self._parallel_runner is not None:
+                try:
+                    self._parallel_runner.stop()
+                except Exception as exc:
+                    logger.debug("Error stopping ParallelEdgeRunner: %s", exc)
+                self._parallel_runner = None
 
-        if self.config.display:
-            try:
-                cv2.destroyAllWindows()
-            except Exception:
-                pass
+            if self.config.display:
+                try:
+                    cv2.destroyAllWindows()
+                except Exception:
+                    pass
 
-        for stream in self._streams.values():
-            try:
-                stream.release()
-            except Exception as exc:
-                logger.debug("Error releasing stream: %s", exc)
-        self._streams.clear()
+            for stream in list(self._streams.values()):
+                try:
+                    stream.release()
+                except Exception as exc:
+                    logger.debug("Error releasing stream: %s", exc)
+            self._streams.clear()
 
-        for detector in self._detectors.values():
-            try:
-                detector.unload()
-            except Exception as exc:
-                logger.debug("Error unloading detector: %s", exc)
-        self._detectors.clear()
-        self._latest_detections.clear()
+            for detector in list(self._detectors.values()):
+                try:
+                    detector.unload()
+                except Exception as exc:
+                    logger.debug("Error unloading detector: %s", exc)
+            self._detectors.clear()
+            self._latest_detections.clear()
 
-        if self._gps_reader is not None:
-            try:
-                self._gps_reader.close()
-            except Exception as exc:
-                logger.debug("Error closing GPS reader: %s", exc)
-            self._gps_reader = None
+            if self._gps_reader is not None:
+                try:
+                    self._gps_reader.close()
+                except Exception as exc:
+                    logger.debug("Error closing GPS reader: %s", exc)
+                self._gps_reader = None
 
-        if self._frame_buffer is not None:
-            self._frame_buffer.clear()
+            if self._frame_buffer is not None:
+                self._frame_buffer.clear()
 
-        if self._trigger_controller is not None:
-            self._trigger_controller.clear_crops()
+            if self._trigger_controller is not None:
+                self._trigger_controller.clear_crops()
 
-        if self._outbox is not None:
-            try:
-                self._outbox.close()
-            except Exception as exc:
-                logger.debug("Error closing outbox: %s", exc)
-            self._outbox = None
+            if self._outbox is not None:
+                try:
+                    self._outbox.close()
+                except Exception as exc:
+                    logger.debug("Error closing outbox: %s", exc)
+                self._outbox = None
 
-        if was_running:
-            logger.info(
-                "EdgePipeline stopped (cycles=%d, frames=%d, events=%d)",
-                self.stats.cycles,
-                self.stats.frames_processed,
-                self.stats.events_enqueued,
-            )
+            if was_running:
+                logger.info(
+                    "EdgePipeline stopped (cycles=%d, frames=%d, events=%d)",
+                    self.stats.cycles,
+                    self.stats.frames_processed,
+                    self.stats.events_enqueued,
+                )
 
     def __enter__(self) -> EdgePipeline:
         self.start()
@@ -2116,7 +2133,7 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
             raise ValueError("--camera-source cannot be empty")
         if raw_src.lower() == "synthetic":
             source = 0
-            total = getattr(args, "max_frames", None) or (10000 if getattr(args, "admin", False) else 30)
+            total = getattr(args, "max_frames", None) or (1_000_000 if getattr(args, "admin", False) else 30)
             capture_factory = make_synthetic_capture_factory(total_frames=total)
         elif raw_src.isdigit():
             source = int(raw_src)
