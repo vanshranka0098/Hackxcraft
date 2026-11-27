@@ -5,18 +5,16 @@ import { motion, useReducedMotion } from 'motion/react'
 import {
   Bell,
   Bus,
-  CalendarDays,
   ChartNoAxesColumn,
-  ChevronDown,
   Cpu,
   HardDrive,
   Pencil,
-  Search,
   Trash2,
   Video,
   X,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -141,10 +139,7 @@ export function FleetPage() {
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Fleet" />
       <section className="dashboard-main fleet-main">
-        <header className="topbar fleet-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><Input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <Button variant="outline" className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026 10:42 AM</span><ChevronDown aria-hidden="true" /></Button>
-        </header>
+        <DashboardTopbar className="fleet-topbar" />
 
         <div className="fleet-content">
           <nav className="fleet-tabs" aria-label="Fleet management sections" data-scroll-stage>

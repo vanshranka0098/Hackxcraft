@@ -2,8 +2,9 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { CalendarDays, ChevronDown, Eye, FileChartColumn, Filter, Search, X } from 'lucide-react'
+import { Eye, FileChartColumn, Filter, Search, X } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useScrollSequence } from '@/components/ui/scroll-sequence'
@@ -72,10 +73,7 @@ export function WorkOrderPage() {
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Work Order" />
       <section className="dashboard-main work-orders-main">
-        <header className="topbar work-orders-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><Input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <Button variant="outline" className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026 10:42 AM</span><ChevronDown aria-hidden="true" /></Button>
-        </header>
+        <DashboardTopbar className="work-orders-topbar" />
         <section className="work-orders-panel" aria-labelledby="work-orders-title" data-scroll-stage>
           <h1 id="work-orders-title" className="work-orders-title"><FileChartColumn aria-hidden="true" />Work Order Status</h1>
           <div className="work-orders-controls">

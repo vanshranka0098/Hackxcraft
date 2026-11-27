@@ -7,13 +7,11 @@ import {
   ArrowUp,
   CalendarDays,
   CarFront,
-  ChevronDown,
-  Layers,
   MapPin,
-  Search,
   Zap,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { DynamicCongestionLineChart } from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
 import { Button } from '@/components/ui/button'
@@ -35,14 +33,6 @@ const corridors = [
   { id: '5.', road: 'M.G. Road, A-09', time: 12, severity: 'Low' },
 ]
 
-const layers = [
-  { id: 'heatmap', label: 'Traffic Heatmap', color: 'var(--color-accent-2)' },
-  { id: 'congestion', label: 'Congestion (Roads)', color: 'var(--color-ink)' },
-  { id: 'density', label: 'Vehicle Density', color: 'var(--color-success)' },
-  { id: 'buses', label: 'Bus Locations', color: 'var(--color-accent)' },
-] as const
-
-type LayerKey = (typeof layers)[number]['id']
 type TrafficFilters = { dateRange: string; timePeriod: string; zone: string; route: string }
 
 const initialFilters: TrafficFilters = {
@@ -60,7 +50,6 @@ export function TrafficCongestionPage() {
   const [city, setCity] = useState('Ahmedabad')
   const [filters, setFilters] = useState<TrafficFilters>(initialFilters)
   const [appliedFilters, setAppliedFilters] = useState<TrafficFilters>(initialFilters)
-  const [layersEnabled, setLayersEnabled] = useState<Record<LayerKey, boolean>>({ heatmap: true, congestion: true, density: true, buses: true })
   const [chartPeriod, setChartPeriod] = useState('Today')
   const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
   const [trafficOverview, setTrafficOverview] = useState<TrafficOverview | null>(null)
@@ -96,18 +85,11 @@ export function TrafficCongestionPage() {
     setFilters((current) => ({ ...current, [key]: value }))
   }
 
-  function toggleLayer(key: LayerKey) {
-    setLayersEnabled((current) => ({ ...current, [key]: !current[key] }))
-  }
-
   return (
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Traffic & Congestion" />
       <section className="dashboard-main traffic-main">
-        <header className="topbar traffic-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><Input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <Button variant="outline" className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026 10:42 AM</span><ChevronDown aria-hidden="true" /></Button>
-        </header>
+        <DashboardTopbar city={city} onCityChange={setCity} className="traffic-topbar" />
 
         <div className="traffic-content">
           <section className="traffic-top-grid" data-scroll-stage>
@@ -131,43 +113,14 @@ export function TrafficCongestionPage() {
                     </select>
                   </div>
                 </header>
-                <div className={`traffic-map-wrap ${layersEnabled.heatmap ? 'has-heatmap' : ''} ${layersEnabled.congestion ? '' : 'hide-traffic-congestion'} ${layersEnabled.density ? '' : 'hide-traffic-density'} ${layersEnabled.buses ? '' : 'hide-traffic-buses'}`}>
+                <div className="traffic-map-wrap">
                   <CityMap
                     city={city}
                     compact
                     traffic
-                    showBuses={layersEnabled.buses}
-                    showEvents={
-                      layersEnabled.heatmap ||
-                      layersEnabled.congestion ||
-                      layersEnabled.density
-                    }
+                    showBuses
+                    showEvents
                   />
-                  <div className="traffic-map-callout">
-                    <div className="callout-thumbnail"><CarFront aria-hidden="true" /></div>
-                    <div>
-                      <strong>Traffic Congestion</strong>
-                      <span>Location: MG Road, near L.K. College, Ahmedabad</span>
-                      <span>Congestion Level: <b>High</b></span>
-                      <span>Avg. Speed: <b>12 km/h</b></span>
-                      <small>Last Updated: Apr 25, 2026 12:45 PM</small>
-                      <div className="callout-actions">
-                        <Button variant="outline" size="xs" type="button" onClick={() => setNotice('Showing live details for the selected traffic segment.')}>View Details</Button>
-                        <Button variant="outline" size="xs" type="button" onClick={() => setNotice('Live congestion status is up to date.')}>Locate Track Status</Button>
-                      </div>
-                    </div>
-                  </div>
-                  <fieldset className="map-layer-controls">
-                    <legend><Layers aria-hidden="true" /> Map Layers</legend>
-                    {layers.map(({ id, label, color }) => (
-                      <label key={id}>
-                        <input type="checkbox" checked={layersEnabled[id]} onChange={() => toggleLayer(id)} />
-                        <span>{label}</span>
-                        <i style={{ backgroundColor: color }} />
-                      </label>
-                    ))}
-                  </fieldset>
-                  {layersEnabled.heatmap && <div className="heatmap-scale"><span>Traffic Congestion</span><div /><footer><span>Low</span><span>Moderate</span><span>High</span></footer></div>}
                 </div>
               </article>
             </div>

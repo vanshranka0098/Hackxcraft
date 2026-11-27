@@ -6,8 +6,6 @@ import { motion, useReducedMotion } from 'motion/react'
 import { CreateWorkOrderDialog } from '@/components/road-conditions/create-work-order-dialog'
 import { addWorkOrder, type WorkOrderDraft } from '@/components/work-orders/work-order-store'
 import {
-  CalendarDays,
-  ChevronDown,
   CircleAlert,
   Droplets,
   Filter,
@@ -19,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import {
   DynamicDefectDonutChart,
   type DonutSlice,
@@ -207,10 +206,7 @@ export function RoadConditionsPage() {
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Road Conditions" />
       <section className="dashboard-main road-main">
-        <header className="topbar road-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><Input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <Button variant="outline" className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026 10:42 AM</span><ChevronDown aria-hidden="true" /></Button>
-        </header>
+        <DashboardTopbar city={city} onCityChange={setCity} className="road-topbar" />
         <div className="road-content">
           <section className="road-filter-row" aria-label="Road condition filters" data-scroll-stage>
             {filterOptions.map(({ key, label, options }) => (

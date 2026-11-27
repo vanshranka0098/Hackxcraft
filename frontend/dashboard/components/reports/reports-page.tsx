@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   CalendarDays,
   CarFront,
-  ChevronDown,
   Download,
   Eye,
   FileChartColumn,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { WardFiveReport } from '@/components/reports/ward-five-report'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -161,10 +161,7 @@ export function ReportsPage() {
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Reports" />
       <section className="dashboard-main reports-main">
-        <header className="topbar reports-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><Input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <Button variant="outline" className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026 10:42 AM</span><ChevronDown aria-hidden="true" /></Button>
-        </header>
+        <DashboardTopbar className="reports-topbar" />
 
         <div className="reports-content">
           <SpotlightPlate>

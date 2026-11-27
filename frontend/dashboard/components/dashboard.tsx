@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'motion/react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import {
   DynamicCongestionLineChart,
   DynamicDefectsBarChart,
 } from '@/components/charts/DynamicCharts'
 import { ProjectCityMap, type MapVariant } from '@/components/maps'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { SpotlightPlate } from '@/components/ui/spotlight-plate'
 import { useScrollSequence } from '@/components/ui/scroll-sequence'
 import {
@@ -22,15 +22,12 @@ import {
 } from '@/lib/api'
 import {
   AlertTriangle,
-  CalendarDays,
   CarFront,
   Check,
-  ChevronDown,
   ClipboardList,
   CloudOff,
   MapPin,
   Road,
-  Search,
   Settings2,
   ShieldAlert,
   TrafficCone,
@@ -158,17 +155,7 @@ export function Dashboard() {
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Dashboard" />
       <section className="dashboard-main">
-        <header className="topbar">
-          <label className="city-search">
-            <Search aria-hidden="true" />
-            <Input aria-label="Search city" value={city} onChange={(event) => setCity(event.target.value)} />
-          </label>
-          <Button variant="outline" type="button" className="date-filter">
-            <CalendarDays aria-hidden="true" />
-            <span>Apr 25, 2026 10:42 AM</span>
-            <ChevronDown aria-hidden="true" />
-          </Button>
-        </header>
+        <DashboardTopbar city={city} onCityChange={setCity} />
         <div className="dashboard-content">
           <SpotlightPlate>
             <section className="metrics-grid" aria-label="System summary" data-scroll-stage>

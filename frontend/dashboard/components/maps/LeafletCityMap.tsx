@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { fetchDevices, fetchEvents, IS_MOCK_MODE } from '@/lib/api'
+import { fetchDevices, fetchEvents } from '@/lib/api'
 import type {
   DeviceSummary,
   EventEnvelope,
@@ -42,14 +42,6 @@ interface IssuePointerStyle {
   toneClass: string
   label: string
 }
-
-const ISSUE_POINTER_LEGEND: { key: string; symbol: string; toneClass: string; label: string }[] = [
-  { key: 'pothole', symbol: '▲', toneClass: 'map-pin-defect', label: 'Road Defect' },
-  { key: 'waterlogging', symbol: 'W', toneClass: 'map-pin-water', label: 'Waterlogging' },
-  { key: 'infrastructure', symbol: 'I', toneClass: 'map-pin-infra', label: 'Infrastructure' },
-  { key: 'traffic', symbol: 'T', toneClass: 'map-pin-traffic', label: 'Traffic' },
-  { key: 'incident', symbol: '!', toneClass: 'map-pin-incident', label: 'Safety / Incident' },
-]
 
 function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
   if (eventType === 'road.waterlogging.detected') {
@@ -278,19 +270,6 @@ export function LeafletCityMap({
   return (
     <div className={`map-canvas ${compact ? 'road-map-canvas' : ''}`}>
       <div ref={containerRef} className="leaflet-host" />
-      {IS_MOCK_MODE && (
-        <span className="map-mock-badge">MOCK DATA MODE</span>
-      )}
-      <div className="map-pointer-legend">
-        {ISSUE_POINTER_LEGEND.map((item) => (
-          <span key={item.key} className="map-pointer-legend-item">
-            <span className={`map-pointer-glyph ${item.toneClass}`}>
-              {item.symbol}
-            </span>
-            {item.label}
-          </span>
-        ))}
-      </div>
     </div>
   )
 }
