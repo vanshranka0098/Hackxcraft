@@ -161,7 +161,7 @@ cd MargDarshak
 
 There is intentionally no fabricated `pip install` or `npm run` command here: those commands should be added after the actual package files and scripts exist.
 
-## Configuration
+## Configuration:
 
 Do not commit secrets. Use environment variables or a local, ignored `.env` file. Expected configuration categories include:
 
