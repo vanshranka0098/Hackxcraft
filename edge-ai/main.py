@@ -76,6 +76,14 @@ _infra_mod = _load_hyphenated_module(
     "margdarshak_infra_detector",
     _EDGE_AI_ROOT / "models" / "infrastructure" / "detector.py",
 )
+_waterlogging_mod = _load_hyphenated_module(
+    "margdarshak_waterlogging_detector",
+    _EDGE_AI_ROOT / "models" / "waterlogging" / "detector.py",
+)
+_waterlogging_cls_mod = _load_hyphenated_module(
+    "margdarshak_waterlogging_classifier",
+    _EDGE_AI_ROOT / "models" / "waterlogging" / "classifier.py",
+)
 
 from controller import BufferConfig, FrameRingBuffer, IncidentTriggerController
 from ocr import (
@@ -94,6 +102,16 @@ RoadDefectDetector = _road_mod.RoadDefectDetector
 ROAD_DEFECT_CLASS_MAP = _road_mod.ROAD_DEFECT_CLASS_MAP
 InfrastructureDetector = _infra_mod.InfrastructureDetector
 INFRASTRUCTURE_CLASS_MAP = _infra_mod.INFRASTRUCTURE_CLASS_MAP
+WaterloggingDetector = _waterlogging_mod.WaterloggingDetector
+WATERLOGGING_CLASS_MAP = _waterlogging_mod.WATERLOGGING_CLASS_MAP
+WaterloggingClassifierDetector = _waterlogging_cls_mod.WaterloggingClassifierDetector
+
+_parallel_mod = _load_hyphenated_module(
+    "margdarshak_parallel_runner",
+    _EDGE_AI_ROOT / "experiments" / "parallel-inference" / "parallel_runner.py",
+)
+ParallelEdgeRunner = _parallel_mod.ParallelEdgeRunner
+CombinedFrameOutput = _parallel_mod.CombinedFrameOutput
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +178,7 @@ class DetectorModuleConfig:
             raise ValueError(f"DetectorModuleConfig.iou_threshold must be in [0.0, 1.0], got {self.iou_threshold}")
         if self.imgsz <= 0:
             raise ValueError(f"DetectorModuleConfig.imgsz must be > 0, got {self.imgsz}")
-        if self.backend not in ("yolo", "onnx"):
+        if self.backend not in ("yolo", "onnx", "classifier"):
             raise ValueError(f"Unsupported backend '{self.backend}'")
         if not self.device or not self.device.strip():
             raise ValueError("DetectorModuleConfig.device cannot be empty")
@@ -251,6 +269,11 @@ class PipelineConfig:
     infrastructure: DetectorModuleConfig = field(
         default_factory=lambda: DetectorModuleConfig(enabled=True, conf_threshold=0.70)
     )
+    waterlogging: DetectorModuleConfig = field(
+        default_factory=lambda: DetectorModuleConfig(
+            enabled=False, conf_threshold=0.45, imgsz=960
+        )
+    )
     road_segmentation: RoadSegmentationModuleConfig = field(
         default_factory=RoadSegmentationModuleConfig
     )
@@ -261,6 +284,9 @@ class PipelineConfig:
     monitoring: MonitoringConfig = field(default_factory=MonitoringConfig)
     tracker_config: TrackerConfig = field(default_factory=TrackerConfig)
     max_cycles: Optional[int] = None
+    parallel_inference: bool = False
+    parallel_queue_maxsize: int = 8
+    parallel_backpressure: str = "drop_oldest"
 
     def __post_init__(self) -> None:
         if not self.device_id or not self.device_id.strip():
@@ -289,6 +315,8 @@ class PipelineStats:
     detector_errors: int = 0
     segmentation_errors: int = 0
     outbox_errors: int = 0
+    parallel_dropped_frames: int = 0
+    parallel_worker_failures: int = 0
 
 
 def collect_startup_diagnostics(config: PipelineConfig) -> Dict[str, Any]:
@@ -325,6 +353,7 @@ def collect_startup_diagnostics(config: PipelineConfig) -> Dict[str, Any]:
         ("traffic_safety", config.traffic_safety),
         ("road_defect", config.road_defect),
         ("infrastructure", config.infrastructure),
+        ("waterlogging", config.waterlogging),
     ):
         if not mod_cfg.enabled:
             continue
@@ -430,7 +459,20 @@ class EdgePipeline:
         self._event_builder = EventBuilder(
             device=DeviceInfo(device_id=config.device_id, bus_id=config.bus_id)
         )
-        self._rule_engine = rule_engine or EventRuleEngine(event_builder=self._event_builder)
+        if rule_engine is not None:
+            self._rule_engine = rule_engine
+        elif config.waterlogging.enabled:
+            synced_rules = dict(DEFAULT_CLASS_RULES)
+            synced_rules["waterlogging"] = _dc_replace(
+                synced_rules["waterlogging"],
+                min_confidence=config.waterlogging.conf_threshold,
+            )
+            self._rule_engine = EventRuleEngine(
+                event_builder=self._event_builder,
+                class_rules=synced_rules,
+            )
+        else:
+            self._rule_engine = EventRuleEngine(event_builder=self._event_builder)
 
         self._streams: Dict[str, VideoStreamManager] = {}
         self._detectors: Dict[str, BaseDetector] = {}
@@ -442,6 +484,7 @@ class EdgePipeline:
         self._alpr_pipeline: Optional[VigilantALPRPipeline] = alpr_pipeline
         self._sync_worker: Optional[SyncWorker] = None
         self._monitor: Optional[EdgeHealthMonitor] = monitor
+        self._parallel_runner: Optional[ParallelEdgeRunner] = None
 
         self._running: bool = False
         self._owner_thread_id: Optional[int] = None
@@ -527,6 +570,7 @@ class EdgePipeline:
                 "traffic_safety": TRAFFIC_SAFETY_CLASS_MAP,
                 "road_defect": ROAD_DEFECT_CLASS_MAP,
                 "infrastructure": INFRASTRUCTURE_CLASS_MAP,
+                "waterlogging": WATERLOGGING_CLASS_MAP,
             }
             providers = (
                 ("CUDAExecutionProvider", "CPUExecutionProvider")
@@ -554,6 +598,17 @@ class EdgePipeline:
             )
         if module_name == "infrastructure":
             return InfrastructureDetector(model_path=mod_cfg.model_path, config=det_cfg)
+        if module_name == "waterlogging":
+            if mod_cfg.backend == "classifier":
+                return WaterloggingClassifierDetector(
+                    model_path=mod_cfg.model_path,
+                    config=det_cfg,
+                )
+            return WaterloggingDetector(
+                model_path=mod_cfg.model_path,
+                config=det_cfg,
+                road_roi_top_ratio=mod_cfg.road_roi_top_ratio,
+            )
         return None
 
     def _init_gps(self) -> Optional[BaseGPSReader]:
@@ -652,6 +707,9 @@ class EdgePipeline:
                     "infrastructure": self._build_detector(
                         "infrastructure", self.config.infrastructure
                     ),
+                    "waterlogging": self._build_detector(
+                        "waterlogging", self.config.waterlogging
+                    ),
                 }
 
             for mod_name, detector in candidate_detectors.items():
@@ -667,6 +725,28 @@ class EdgePipeline:
                         mod_name,
                         exc,
                     )
+
+            # Initialize opt-in parallel inference runner
+            if self.config.parallel_inference and self._detectors:
+                try:
+                    parallel_detectors = dict(self._detectors)
+                    self._parallel_runner = ParallelEdgeRunner(
+                        detectors=parallel_detectors,
+                        queue_maxsize=self.config.parallel_queue_maxsize,
+                        backpressure_policy=self.config.parallel_backpressure,
+                        use_cuda_streams=True,
+                    )
+                    logger.info(
+                        "Parallel inference enabled with %d models: %s",
+                        len(parallel_detectors),
+                        list(parallel_detectors.keys()),
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to initialize parallel inference; falling back to sequential: %s",
+                        exc,
+                    )
+                    self._parallel_runner = None
 
             # Initialize and open camera streams with failure isolation
             self._streams = {}
@@ -797,42 +877,80 @@ class EdgePipeline:
         if self._frame_buffer is not None:
             self._frame_buffer.push(frame)
 
-        target_modules = self._frame_router.get_target_modules(frame.camera_id)
         frame_detections: List[Detection] = []
 
-        for mod_name in target_modules:
-            detector = self._detectors.get(mod_name)
-            if detector is None or not detector.is_loaded:
-                continue
+        if self._parallel_runner is not None:
             try:
+                combined: CombinedFrameOutput = self._parallel_runner.process_frame(frame)
+                frame_detections = list(combined.all_detections)
+
                 if self._monitor is not None:
-                    t_inf0 = time.perf_counter()
-                    dets = detector.predict(frame)
-                    self._monitor.record_detector_inference(
-                        mod_name,
-                        (time.perf_counter() - t_inf0) * 1000.0,
-                        success=True,
-                        device=detector.config.device,
-                    )
-                else:
-                    dets = detector.predict(frame)
-                frame_detections.extend(dets)
+                    for mod_name, result in combined.results_by_model.items():
+                        det_obj = self._detectors.get(mod_name)
+                        det_device = det_obj.config.device if det_obj is not None else "unknown"
+                        self._monitor.record_detector_inference(
+                            mod_name,
+                            result.inference_ms,
+                            success=(result.error is None),
+                            device=det_device,
+                        )
+
+                if combined.dropped_models:
+                    self.stats.parallel_dropped_frames += len(combined.dropped_models)
+                for result in combined.results_by_model.values():
+                    if result.error and not result.error.startswith("dropped_"):
+                        self.stats.parallel_worker_failures += 1
+                        self.stats.detector_errors += 1
             except Exception as exc:
                 self.stats.detector_errors += 1
-                if self._monitor is not None:
-                    self._monitor.record_detector_inference(
-                        mod_name,
-                        0.0,
-                        success=False,
-                        device=detector.config.device,
-                    )
                 logger.error(
-                    "Detector '%s' error on camera '%s' frame %d: %s",
-                    mod_name,
+                    "Parallel inference error on camera '%s' frame %d: %s",
                     frame.camera_id,
                     frame.frame_number,
                     exc,
                 )
+        else:
+            target_modules = self._frame_router.get_target_modules(frame.camera_id)
+            if (
+                "waterlogging" in self._detectors
+                and "waterlogging" not in target_modules
+                and ("road_defect" in target_modules or self.config.waterlogging.enabled)
+            ):
+                target_modules.append("waterlogging")
+
+            for mod_name in target_modules:
+                detector = self._detectors.get(mod_name)
+                if detector is None or not detector.is_loaded:
+                    continue
+                try:
+                    if self._monitor is not None:
+                        t_inf0 = time.perf_counter()
+                        dets = detector.predict(frame)
+                        self._monitor.record_detector_inference(
+                            mod_name,
+                            (time.perf_counter() - t_inf0) * 1000.0,
+                            success=True,
+                            device=detector.config.device,
+                        )
+                    else:
+                        dets = detector.predict(frame)
+                    frame_detections.extend(dets)
+                except Exception as exc:
+                    self.stats.detector_errors += 1
+                    if self._monitor is not None:
+                        self._monitor.record_detector_inference(
+                            mod_name,
+                            0.0,
+                            success=False,
+                            device=detector.config.device,
+                        )
+                    logger.error(
+                        "Detector '%s' error on camera '%s' frame %d: %s",
+                        mod_name,
+                        frame.camera_id,
+                        frame.frame_number,
+                        exc,
+                    )
 
         tracked_detections = self._tracker.update(frame.camera_id, frame_detections)
         self._latest_detections[frame.camera_id] = list(tracked_detections)
@@ -991,6 +1109,13 @@ class EdgePipeline:
                 logger.debug("Error stopping SyncWorker: %s", exc)
             self._sync_worker = None
 
+        if self._parallel_runner is not None:
+            try:
+                self._parallel_runner.stop()
+            except Exception as exc:
+                logger.debug("Error stopping ParallelEdgeRunner: %s", exc)
+            self._parallel_runner = None
+
         for stream in self._streams.values():
             try:
                 stream.release()
@@ -1068,6 +1193,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--road-model",
         default=None,
         help="Path to road-damage model weights (.pt or .onnx)",
+    )
+    parser.add_argument(
+        "--waterlogging-model",
+        default=None,
+        help="Path to dedicated waterlogging model weights (.pt or .onnx)",
+    )
+    parser.add_argument(
+        "--waterlogging-backend",
+        choices=("auto", "yolo", "onnx", "classifier"),
+        default="auto",
+        help="Waterlogging backend ('auto' detects classifier checkpoints or falls back to --backend)",
+    )
+    parser.add_argument(
+        "--waterlogging-threshold",
+        type=float,
+        default=None,
+        help="Optional waterlogging confidence threshold override in [0.0, 1.0]",
+    )
+    parser.add_argument(
+        "--parallel",
+        action="store_true",
+        default=False,
+        help="Enable parallel multi-model inference (opt-in; default: sequential)",
     )
     parser.add_argument(
         "--backend",
@@ -1199,6 +1347,34 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         device=args.device,
     )
     infra_cfg = DetectorModuleConfig(enabled=False)
+    wl_model = getattr(args, "waterlogging_model", None)
+    wl_backend_req = getattr(args, "waterlogging_backend", "auto")
+    if wl_backend_req == "classifier":
+        wl_backend = "classifier"
+    elif wl_backend_req in ("yolo", "onnx"):
+        wl_backend = wl_backend_req
+    elif wl_model is not None and "cls" in Path(wl_model).name.lower():
+        wl_backend = "classifier"
+    else:
+        wl_backend = _resolve_cli_backend(wl_model, backend_req)
+    wl_threshold_arg = getattr(args, "waterlogging_threshold", None)
+    if wl_threshold_arg is not None:
+        if not (0.0 <= wl_threshold_arg <= 1.0):
+            raise ValueError(
+                f"--waterlogging-threshold must be between 0.0 and 1.0, got {wl_threshold_arg}"
+            )
+        wl_conf = float(wl_threshold_arg)
+    else:
+        wl_conf = args.conf_threshold if args.conf_threshold is not None else (0.40 if wl_backend == "classifier" else 0.45)
+    wl_imgsz = 224 if wl_backend == "classifier" else 960
+    waterlogging_cfg = DetectorModuleConfig(
+        enabled=wl_model is not None,
+        model_path=wl_model,
+        backend=wl_backend,
+        conf_threshold=wl_conf,
+        imgsz=wl_imgsz,
+        device=args.device,
+    )
 
     sync_token_cli = getattr(args, "sync_token", None)
     sync_token = sync_token_cli if sync_token_cli is not None else os.environ.get("MARGDARSHAK_SYNC_TOKEN")
@@ -1228,11 +1404,13 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         traffic_safety=traffic_cfg,
         road_defect=road_cfg,
         infrastructure=infra_cfg,
+        waterlogging=waterlogging_cfg,
         gps=gps_cfg,
         outbox=outbox_cfg,
         sync=sync_cfg,
         monitoring=monitoring_cfg,
         max_cycles=args.max_cycles,
+        parallel_inference=bool(getattr(args, "parallel", False)),
     )
 
 
@@ -1259,6 +1437,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for name, flag in (
             ("traffic_safety", args.traffic_model),
             ("road_defect", args.road_model),
+            ("waterlogging", getattr(args, "waterlogging_model", None)),
         )
         if flag is not None
     ]

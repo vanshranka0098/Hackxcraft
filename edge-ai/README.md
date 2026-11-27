@@ -98,6 +98,10 @@ python edge-ai/main.py `
 | `--frame-skip` | `0` | Number of frames skipped between processed reads (`>= 0`). |
 | `--traffic-model` | `None` | Path to traffic & safety weights (`.pt` or `.onnx`). |
 | `--road-model` | `None` | Path to road-damage weights (`.pt` or `.onnx`). |
+| `--waterlogging-model` | `None` | Path to waterlogging classifier or detector weights (`.pt` or `.onnx`). |
+| `--waterlogging-backend` | `auto` | Waterlogging backend (`auto`, `yolo`, `onnx`, `classifier`). |
+| `--waterlogging-threshold` | `None` | Optional waterlogging confidence threshold override in `[0.0, 1.0]`. |
+| `--parallel` | `False` | Enable independent parallel multi-model worker execution (`ParallelEdgeRunner`). |
 | `--backend` | `auto` | Detector backend (`auto`, `yolo`, `onnx`). `auto` selects `onnx` for `.onnx` files, else `yolo`. |
 | `--device` | `auto` | Execution device (`auto`, `cpu`, `cuda`, `cuda:0`). |
 | `--conf-threshold` | `None` | Optional confidence override in `[0.0, 1.0]` applied to enabled CLI detectors and CLI `EventRuleEngine` rules. |
@@ -244,3 +248,65 @@ python edge-ai/scripts/benchmark_edge_ai.py --models yolo11n rdd2022 --devices c
 - **Road-Damage Recall on Indian Roads:** Evaluated on `200` unseen `RDD2022` India test images (`docs/team/ROAD_DAMAGE_MODEL_COMPARISON.md`), `rdd2022-yolov8s.pt` achieved `32.59%` recall (`42.28%` 3-class `mAP@0.50`) at `conf = 0.25`. Indian Road V2 human annotation review (`Phase 7A`) is in progress prior to V2 retraining.
 - **Infrastructure & ALPR Weights:** `InfrastructureDetector` and `VigilantALPR` plate/OCR models require dedicated local weights before production use.
 - **Backend Batch Endpoint Dependency:** `SyncWorker` targets a configurable `POST /api/v1/events/batch` endpoint; the backend route is not yet implemented in `backend/`, so sync is verified against mocked HTTP transports.
+- **Pending Real-World Validation:** Real-world dashcam video validation and Indian-road human/vehicle (`yolo11n`) accuracy validation remain **pending**; automated tests and offline benchmarks do not constitute complete production or field validation.
+
+---
+
+## 9. Multi-Model Parallel Inference & RTX 3050 Benchmarks
+
+### Consolidated Models & Checkpoint Paths
+
+Model `.pt` binaries are excluded from Git and must be placed locally under `edge-ai/experiments/team-model-consolidation/models/` (or `edge-ai/models/pretrained/`):
+
+| Model | Class Scope | Local Checkpoint Path | Default Config |
+|---|---|---|---|
+| **Waterlogging** (`WaterloggingClassifierDetector`) | `waterlogging` (frame-level) | `edge-ai/experiments/team-model-consolidation/models/waterlogging/waterlogging-cls-best.pt` | FP32, `imgsz=224`, `conf=0.40` |
+| **Road Damage** (`RoadDefectDetector`) | `pothole`, cracks (`RDD2022` YOLOv8s P2-E) | `edge-ai/experiments/team-model-consolidation/models/road-damage/rdd2022-yolov8s-p2-E.pt` | FP32, `imgsz=640`, `conf=0.25` |
+| **Human & Vehicle** (`TrafficSafetyDetector`) | `pedestrian`, `car`, `motorcycle`, `bus`, `truck` (`YOLO11n`) | `edge-ai/experiments/team-model-consolidation/models/traffic-safety/yolo11n.pt` | FP32, `imgsz=640`, `conf=0.25` |
+
+### Sequential vs. Parallel Mode
+
+- **Sequential Mode (default, `parallel_inference=False`):** Runs enabled detectors one after another on each frame inside `EdgePipeline._process_frame()`.
+- **Parallel Mode (opt-in, `--parallel` / `parallel_inference=True`):** `ParallelEdgeRunner` dispatches each `FrameData` concurrently to isolated `IndependentModelWorker` threads (bounded queue `maxsize=8`, `drop_oldest` backpressure, dedicated `torch.cuda.Stream` per worker, exception isolation), then merges `CombinedFrameOutput.all_detections` into `MultiCameraTracker` → `EventRuleEngine` → `SQLiteOutbox`. Automatically falls back to sequential mode if parallel initialization fails.
+
+```powershell
+# Run EdgePipeline with all 3 FP32 models in parallel mode
+$env:PYTHONPATH="edge-ai"
+python edge-ai/main.py `
+  --video path/to/road_clip.mp4 `
+  --traffic-model edge-ai/experiments/team-model-consolidation/models/traffic-safety/yolo11n.pt `
+  --road-model edge-ai/experiments/team-model-consolidation/models/road-damage/rdd2022-yolov8s-p2-E.pt `
+  --waterlogging-model edge-ai/experiments/team-model-consolidation/models/waterlogging/waterlogging-cls-best.pt `
+  --waterlogging-threshold 0.40 `
+  --device cuda:0 `
+  --parallel
+```
+
+### Running Tests & Integrated Benchmark
+
+```powershell
+# Run full Edge AI unit + integration test suite (from edge-ai/)
+Push-Location edge-ai
+python -m unittest discover -s tests -p "test_*.py"
+Pop-Location
+
+# Run 3x repeated integrated EdgePipeline benchmark (requires CUDA + local checkpoints)
+Push-Location edge-ai
+python experiments/parallel-inference/benchmark_integrated_pipeline.py
+Pop-Location
+```
+
+### RTX 3050 6GB Integrated `EdgePipeline` Benchmark Results (FP32)
+
+Evaluated across `3` repetitions (`10` warmup + `50` timed `640x480` frames per run, strict `torch.cuda.synchronize()`):
+
+| Mode | Mean Latency | Mean Throughput | Speedup |
+|---|---|---|---|
+| Sequential FP32 (`parallel_inference=False`) | `30.18 ms` (std `1.51 ms`) | **33.22 FPS** | `1.00×` |
+| Parallel FP32 (`parallel_inference=True`) | `24.08 ms` (std `0.42 ms`) | **41.53 FPS** | **1.25×** |
+
+Detailed reports in `docs/team/`:
+- [Parallel Inference Architecture](../docs/team/PARALLEL_INFERENCE_ARCHITECTURE.md)
+- [Production Parallel Inference Integration](../docs/team/PRODUCTION_PARALLEL_INFERENCE_INTEGRATION.md)
+- [End-to-End Pipeline Benchmark](../docs/team/END_TO_END_PIPELINE_BENCHMARK.md)
+- [Final Integration Validation](../docs/team/FINAL_INTEGRATION_VALIDATION.md)

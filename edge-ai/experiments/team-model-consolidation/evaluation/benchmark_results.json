@@ -1,0 +1,81 @@
+{
+  "waterlogging_reproducibility": {
+    "tp": 27,
+    "fp": 1,
+    "tn": 111,
+    "fn": 3,
+    "precision": 0.9643,
+    "recall": 0.9,
+    "f1": 0.931
+  },
+  "individual": [
+    {
+      "model": "yolo11n.pt",
+      "device": "cuda",
+      "load_ms": 182.37,
+      "static_alloc_mb": 8.12,
+      "static_res_mb": 20.0,
+      "mean_ms": 24.63,
+      "p50_ms": 24.43,
+      "p95_ms": 27.06,
+      "fps": 40.61,
+      "peak_alloc_mb": 35.77,
+      "peak_res_mb": 56.0
+    },
+    {
+      "model": "rdd2022-yolov8s.pt",
+      "device": "cuda",
+      "load_ms": 34.85,
+      "static_alloc_mb": 17.97,
+      "static_res_mb": 30.0,
+      "mean_ms": 50.95,
+      "p50_ms": 50.83,
+      "p95_ms": 52.86,
+      "fps": 19.63,
+      "peak_alloc_mb": 88.83,
+      "peak_res_mb": 110.0
+    },
+    {
+      "model": "rdd2022-yolov8s-p2-E.pt",
+      "device": "cuda",
+      "load_ms": 25.9,
+      "static_alloc_mb": 46.22,
+      "static_res_mb": 64.0,
+      "mean_ms": 50.68,
+      "p50_ms": 50.61,
+      "p95_ms": 51.48,
+      "fps": 19.73,
+      "peak_alloc_mb": 116.08,
+      "peak_res_mb": 140.0
+    },
+    {
+      "model": "waterlogging-cls-best.pt",
+      "device": "cuda",
+      "load_ms": 78.22,
+      "static_alloc_mb": 89.09,
+      "static_res_mb": 104.0,
+      "mean_ms": 11.6,
+      "p50_ms": 11.26,
+      "p95_ms": 14.76,
+      "fps": 86.21,
+      "peak_alloc_mb": 99.62,
+      "peak_res_mb": 110.0
+    }
+  ],
+  "simultaneous_3_model": {
+    "models": [
+      "yolo11n.pt",
+      "rdd2022-yolov8s.pt",
+      "waterlogging-cls-best.pt"
+    ],
+    "device": "cuda",
+    "static_alloc_mb": 89.09,
+    "static_res_mb": 104.0,
+    "peak_alloc_mb": 168.95,
+    "peak_res_mb": 194.0,
+    "mean_ms": 86.22,
+    "p50_ms": 86.29,
+    "p95_ms": 87.39,
+    "fps": 11.6
+  }
+}

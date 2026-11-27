@@ -128,10 +128,10 @@ DEFAULT_CLASS_RULES: Dict[str, ClassRuleConfig] = {
     "waterlogging": ClassRuleConfig(
         event_type="road.waterlogging.detected",
         module="road_defect",
-        min_confidence=0.70,
+        min_confidence=0.45,
         cooldown_seconds=15.0,
         severity="medium",
-        model_name="road-defect-yolo",
+        model_name="waterlogging-yolov8n",
     ),
     "damaged_signboard": ClassRuleConfig(
         event_type="infrastructure.signboard.damaged",
@@ -302,6 +302,20 @@ class RoadDefectSeverityConfig:
 
 
 @dataclass(frozen=True)
+class WaterloggingTemporalConfig:
+    """Temporal confirmation settings for `waterlogging` to reduce single-frame false positives."""
+
+    enabled: bool = True
+    min_consecutive_frames: int = 3
+
+    def __post_init__(self) -> None:
+        if self.min_consecutive_frames < 1:
+            raise ValueError(
+                f"min_consecutive_frames must be >= 1, got {self.min_consecutive_frames}"
+            )
+
+
+@dataclass(frozen=True)
 class SeverityAssessment:
     """Result of road-defect severity assessment with inputs and rationale."""
 
@@ -458,6 +472,7 @@ class EventRuleEngine:
         config: Optional[RuleEngineConfig] = None,
         traffic_config: Optional[TrafficBehaviorConfig] = None,
         road_severity_config: Optional[RoadDefectSeverityConfig] = None,
+        waterlogging_config: Optional[WaterloggingTemporalConfig] = None,
     ) -> None:
         self.event_builder = event_builder
         self.class_rules: Dict[str, ClassRuleConfig] = (
@@ -466,9 +481,11 @@ class EventRuleEngine:
         self.config = config or RuleEngineConfig()
         self.traffic_config = traffic_config or TrafficBehaviorConfig()
         self.road_severity_config = road_severity_config or RoadDefectSeverityConfig()
+        self.waterlogging_config = waterlogging_config or WaterloggingTemporalConfig()
         # Key: (camera_id, class_name, track_id_or_none) -> last emitted UTC datetime
         self._last_emitted: Dict[Tuple[str, str, Optional[str]], datetime] = {}
         self._traffic_states: Dict[str, _CameraTrafficState] = {}
+        self._waterlogging_streaks: Dict[str, int] = {}
 
     def reset(self, camera_id: Optional[str] = None) -> None:
         """
@@ -478,6 +495,7 @@ class EventRuleEngine:
         if camera_id is None:
             self._last_emitted.clear()
             self._traffic_states.clear()
+            self._waterlogging_streaks.clear()
             logger.debug("Cleared all event rule cooldown and traffic state")
         else:
             keys_to_remove = [
@@ -486,6 +504,7 @@ class EventRuleEngine:
             for key in keys_to_remove:
                 del self._last_emitted[key]
             self._traffic_states.pop(camera_id, None)
+            self._waterlogging_streaks.pop(camera_id, None)
             logger.debug("Cleared event rule state for %s", camera_id)
 
     def _prune_expired_pair_cooldowns(
@@ -817,6 +836,7 @@ class EventRuleEngine:
         """
         if not detections:
             if camera_id is not None:
+                self._waterlogging_streaks[camera_id] = 0
                 return self._decay_empty_traffic_state(
                     camera_id=camera_id,
                     frame_time=frame_time or datetime.now(timezone.utc),
@@ -828,6 +848,30 @@ class EventRuleEngine:
 
         emitted_events: List[Dict[str, Any]] = []
         traffic_by_camera: Dict[str, List[Detection]] = {}
+
+        # Update per-camera waterlogging temporal confirmation streaks once per frame
+        waterlogging_rule = self.class_rules.get("waterlogging")
+        waterlogging_cameras_seen: set[str] = set()
+        if waterlogging_rule is not None:
+            for det in detections:
+                if not isinstance(det, Detection):
+                    raise TypeError(
+                        f"Expected Detection instance, got {type(det).__name__}"
+                    )
+                if det.class_name != "waterlogging":
+                    continue
+                if det.confidence < waterlogging_rule.min_confidence:
+                    continue
+                if self.config.require_track_id and det.track_id is None:
+                    continue
+                waterlogging_cameras_seen.add(det.camera_id)
+
+        for cam_id in waterlogging_cameras_seen:
+            self._waterlogging_streaks[cam_id] = (
+                self._waterlogging_streaks.get(cam_id, 0) + 1
+            )
+        if camera_id is not None and camera_id not in waterlogging_cameras_seen:
+            self._waterlogging_streaks[camera_id] = 0
 
         for det in detections:
             if not isinstance(det, Detection):
@@ -859,6 +903,17 @@ class EventRuleEngine:
                     det.camera_id,
                 )
                 continue
+
+            if det.class_name == "waterlogging" and self.waterlogging_config.enabled:
+                wl_streak = self._waterlogging_streaks.get(det.camera_id, 0)
+                if wl_streak < self.waterlogging_config.min_consecutive_frames:
+                    logger.debug(
+                        "Deferring waterlogging on %s (streak=%d < min_consecutive_frames=%d)",
+                        det.camera_id,
+                        wl_streak,
+                        self.waterlogging_config.min_consecutive_frames,
+                    )
+                    continue
 
             det_time = (
                 det.timestamp.astimezone(timezone.utc)
@@ -907,6 +962,11 @@ class EventRuleEngine:
                         "rationale": assessment.rationale,
                     }
                 }
+                if det.class_name == "waterlogging" and self.waterlogging_config.enabled:
+                    event_attributes["temporal_confirmation"] = {
+                        "consecutive_frames": self._waterlogging_streaks.get(det.camera_id, 0),
+                        "min_consecutive_frames": self.waterlogging_config.min_consecutive_frames,
+                    }
 
             event = self.event_builder.build_event(
                 event_type=rule.event_type,
