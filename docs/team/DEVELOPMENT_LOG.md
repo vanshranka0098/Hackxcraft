@@ -28,6 +28,26 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-27] Orchestra / Tech Lead — Live Dashboard Sync, Mahatma Mandir GPS Simulation & Stabilized Green Detection Frames
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - **Pulled Latest Dashboard UI (`4183f2e` from `origin/vansh`)**: Cherry-picked the interactive topbar date picker, aligned traffic overview, and SVG icon map pointers cleanly onto `team-integration-testing` (`860237d`).
+  - **Fixed Live Edge -> Backend -> Dashboard Sync (`28477bd`)**: Changed `IS_MOCK_MODE` in `frontend/dashboard/lib/api.ts` to default to live Backend API mode (`NEXT_PUBLIC_USE_MOCK_DATA === 'true'` to force mock) with automatic offline fallback, increased `/events?limit=200`, and reduced GIS map/KPI polling intervals to `3s` / `4s`.
+  - **Simulated GPS & GIS Map for Mahatma Mandir, Gandhinagar (`28477bd`)**: Updated `DEFAULT_BUS_ROUTE_WAYPOINTS` in `edge-ai/gps/reader.py` and default coordinates in `edge-ai/main.py` to loop around Mahatma Mandir Convention Centre, Sector 13C, Gandhinagar (`23.2266, 72.6336`), and set `Gandhinagar (Mahatma Mandir)` as the default city (zoom `14`) in `LeafletCityMap.tsx`, `dashboard-topbar.tsx`, `dashboard.tsx`, and `road-conditions-page.tsx`.
+  - **Stabilized Edge AI Detection Frames (`36ad680`)**: Replaced noisy single-pixel `minMaxLoc()` in `HeuristicLiveDetector` (`edge-ai/main.py`) with a coarse `6×4` grid-cell contrast analyzer, blank-screen/sky rejection (`0` false detections on dark/flat scenes), EMA smoothing (`alpha=0.12`) + 4% deadband locking + 12-frame hold hysteresis (zero blinking), and crisp emerald-green bounding frames with dark-green label pills.
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/gps/reader.py`
+  - `frontend/dashboard/lib/api.ts`, `frontend/dashboard/components/maps/LeafletCityMap.tsx`, `frontend/dashboard/components/dashboard-topbar.tsx`, `frontend/dashboard/components/dashboard.tsx`, `frontend/dashboard/components/road-conditions/road-conditions-page.tsx`
+  - `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - Stability check: `BLACK_DETS: 0`, `SKY_DETS: 0`, `ROAD_FRAMES: 15/15 (0 blinks, unique_box_positions=1)`.
+  - Edge AI tests: `217` tests (`211 passed, 6 skipped`); `test_main_pipeline.py` `29/29 passed`.
+  - Backend & E2E tests: `17/17 passed`.
+  - Next.js 16 TypeScript + Production Build: `0` errors, `8/8` routes built cleanly.
+- **Commit Reference**: `860237d`, `28477bd`, `36ad680` (synced on `mobile-camera-testing` and pushed to `origin/team-integration-testing`).
+
+---
+
 ### [2026-11-27] Orchestra / Tech Lead — Mobile Camera Live Testing, 4-Module HUD & Team Testing Branch Push
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:
