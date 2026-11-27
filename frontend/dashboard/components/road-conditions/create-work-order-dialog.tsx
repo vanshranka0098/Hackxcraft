@@ -3,6 +3,9 @@
 import { useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import { ArrowLeft, CalendarDays, Tag, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import type { WorkOrderDraft } from '@/components/work-orders/work-order-store'
 
 type CreateWorkOrderDialogProps = {
@@ -38,9 +41,9 @@ export function CreateWorkOrderDialog({ onClose, onCreate }: CreateWorkOrderDial
     <div className="create-work-order-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="create-work-order-dialog" role="dialog" aria-modal="true" aria-labelledby="create-work-order-title">
         <header className="create-work-order-header">
-          <button type="button" aria-label="Close work order form" onClick={onClose}><ArrowLeft aria-hidden="true" /></button>
+          <Button variant="ghost" size="icon" type="button" aria-label="Close work order form" onClick={onClose}><ArrowLeft aria-hidden="true" /></Button>
           <h2 id="create-work-order-title">Create Work Order</h2>
-          <button type="button" aria-label="Close work order form" onClick={onClose}><X aria-hidden="true" /></button>
+          <Button variant="ghost" size="icon" type="button" aria-label="Close work order form" onClick={onClose}><X aria-hidden="true" /></Button>
         </header>
         <form className="create-work-order-form" onSubmit={handleSubmit}>
           <div className="create-work-order-id"><Tag aria-hidden="true" /><span>Work Order ID:</span><strong>Assigned when created</strong></div>
@@ -79,15 +82,15 @@ export function CreateWorkOrderDialog({ onClose, onCreate }: CreateWorkOrderDial
               </select>
             </label>
             <label>Due Date
-              <span className="create-work-order-date"><input type="date" required value={draft.dueDate} onChange={(event) => updateDraft('dueDate', event.target.value)} /><CalendarDays aria-hidden="true" /></span>
+              <span className="create-work-order-date"><Input type="date" required value={draft.dueDate} onChange={(event) => updateDraft('dueDate', event.target.value)} /><CalendarDays aria-hidden="true" /></span>
             </label>
             <label className="create-work-order-notes">Notes
-              <textarea rows={4} value={draft.notes} onChange={(event) => updateDraft('notes', event.target.value)} />
+              <Textarea rows={4} value={draft.notes} onChange={(event) => updateDraft('notes', event.target.value)} />
             </label>
           </div>
           <div className="create-work-order-actions">
-            <button type="button" className="create-work-order-cancel" onClick={onClose}>Cancel</button>
-            <button type="submit" className="create-work-order-submit">Create Work Order</button>
+            <Button variant="outline" type="button" className="create-work-order-cancel" onClick={onClose}>Cancel</Button>
+            <Button variant="default" type="submit" className="create-work-order-submit">Create Work Order</Button>
           </div>
         </form>
       </section>

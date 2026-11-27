@@ -1,8 +1,13 @@
 'use client'
 
-import { useMemo, useState, useSyncExternalStore } from 'react'
-import { CalendarDays, ChevronDown, Eye, FileChartColumn, Filter, Search, X } from 'lucide-react'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
+import { Eye, FileChartColumn, Filter, Search, X } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useScrollSequence } from '@/components/ui/scroll-sequence'
 import {
   getCreatedWorkOrders,
   getServerWorkOrders,
@@ -22,21 +27,30 @@ const workOrders: WorkOrder[] = [
 ]
 
 export function WorkOrderPage() {
+  const mainRef = useRef<HTMLElement | null>(null)
+  const prefersReducedMotion = useReducedMotion()
+  useScrollSequence(mainRef)
+
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All statuses')
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null)
   const [localStatusOverrides, setLocalStatusOverrides] = useState<Record<string, WorkOrderStatus>>({})
   const createdOrders = useSyncExternalStore(subscribeToWorkOrders, getCreatedWorkOrders, getServerWorkOrders)
-  const allOrders = useMemo(
-    () =>
-      [...createdOrders, ...workOrders].map((order) =>
+  const allOrders = useMemo(() => {
+    const seenIds = new Set<string>()
+    const merged: WorkOrder[] = []
+    for (const order of [...createdOrders, ...workOrders]) {
+      if (seenIds.has(order.id)) continue
+      seenIds.add(order.id)
+      merged.push(
         localStatusOverrides[order.id]
           ? { ...order, status: localStatusOverrides[order.id] }
           : order
-      ),
-    [createdOrders, localStatusOverrides]
-  )
+      )
+    }
+    return merged
+  }, [createdOrders, localStatusOverrides])
 
   function handleStatusChange(orderId: string, nextStatus: WorkOrderStatus) {
     setLocalStatusOverrides((prev) => ({ ...prev, [orderId]: nextStatus }))
@@ -56,19 +70,16 @@ export function WorkOrderPage() {
   }, [allOrders, query, statusFilter])
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Work Order" />
       <section className="dashboard-main work-orders-main">
-        <header className="topbar work-orders-topbar">
-          <label className="city-search"><Search aria-hidden="true" /><input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <button className="date-filter" type="button"><CalendarDays aria-hidden="true" /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown aria-hidden="true" /></button>
-        </header>
-        <section className="work-orders-panel" aria-labelledby="work-orders-title">
+        <DashboardTopbar className="work-orders-topbar" />
+        <section className="work-orders-panel" aria-labelledby="work-orders-title" data-scroll-stage>
           <h1 id="work-orders-title" className="work-orders-title"><FileChartColumn aria-hidden="true" />Work Order Status</h1>
           <div className="work-orders-controls">
-            <label className="work-orders-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by any id, type..." aria-label="Search work orders by ID, issue, or location" /></label>
+            <label className="work-orders-search"><Search aria-hidden="true" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by ID, issue, or location…" aria-label="Search work orders by ID, issue, or location" /></label>
             <div className="work-order-filter-wrap">
-              <button className="work-order-filter-button" type="button" aria-label="Filter work orders" aria-expanded={isFilterOpen} onClick={() => setIsFilterOpen((open) => !open)}><Filter aria-hidden="true" /></button>
+              <Button variant="outline" size="icon" className="work-order-filter-button" type="button" aria-label="Filter work orders" aria-expanded={isFilterOpen} onClick={() => setIsFilterOpen((open) => !open)}><Filter aria-hidden="true" /></Button>
               {isFilterOpen && <label className="work-order-filter-menu"><span>Filter by status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option><option>Delayed</option><option>Pending</option><option>Completed</option></select></label>}
             </div>
           </div>
@@ -77,14 +88,55 @@ export function WorkOrderPage() {
               <caption className="sr-only">Work order status, dates, and preview</caption>
               <thead><tr><th scope="col">WorkOrder_ID</th><th scope="col">Issue</th><th scope="col">Location</th><th scope="col">Issue date</th><th scope="col">Due date</th><th scope="col">Preview</th><th scope="col">Status</th></tr></thead>
               <tbody>
-                {filteredOrders.map((order) => <tr key={order.id}><td>{order.id}</td><td>{order.issue}</td><td>{order.location}</td><td>{order.issueDate}</td><td>{order.dueDate}</td><td><button className="work-order-preview-button" type="button" aria-label={`Preview work order ${order.id}`} title={`Preview ${order.id}`} onClick={() => setSelectedOrder(order)}><Eye aria-hidden="true" /></button></td><td><select aria-label={`Update status for ${order.id}`} className={`work-order-status status-${order.status.toLowerCase()}`} value={order.status} onChange={(event) => handleStatusChange(order.id, event.target.value as WorkOrderStatus)}><option value="Pending">Pending</option><option value="Delayed">Delayed</option><option value="Completed">Completed</option></select></td></tr>)}
+                {filteredOrders.map((order) => (
+                  <motion.tr
+                    key={order.id}
+                    initial={prefersReducedMotion ? false : { opacity: 0.9 }}
+                    animate={{ opacity: 1 }}
+                  >
+                    <td>{order.id}</td>
+                    <td>{order.issue}</td>
+                    <td>{order.location}</td>
+                    <td>{order.issueDate}</td>
+                    <td>{order.dueDate}</td>
+                    <td>
+                      <Button variant="ghost" size="icon" className="work-order-preview-button" type="button" aria-label={`Preview work order ${order.id}`} title={`Preview ${order.id}`} onClick={() => setSelectedOrder(order)}>
+                        <Eye aria-hidden="true" />
+                      </Button>
+                    </td>
+                    <td>
+                      <select aria-label={`Update status for ${order.id}`} className={`work-order-status status-${order.status.toLowerCase()}`} value={order.status} onChange={(event) => handleStatusChange(order.id, event.target.value as WorkOrderStatus)}>
+                        <option value="Pending">Pending</option>
+                        <option value="Delayed">Delayed</option>
+                        <option value="Completed">Completed</option>
+                      </select>
+                    </td>
+                  </motion.tr>
+                ))}
                 {filteredOrders.length === 0 && <tr><td className="work-orders-empty" colSpan={7}>No work orders match your search.</td></tr>}
               </tbody>
             </table>
           </div>
         </section>
       </section>
-      {selectedOrder && <div className="work-order-modal-backdrop" onClick={() => setSelectedOrder(null)}><section className="work-order-dialog" role="dialog" aria-modal="true" aria-labelledby="work-order-dialog-title" onClick={(event) => event.stopPropagation()}><header><div><FileChartColumn aria-hidden="true" /><h2 id="work-order-dialog-title">Work order preview</h2></div><button type="button" aria-label="Close work order preview" onClick={() => setSelectedOrder(null)}><X aria-hidden="true" /></button></header><dl><div><dt>Work order ID</dt><dd>{selectedOrder.id}</dd></div><div><dt>Issue</dt><dd>{selectedOrder.issue}</dd></div><div><dt>Location</dt><dd>{selectedOrder.location}</dd></div><div><dt>Issue date</dt><dd>{selectedOrder.issueDate}</dd></div><div><dt>Due date</dt><dd>{selectedOrder.dueDate}</dd></div><div><dt>Status</dt><dd><span className={`work-order-status status-${selectedOrder.status.toLowerCase()}`}>{selectedOrder.status}</span></dd></div></dl></section></div>}
+      {selectedOrder && (
+        <div className="work-order-modal-backdrop" onClick={() => setSelectedOrder(null)}>
+          <section className="work-order-dialog" role="dialog" aria-modal="true" aria-labelledby="work-order-dialog-title" onClick={(event) => event.stopPropagation()}>
+            <header>
+              <div><FileChartColumn aria-hidden="true" /><h2 id="work-order-dialog-title">Work order preview</h2></div>
+              <Button variant="outline" size="icon" type="button" aria-label="Close work order preview" onClick={() => setSelectedOrder(null)}><X aria-hidden="true" /></Button>
+            </header>
+            <dl>
+              <div><dt>Work order ID</dt><dd>{selectedOrder.id}</dd></div>
+              <div><dt>Issue</dt><dd>{selectedOrder.issue}</dd></div>
+              <div><dt>Location</dt><dd>{selectedOrder.location}</dd></div>
+              <div><dt>Issue date</dt><dd>{selectedOrder.issueDate}</dd></div>
+              <div><dt>Due date</dt><dd>{selectedOrder.dueDate}</dd></div>
+              <div><dt>Status</dt><dd><span className={`work-order-status status-${selectedOrder.status.toLowerCase()}`}>{selectedOrder.status}</span></dd></div>
+            </dl>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

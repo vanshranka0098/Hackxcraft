@@ -428,22 +428,22 @@ export async function fetchDashboardAnalytics({
       }
       const byType = roadJson.by_event_type ?? {}
       const defects: DefectBarItem[] = [
-        { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: '#f2464e' },
-        { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: '#ffa51f' },
-        { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: '#1685f8' },
+        { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: 'var(--color-error)' },
+        { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: 'var(--color-accent-2)' },
+        { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: 'var(--color-accent)' },
         {
           label: 'Missing Signboards',
           value:
             (byType['infrastructure.signboard.damaged'] ?? 0) +
             (byType['infrastructure.signboard.possible_missing'] ?? 0),
-          color: '#8750e8',
+          color: 'var(--color-ink-2)',
         },
         {
           label: 'Others',
           value:
             (byType['road.zebra_crossing.faded'] ?? 0) +
             (byType['infrastructure.divider.damaged'] ?? 0),
-          color: '#36b78c',
+          color: 'var(--color-success)',
         },
       ]
       const trafficJson = (await trafficRes.json()) as { avg_speed_kmh?: number }
@@ -467,11 +467,11 @@ export async function fetchDashboardAnalytics({
   const scale = (base: number) => Math.max(1, Math.round(base * cityFactor * periodFactor))
 
   const defects: DefectBarItem[] = [
-    { label: 'Potholes', value: scale(432), color: '#f2464e' },
-    { label: 'Cracks', value: scale(261), color: '#ffa51f' },
-    { label: 'Waterlogging', value: scale(189), color: '#1685f8' },
-    { label: 'Missing Signboards', value: scale(145), color: '#8750e8' },
-    { label: 'Others', value: scale(128), color: '#36b78c' },
+    { label: 'Potholes', value: scale(432), color: 'var(--color-error)' },
+    { label: 'Cracks', value: scale(261), color: 'var(--color-accent-2)' },
+    { label: 'Waterlogging', value: scale(189), color: 'var(--color-accent)' },
+    { label: 'Missing Signboards', value: scale(145), color: 'var(--color-ink-2)' },
+    { label: 'Others', value: scale(128), color: 'var(--color-success)' },
   ]
 
   const baseCongestion = CONGESTION_SERIES[congestionPeriod] ?? CONGESTION_SERIES.Today

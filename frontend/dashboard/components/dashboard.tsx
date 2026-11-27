@@ -1,13 +1,18 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { motion, useReducedMotion } from 'motion/react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import {
   DynamicCongestionLineChart,
   DynamicDefectsBarChart,
 } from '@/components/charts/DynamicCharts'
 import { ProjectCityMap, type MapVariant } from '@/components/maps'
+import { Button } from '@/components/ui/button'
+import { SpotlightPlate } from '@/components/ui/spotlight-plate'
+import { useScrollSequence } from '@/components/ui/scroll-sequence'
 import {
   fetchDashboardAnalytics,
   fetchDashboardOverview,
@@ -17,15 +22,12 @@ import {
 } from '@/lib/api'
 import {
   AlertTriangle,
-  CalendarDays,
   CarFront,
   Check,
-  ChevronDown,
   ClipboardList,
   CloudOff,
   MapPin,
   Road,
-  Search,
   Settings2,
   ShieldAlert,
   TrafficCone,
@@ -77,6 +79,10 @@ export function CityMap({
 
 export function Dashboard() {
   const router = useRouter()
+  const mainRef = useRef<HTMLElement | null>(null)
+  const prefersReducedMotion = useReducedMotion()
+  useScrollSequence(mainRef)
+
   const [city, setCity] = useState('Ahmedabad')
   const [defectPeriod, setDefectPeriod] = useState('Last 24 Hours')
   const [congestionPeriod, setCongestionPeriod] = useState('Today')
@@ -127,8 +133,8 @@ export function Dashboard() {
   const congestionStats = useMemo(() => {
     if (congestionPoints.length === 0) {
       return {
-        peak: { percent: 0, time: '—' },
-        lowest: { percent: 0, time: '—' },
+        peak: { percent: 0, time: '00:00' },
+        lowest: { percent: 0, time: '00:00' },
         avg: 0,
       }
     }
@@ -146,23 +152,127 @@ export function Dashboard() {
   )
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Dashboard" />
       <section className="dashboard-main">
-        <header className="topbar"><label className="city-search"><Search /><input aria-label="Search city" value={city} onChange={(event) => setCity(event.target.value)} /></label><button className="date-filter"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button></header>
+        <DashboardTopbar city={city} onCityChange={setCity} />
         <div className="dashboard-content">
-          <section className="metrics-grid" aria-label="System summary">{liveMetrics.map(({ label, value, note, icon: Icon, tone }) => <article className={`metric-card tone-${tone}`} key={label}><div className="metric-main"><span className="metric-icon"><Icon /></span><strong>{value}</strong></div><h2>{label}</h2><p>{note}</p></article>)}</section>
-          <section className="middle-grid">
-            <article className="map-panel panel"><header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select value={city} onChange={(event) => setCity(event.target.value)} aria-label="Select city"><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header><CityMap city={city} /></article>
-            <article className="insights-panel panel"><header className="insight-heading"><h2>Actionable Insights</h2></header><div className="insight-list">
-              <section className="insight-card insight-road"><span className="insight-icon"><Road /></span><div><h3>Road Defects</h3><p>CG Road (Ward 5) - Road health: {overview?.healthScore ?? 42}/100 ({overview?.healthRating ?? 'Poor'})</p><div className="insight-actions"><button type="button" onClick={() => router.push('/road-conditions')}>View Details</button><button type="button" onClick={() => router.push('/work-order')}>Create Work Order</button></div></div></section>
-              <section className="insight-card insight-traffic"><span className="insight-icon"><CarFront /></span><div><h3>Traffic</h3><p>SG Highway congestion 38% higher than normal<br />(4pm - 8pm)</p><div className="insight-actions"><button type="button" onClick={() => router.push('/traffic-congestion')}>View Traffic</button><button type="button" onClick={() => router.push('/traffic-congestion')}>Analyze Route</button></div></div></section>
-              <section className="insight-card insight-incident"><span className="insight-icon"><ShieldAlert /></span><div><h3>Incidents</h3><p>{overview?.highPriority ?? 2} high-priority safety / defect alerts</p><div className="insight-actions"><button type="button" onClick={() => router.push('/road-conditions')}>View Incidents</button><button type="button" onClick={() => router.push('/reports')}>Share Report</button></div></div></section>
-            </div></article>
+          <SpotlightPlate>
+            <section className="metrics-grid" aria-label="System summary" data-scroll-stage>
+              {liveMetrics.map(({ label, value, note, icon: Icon, tone }) => (
+                <motion.article
+                  className={`metric-card tone-${tone}`}
+                  key={label}
+                  whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                >
+                  <div className="metric-main">
+                    <span className="metric-icon"><Icon aria-hidden="true" /></span>
+                    <strong>{value}</strong>
+                  </div>
+                  <h2>{label}</h2>
+                  <p>{note}</p>
+                </motion.article>
+              ))}
+            </section>
+          </SpotlightPlate>
+
+          <section className="middle-grid" data-scroll-stage>
+            <article className="map-panel panel">
+              <header className="panel-heading">
+                <div className="panel-title"><MapPin aria-hidden="true" /><h2>Live City Map</h2></div>
+                <div className="map-controls">
+                  <span className="live-status" role="status"><i aria-hidden="true" />Live</span>
+                  <select value={city} onChange={(event) => setCity(event.target.value)} aria-label="Select city">
+                    <option>Ahmedabad</option>
+                    <option>Surat</option>
+                    <option>Vadodara</option>
+                  </select>
+                </div>
+              </header>
+              <CityMap city={city} />
+            </article>
+
+            <article className="insights-panel panel">
+              <header className="insight-heading"><h2>Actionable Insights</h2></header>
+              <div className="insight-list">
+                <section className="insight-card insight-road">
+                  <span className="insight-icon"><Road aria-hidden="true" /></span>
+                  <div>
+                    <h3>Road Defects</h3>
+                    <p>CG Road (Ward 5), Road health: {overview?.healthScore ?? 42}/100 ({overview?.healthRating ?? 'Poor'})</p>
+                    <div className="insight-actions">
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/road-conditions')}>View Details</Button>
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/work-order')}>Create Work Order</Button>
+                    </div>
+                  </div>
+                </section>
+                <section className="insight-card insight-traffic">
+                  <span className="insight-icon"><CarFront aria-hidden="true" /></span>
+                  <div>
+                    <h3>Traffic</h3>
+                    <p>SG Highway congestion 38% higher than normal<br />(4pm to 8pm)</p>
+                    <div className="insight-actions">
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/traffic-congestion')}>View Traffic</Button>
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/traffic-congestion')}>Analyze Route</Button>
+                    </div>
+                  </div>
+                </section>
+                <section className="insight-card insight-incident">
+                  <span className="insight-icon"><ShieldAlert aria-hidden="true" /></span>
+                  <div>
+                    <h3>Incidents</h3>
+                    <p>{overview?.highPriority ?? 2} high-priority safety / defect alerts</p>
+                    <div className="insight-actions">
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/road-conditions')}>View Incidents</Button>
+                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/reports')}>Share Report</Button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </article>
           </section>
-          <section className="bottom-grid">
-            <article className="chart-panel panel"><header className="chart-heading"><div><h2><TrafficCone />Defects by Type</h2><p>Total defects detected in the selected time period</p></div><select aria-label="Defect chart period" value={defectPeriod} onChange={(event) => setDefectPeriod(event.target.value)}><option>Last 24 Hours</option><option>Last 7 Days</option></select></header><DynamicDefectsBarChart bars={defectBars} loading={chartsLoading} /><div className="chart-stats"><span><i className="stat-red"><TrafficCone /></i><b>Potholes<strong>{defectStatMap['Potholes'] ?? 0}</strong></b></span><span><i className="stat-yellow"><Zap /></i><b>Cracks<strong>{defectStatMap['Cracks'] ?? 0}</strong></b></span><span><i className="stat-blue"><Waves /></i><b>Waterlogging<strong>{defectStatMap['Waterlogging'] ?? 0}</strong></b></span><span><i className="stat-purple"><TrafficCone /></i><b>Missing Signboards<strong>{defectStatMap['Missing Signboards'] ?? 0}</strong></b></span><span><i className="stat-green"><Check /></i><b>Others<strong>{defectStatMap['Others'] ?? 0}</strong></b></span></div></article>
-            <article className="chart-panel panel congestion-panel"><header className="chart-heading"><div><h2><CarFront />Congestion by Time of Day</h2><p>Average congestion level (%) across the city</p></div><select aria-label="Congestion chart period" value={congestionPeriod} onChange={(event) => setCongestionPeriod(event.target.value)}><option>Today</option><option>This week</option></select></header><DynamicCongestionLineChart points={congestionPoints} variant="dashboard" /><div className="chart-stats congestion-stats"><span><i className="stat-red"><CarFront /></i><b>Peak Congestion<strong>{congestionStats.peak.percent}% <small>({congestionStats.peak.time})</small></strong></b></span><span><i className="stat-blue"><CarFront /></i><b>Lowest Congestion<strong>{congestionStats.lowest.percent}% <small>({congestionStats.lowest.time})</small></strong></b></span><span><i className="stat-purple"><CarFront /></i><b>Average Congestion<strong>{congestionStats.avg}% <small>(24h)</small></strong></b></span><span><i className="stat-green"><Check /></i><b>Vs. Previous Day<strong>+12% <small>Higher</small></strong></b></span></div></article>
+
+          <section className="bottom-grid" data-scroll-stage>
+            <article className="chart-panel panel">
+              <header className="chart-heading">
+                <div>
+                  <h2><TrafficCone aria-hidden="true" />Defects by Type</h2>
+                  <p>Total defects detected in the selected time period</p>
+                </div>
+                <select aria-label="Defect chart period" value={defectPeriod} onChange={(event) => setDefectPeriod(event.target.value)}>
+                  <option>Last 24 Hours</option>
+                  <option>Last 7 Days</option>
+                </select>
+              </header>
+              <DynamicDefectsBarChart bars={defectBars} loading={chartsLoading} />
+              <div className="chart-stats">
+                <span><i className="stat-red"><TrafficCone aria-hidden="true" /></i><b>Potholes<strong>{defectStatMap['Potholes'] ?? 0}</strong></b></span>
+                <span><i className="stat-yellow"><Zap aria-hidden="true" /></i><b>Cracks<strong>{defectStatMap['Cracks'] ?? 0}</strong></b></span>
+                <span><i className="stat-blue"><Waves aria-hidden="true" /></i><b>Waterlogging<strong>{defectStatMap['Waterlogging'] ?? 0}</strong></b></span>
+                <span><i className="stat-purple"><TrafficCone aria-hidden="true" /></i><b>Missing Signboards<strong>{defectStatMap['Missing Signboards'] ?? 0}</strong></b></span>
+                <span><i className="stat-green"><Check aria-hidden="true" /></i><b>Others<strong>{defectStatMap['Others'] ?? 0}</strong></b></span>
+              </div>
+            </article>
+
+            <article className="chart-panel panel congestion-panel">
+              <header className="chart-heading">
+                <div>
+                  <h2><CarFront aria-hidden="true" />Congestion by Time of Day</h2>
+                  <p>Average congestion level (%) across the city</p>
+                </div>
+                <select aria-label="Congestion chart period" value={congestionPeriod} onChange={(event) => setCongestionPeriod(event.target.value)}>
+                  <option>Today</option>
+                  <option>This week</option>
+                </select>
+              </header>
+              <DynamicCongestionLineChart points={congestionPoints} variant="dashboard" />
+              <div className="chart-stats congestion-stats">
+                <span><i className="stat-red"><CarFront aria-hidden="true" /></i><b>Peak Congestion<strong>{congestionStats.peak.percent}% <small>({congestionStats.peak.time})</small></strong></b></span>
+                <span><i className="stat-blue"><CarFront aria-hidden="true" /></i><b>Lowest Congestion<strong>{congestionStats.lowest.percent}% <small>({congestionStats.lowest.time})</small></strong></b></span>
+                <span><i className="stat-purple"><CarFront aria-hidden="true" /></i><b>Average Congestion<strong>{congestionStats.avg}% <small>(24h)</small></strong></b></span>
+                <span><i className="stat-green"><Check aria-hidden="true" /></i><b>Vs. Previous Day<strong>+12% <small>Higher</small></strong></b></span>
+              </div>
+            </article>
           </section>
         </div>
       </section>

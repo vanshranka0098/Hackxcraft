@@ -2,7 +2,7 @@
 
 **Role Owner:** Orchestra / Tech Lead & System Architect  
 **Scope:** Monorepo System Architecture, Cross-Module Integration, Release Governance  
-**Last Updated:** 2026-11-26  
+**Last Updated:** 2026-11-27  
 
 ---
 
@@ -11,7 +11,7 @@
 | Domain | Branch / Lead | Ownership | Current Status | Integration Notes |
 |---|---|---|---|---|
 | **Edge AI** | `testing` | `edge-ai/` | **Complete (Milestones 1–6 + DroidCam Ingestion & Batch Sync)** | Supports USB smartphone camera via DroidCam (ADB port forward & HTTP MJPEG), multi-mode GPS (`simulated`, `file`, `serial`), all 4 detectors, on-demand ALPR, and SQLite outbox batch sync |
-| **Dashboard (Main Portal)** | `testing` | `frontend/dashboard/` | **100% Operational Next.js 16 Portal (HO-004 Resolved)** | Real Leaflet OpenStreetMap GIS maps embedded, live KPI stats from `/api/v1/reports/summary`, dynamic Recharts, work order updates, 75 KB compressed modal image |
+| **Dashboard (Main Portal)** | `testing-ui-update` | `frontend/dashboard/` | **100% Operational Next.js 16 Portal (HO-004 Resolved & UI Refined)** | Calm SaaS theme tokens, fixed viewport-height sidebar, unified `DashboardTopbar` with live clock and city badge, decluttered Leaflet GIS map, live KPI stats from `/api/v1/reports/summary`, dynamic Recharts, work order updates, 75 KB compressed modal image |
 | **Backend & Integration** | `testing` | `backend/`, `shared/`, `tests/` | **100% Complete & Verified (17/17 Tests Passing)** | FastAPI + SQLite WAL / PostGIS backend with 18 endpoints active; 13 backend unit tests + 4 e2e cross-module integration tests passing cleanly |
 | **Developer Experience (DX)** | `testing` | `package.json`, `scripts/dev.js` | **Single-Command Full-Stack Runner** | `npm run dev` or `start.bat` launches FastAPI Backend + Next.js Dashboard and automatically opens browser at `http://localhost:3000` |
 

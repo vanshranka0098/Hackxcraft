@@ -1,12 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { motion, useReducedMotion } from 'motion/react'
 import { CreateWorkOrderDialog } from '@/components/road-conditions/create-work-order-dialog'
 import { addWorkOrder, type WorkOrderDraft } from '@/components/work-orders/work-order-store'
 import {
-  CalendarDays,
-  ChevronDown,
   CircleAlert,
   Droplets,
   Filter,
@@ -18,11 +17,16 @@ import {
   Zap,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import {
   DynamicDefectDonutChart,
   type DonutSlice,
 } from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { SpotlightPlate } from '@/components/ui/spotlight-plate'
+import { useScrollSequence } from '@/components/ui/scroll-sequence'
 
 type Defect = {
   id: string
@@ -44,24 +48,6 @@ const defects: Defect[] = [
   { id: 'D-2158', type: 'Missing/Broken Dividers', priority: 'Medium', age: 'From 1 week ago', location: 'CG Road, Ward 5', status: 'New', zone: 'Central', roadClass: 'Arterial' },
 ]
 
-const defectTypes = [
-  { label: 'Pothole', value: '48%', color: '#2862e9', icon: TrafficCone },
-  { label: 'Crack', value: '21%', color: '#ff9c13', icon: Zap },
-  { label: 'Waterlogging', value: '11%', color: '#f34b12', icon: Droplets },
-  { label: 'Sign Missing', value: '8%', color: '#e448a0', icon: Signpost },
-  { label: 'Zebra Crossing', value: '7%', color: '#11abc3', icon: Waves },
-  { label: 'Missing/Broken Dividers', value: '5%', color: '#8650ec', icon: CircleAlert },
-]
-
-const summaryRows = [
-  { label: 'Potholes', count: 4, icon: TrafficCone },
-  { label: 'Cracks', count: 5, icon: Zap },
-  { label: 'Waterlogging', count: 7, icon: Droplets },
-  { label: 'Missing Signboards', count: 1, icon: Signpost },
-  { label: 'Zebra Crossing', count: 2, icon: Waves },
-  { label: 'Missing/Broken Dividers', count: 9, icon: CircleAlert },
-]
-
 const filterOptions = [
   { key: 'dateRange', label: 'Date Range', options: ['Last 3 days', 'Last 7 days', 'Last 30 days'] },
   { key: 'zone', label: 'Zone', options: ['All Zones', 'Central', 'East', 'West', 'South'] },
@@ -74,6 +60,10 @@ type Filters = { dateRange: string; zone: string; type: string; severity: string
 const defaultFilters: Filters = { dateRange: 'Last 3 days', zone: 'All Zones', type: 'All Types', severity: 'All', roadClass: 'All' }
 
 export function RoadConditionsPage() {
+  const mainRef = useRef<HTMLElement | null>(null)
+  const prefersReducedMotion = useReducedMotion()
+  useScrollSequence(mainRef)
+
   const [city, setCity] = useState('Ahmedabad')
   const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [appliedFilters, setAppliedFilters] = useState<Filters>(defaultFilters)
@@ -108,7 +98,7 @@ export function RoadConditionsPage() {
                 ev.source?.module === 'road_defect' || ev.source?.module === 'infrastructure'
               )
               .map((ev: any, idx: number) => ({
-                id: `E-${String(ev.event_id).slice(0, 4).toUpperCase() || 1000 + idx}`,
+                id: `E-${1001 + idx}`,
                 type:
                   ev.event_type === 'road.pothole.detected'
                     ? 'Pothole'
@@ -165,12 +155,12 @@ export function RoadConditionsPage() {
   const defectSlices: DonutSlice[] = useMemo(() => {
     const total = visibleDefects.length
     const palette = [
-      { key: 'Pothole', label: 'Pothole', color: '#2862e9' },
-      { key: 'Crack', label: 'Crack', color: '#ff9c13' },
-      { key: 'Waterlogging', label: 'Waterlogging', color: '#f34b12' },
-      { key: 'Signboards', label: 'Sign Missing', color: '#e448a0' },
-      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: '#11abc3' },
-      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: '#8650ec' },
+      { key: 'Pothole', label: 'Pothole', color: 'var(--color-accent)' },
+      { key: 'Crack', label: 'Crack', color: 'var(--color-accent-2)' },
+      { key: 'Waterlogging', label: 'Waterlogging', color: 'var(--color-error)' },
+      { key: 'Signboards', label: 'Sign Missing', color: 'var(--color-ink-2)' },
+      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: 'var(--color-success)' },
+      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: 'var(--color-muted)' },
     ]
     return palette.map((item) => {
       const count = visibleDefects.filter((d) => d.type === item.key).length
@@ -213,15 +203,12 @@ export function RoadConditionsPage() {
   }
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Road Conditions" />
       <section className="dashboard-main road-main">
-        <header className="topbar road-topbar">
-          <label className="city-search"><Search /><input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <button className="date-filter" type="button"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button>
-        </header>
+        <DashboardTopbar city={city} onCityChange={setCity} className="road-topbar" />
         <div className="road-content">
-          <section className="road-filter-row" aria-label="Road condition filters">
+          <section className="road-filter-row" aria-label="Road condition filters" data-scroll-stage>
             {filterOptions.map(({ key, label, options }) => (
               <label className="road-filter-card" key={key}>
                 <span>{label}</span>
@@ -230,26 +217,36 @@ export function RoadConditionsPage() {
                 </select>
               </label>
             ))}
-            <button className="road-apply-button" type="button" onClick={applyFilters}>Apply</button>
+            <Button variant="default" className="road-apply-button" type="button" onClick={applyFilters}>Apply</Button>
           </section>
 
-          <section className="road-overview-grid">
+          <section className="road-overview-grid" data-scroll-stage>
             <article className="road-map-panel panel">
-              <header className="panel-heading"><div className="panel-title"><MapPin /><h2>Live City Map</h2></div><div className="map-controls"><span className="live-status"><i />Live</span><select aria-label="Map city" value={city} onChange={(event) => setCity(event.target.value)}><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></div></header>
+              <header className="panel-heading">
+                <div className="panel-title"><MapPin aria-hidden="true" /><h2>Live City Map</h2></div>
+                <div className="map-controls">
+                  <span className="live-status" role="status"><i aria-hidden="true" />Live</span>
+                  <select aria-label="Map city" value={city} onChange={(event) => setCity(event.target.value)}>
+                    <option>Ahmedabad</option>
+                    <option>Surat</option>
+                    <option>Vadodara</option>
+                  </select>
+                </div>
+              </header>
               <CityMap city={city} compact />
             </article>
 
-            <article className="segment-panel panel">
+            <SpotlightPlate className="segment-panel panel">
               <header className="segment-title"><h2>Road Segment Details</h2></header>
               <div className="segment-content">
                 <h3>{appliedFilters.zone === 'All Zones' ? `${city} (All Zones)` : `${city} (${appliedFilters.zone})`}</h3>
                 <div className="health-score"><div><span>Health Score</span><strong>{healthScore} / 100</strong></div><span className="segment-poor">{healthRating}</span></div>
                 <h3 className="summary-title">Default Summary</h3>
-                <ul className="summary-list">{dynamicSummaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon /><span>{label}</span><strong>{count}</strong></li>)}</ul>
+                <ul className="summary-list">{dynamicSummaryRows.map(({ label, count, icon: Icon }) => <li key={label}><Icon aria-hidden="true" /><span>{label}</span><strong>{count}</strong></li>)}</ul>
                 <div className="priority-row"><span>Priority</span><strong>High</strong></div>
-                <button className="work-order-button" type="button" onClick={() => setIsCreateDialogOpen(true)}>Create Work Order</button>
+                <Button variant="outline" size="sm" className="work-order-button" type="button" onClick={() => setIsCreateDialogOpen(true)}>Create Work Order</Button>
               </div>
-            </article>
+            </SpotlightPlate>
 
             <article className="defect-chart-panel panel">
               <h2>Defects by Type</h2>
@@ -257,18 +254,70 @@ export function RoadConditionsPage() {
             </article>
           </section>
 
-          <section className="defect-list-panel panel">
-            <header className="defect-list-heading"><h2>Defect List</h2><button type="button" className="view-all-button" onClick={() => setShowAll((current) => !current)}>{showAll ? 'Show less' : 'View all'}</button></header>
+          <section className="defect-list-panel panel" data-scroll-stage>
+            <header className="defect-list-heading">
+              <h2>Defect List</h2>
+              <Button variant="ghost" size="sm" type="button" className="view-all-button" onClick={() => setShowAll((current) => !current)}>
+                {showAll ? 'Show less' : 'View all'}
+              </Button>
+            </header>
             <div className="defect-toolbar">
-              <label className="defect-search"><Search /><input aria-label="Search defects" placeholder="Search by any id, type and location..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></label>
-              <label className="status-filter"><span className="sr-only">Filter by status</span><Filter /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All</option><option>New</option><option>In progress</option><option>Resolved</option></select></label>
+              <label className="defect-search">
+                <Search aria-hidden="true" />
+                <Input aria-label="Search defects" placeholder="Search by ID, type, or location…" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+              </label>
+              <label className="status-filter">
+                <span className="sr-only">Filter by status</span>
+                <Filter aria-hidden="true" />
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option>All</option>
+                  <option>New</option>
+                  <option>In progress</option>
+                  <option>Resolved</option>
+                </select>
+              </label>
             </div>
-            <div className="defect-table-wrap"><table className="defect-table"><caption className="sr-only">Road condition defects and their current status</caption><thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Priority</th><th scope="col">From</th><th scope="col">Location</th><th scope="col">Status</th></tr></thead><tbody>
-              {(showAll ? visibleDefects : visibleDefects.slice(0, 5)).map((defect) => <tr key={defect.id}><td>{defect.id}</td><td>{defect.type}</td><td><span className={`priority-${defect.priority.toLowerCase()}`}>{defect.priority}</span></td><td>{defect.age}</td><td>{defect.location}</td><td><span className={`status-pill status-${defect.status.toLowerCase().replace(' ', '-')}`}>{defect.status}</span></td></tr>)}
-              {visibleDefects.length === 0 && <tr><td className="empty-defects" colSpan={6}>No road defects match these filters.</td></tr>}
-            </tbody></table></div>
+            <div className="defect-table-wrap">
+              <table className="defect-table">
+                <caption className="sr-only">Road condition defects and their current status</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">From</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(showAll ? visibleDefects : visibleDefects.slice(0, 5)).map((defect) => (
+                    <motion.tr
+                      key={defect.id}
+                      initial={prefersReducedMotion ? false : { opacity: 0.9 }}
+                      animate={{ opacity: 1 }}
+                    >
+                      <td>{defect.id}</td>
+                      <td>{defect.type}</td>
+                      <td><span className={`priority-${defect.priority.toLowerCase()}`}>{defect.priority}</span></td>
+                      <td>{defect.age}</td>
+                      <td>{defect.location}</td>
+                      <td><span className={`status-pill status-${defect.status.toLowerCase().replace(' ', '-')}`}>{defect.status}</span></td>
+                    </motion.tr>
+                  ))}
+                  {visibleDefects.length === 0 && (
+                    <tr><td className="empty-defects" colSpan={6}>No road defects match these filters.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
-          {notice && <div className="section-notice" role="status">{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button></div>}
+          {notice && (
+            <div className="section-notice" role="status">
+              {notice}
+              <Button variant="ghost" size="icon" type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</Button>
+            </div>
+          )}
         </div>
       </section>
       {isCreateDialogOpen && <CreateWorkOrderDialog onClose={() => setIsCreateDialogOpen(false)} onCreate={createWorkOrder} />}

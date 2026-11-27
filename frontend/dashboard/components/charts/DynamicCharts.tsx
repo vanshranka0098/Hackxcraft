@@ -32,10 +32,10 @@ export function DynamicDefectsBarChart({
             >
               <b>{bar.value}</b>
               <i
+                className="bar-fill"
                 style={{
                   height: `${pct}%`,
                   backgroundColor: bar.color,
-                  transition: 'height 0.4s ease',
                 }}
               />
               <span>{bar.label}</span>
@@ -111,25 +111,19 @@ export function DynamicCongestionLineChart({
           role="img"
           aria-label={`Congestion throughout the day: ${ariaSummary}`}
         >
-          <defs>
-            <linearGradient id="traffic-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#ff5861" stopOpacity=".30" />
-              <stop offset="100%" stopColor="#ff5861" stopOpacity=".025" />
-            </linearGradient>
-          </defs>
-          {areaPath && <path className="traffic-chart-area" d={areaPath} fill="url(#traffic-area)" />}
+          {areaPath && <path className="traffic-chart-area" d={areaPath} />}
           {linePath && (
             <path
+              className="chart-line-stroke"
               d={linePath}
               fill="none"
-              stroke="#ff303b"
               strokeWidth="2.5"
               strokeLinecap="round"
             />
           )}
           {coords.map(({ x, y, label, time }) => (
             <g key={time}>
-              <circle cx={x} cy={y} r="3.2" fill="#ff303b" />
+              <circle className="chart-point-dot" cx={x} cy={y} r="3.2" />
               <text className="traffic-data-label" x={x} y={y - 8} textAnchor="middle">
                 {label}
               </text>
@@ -160,23 +154,17 @@ export function DynamicCongestionLineChart({
         role="img"
         aria-label={`Congestion by time of day: ${ariaSummary}`}
       >
-        <defs>
-          <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#ff656b" stopOpacity=".32" />
-            <stop offset="1" stopColor="#ff656b" stopOpacity=".02" />
-          </linearGradient>
-        </defs>
-        {areaPath && <path d={areaPath} fill="url(#area)" />}
+        {areaPath && <path className="traffic-chart-area" d={areaPath} />}
         {linePath && (
           <path
+            className="chart-line-stroke"
             d={linePath}
             fill="none"
-            stroke="#f34b54"
             strokeWidth="3"
             strokeLinecap="round"
           />
         )}
-        <g fill="#f34b54">
+        <g className="chart-point-dot">
           {coords.map(({ x, y, time }) => (
             <circle key={time} cx={x} cy={y} r="4" />
           ))}
@@ -208,7 +196,7 @@ export interface DonutSlice {
 export function DynamicDefectDonutChart({ slices }: { slices: DonutSlice[] }) {
   const gradientStops = (() => {
     const total = slices.reduce((sum, s) => sum + s.percent, 0)
-    if (total === 0) return '#e2e8f0 0% 100%'
+    if (total === 0) return 'var(--color-rule) 0% 100%'
     let acc = 0
     return slices
       .map((slice) => {

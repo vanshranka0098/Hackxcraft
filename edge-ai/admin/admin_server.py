@@ -113,6 +113,8 @@ class _EdgeAdminHTTPHandler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0].rstrip("/")
         if path == "/api/trigger-sync":
             self._handle_trigger_sync()
+        elif path == "/api/camera/connect":
+            self._handle_camera_connect()
         else:
             self.send_response(404)
             self.end_headers()
@@ -167,7 +169,7 @@ class _EdgeAdminHTTPHandler(BaseHTTPRequestHandler):
                 "recent_events": list(state.recent_events),
             }
 
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, default=str).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -252,6 +254,43 @@ class _EdgeAdminHTTPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(resp)
 
+    def _handle_camera_connect(self) -> None:
+        try:
+            content_len = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_len) if content_len > 0 else b"{}"
+            data = json.loads(body.decode("utf-8")) if body else {}
+            target = str(data.get("source", "")).strip()
+            if not target:
+                resp = json.dumps({"ok": False, "error": "Empty camera source"}).encode("utf-8")
+                self.send_response(400)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+                return
+
+            callback = self.server_ref.camera_switch_callback
+            if callback is not None:
+                ok, msg = callback(target)
+                resp = json.dumps({"ok": ok, "message": msg}).encode("utf-8")
+                self.send_response(200 if ok else 400)
+            else:
+                resp = json.dumps({"ok": False, "error": "Camera switch handler not attached"}).encode("utf-8")
+                self.send_response(501)
+
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+        except Exception as exc:
+            logger.error("Camera connect error: %s", exc)
+            resp = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+
 
 class EdgeAdminServer:
     """
@@ -266,10 +305,12 @@ class EdgeAdminServer:
         host: str = "0.0.0.0",
         port: int = 8088,
         sync_callback: Optional[Callable[[], Any]] = None,
+        camera_switch_callback: Optional[Callable[[str], Tuple[bool, str]]] = None,
     ) -> None:
         self.host = host
         self.port = port
         self.sync_callback = sync_callback
+        self.camera_switch_callback = camera_switch_callback
         self.state = EdgeAdminState()
         self.is_running = False
         self._httpd: Optional[ThreadingHTTPServer] = None
@@ -337,12 +378,18 @@ class EdgeAdminServer:
                     cls_name = getattr(d, "class_name", str(d))
                     conf = float(getattr(d, "confidence", 0.0))
                     tid = getattr(d, "track_id", None)
-                    ts = getattr(d, "timestamp", None) or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    raw_ts = getattr(d, "timestamp", None)
+                    if hasattr(raw_ts, "isoformat"):
+                        ts_str = raw_ts.isoformat()
+                    elif raw_ts:
+                        ts_str = str(raw_ts)
+                    else:
+                        ts_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                     self.state.recent_detections.appendleft({
                         "class_name": cls_name,
                         "confidence": conf,
                         "track_id": tid,
-                        "timestamp": ts,
+                        "timestamp": ts_str,
                     })
 
                 if location is not None:

@@ -159,3 +159,10 @@ datasets/
 tmp/
 temp/
 scratch/
+
+# machine-local, not shared
+.agents/skills/
+.claude/skills/
+.cursor/skills/
+.hallmark/
+skills-lock.json

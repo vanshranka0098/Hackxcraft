@@ -1,4 +1,7 @@
+'use client'
+
 import Link from 'next/link'
+import { motion, useReducedMotion } from 'motion/react'
 import {
   Bus,
   CarFront,
@@ -18,24 +21,35 @@ const navigation = [
 ]
 
 export function AppSidebar({ activeItem }: { activeItem: string }) {
+  const prefersReducedMotion = useReducedMotion()
+
   return (
     <aside className="sidebar">
       <div className="brand-lockup">
-        <div className="brand-mark"><Road /><span>AI</span></div>
+        <div className="brand-mark"><Road aria-hidden="true" /><span>AI</span></div>
         <div><strong>MARGDARSHAK</strong><small>Road Safety Sensor AI</small></div>
       </div>
       <nav className="side-nav" aria-label="Main navigation">
-        {navigation.map(({ label, icon: Icon, href }) => href ? (
-          <Link key={label} href={href} className={`nav-item ${activeItem === label ? 'is-active' : ''}`} aria-current={activeItem === label ? 'page' : undefined}>
-            <Icon /><span>{label}</span>
-          </Link>
-        ) : (
-          <button key={label} type="button" className="nav-item" aria-label={`${label} page coming soon`}>
-            <Icon /><span>{label}</span>
-          </button>
-        ))}
+        {navigation.map(({ label, icon: Icon, href }) => {
+          const isActive = activeItem === label
+          return (
+            <motion.div
+              key={label}
+              whileHover={prefersReducedMotion ? undefined : { scale: 1.005 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.995 }}
+            >
+              <Link
+                href={href}
+                className={`nav-item ${isActive ? 'is-active' : ''}`}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <Icon aria-hidden="true" /><span>{label}</span>
+              </Link>
+            </motion.div>
+          )
+        })}
       </nav>
-      <div className="sidebar-footer"><span className="online-dot" /> All systems operational</div>
+      <div className="sidebar-footer" role="status"><span className="online-dot" aria-hidden="true" /> All systems operational</div>
     </aside>
   )
 }

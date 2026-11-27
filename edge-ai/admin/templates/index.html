@@ -386,6 +386,27 @@
           <div>Source: <span id="source-detail" style="font-family: monospace; color: var(--text-main);">Detecting...</span></div>
           <div>Total Frames Processed: <strong id="frames-count" style="color: var(--primary);">0</strong></div>
         </div>
+
+        <!-- Mobile Camera Connect Toolbar -->
+        <div style="background: #0d1322; border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 600;">
+            <span>📱 Connect Mobile Camera</span>
+            <span id="cam-status-msg" style="font-size: 0.72rem; font-weight: normal; color: var(--text-muted);">Ready to connect</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <input id="cam-input" type="text" placeholder="Phone IP (e.g. 192.168.1.15), 'usb', or '0'" 
+                   style="flex: 1; background: #1e293b; border: 1px solid var(--border); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; font-family: monospace;" />
+            <button class="btn" style="padding: 6px 12px; font-size: 0.8rem;" onclick="connectCamera()">
+              ⚡ Connect
+            </button>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="btn btn-secondary" style="font-size: 0.7rem; padding: 2px 8px;" onclick="setCamPreset('192.168.1.15')">📶 DroidCam Wi-Fi</button>
+            <button class="btn btn-secondary" style="font-size: 0.7rem; padding: 2px 8px;" onclick="setCamPreset('usb')">🔌 DroidCam USB (ADB)</button>
+            <button class="btn btn-secondary" style="font-size: 0.7rem; padding: 2px 8px;" onclick="setCamPreset('0')">📷 Webcam 0</button>
+            <button class="btn btn-secondary" style="font-size: 0.7rem; padding: 2px 8px;" onclick="setCamPreset('synthetic')">🧪 Synthetic Demo</button>
+          </div>
+        </div>
       </div>
 
       <!-- Panel 2: Outbox & Edge-to-Cloud Telemetry -->
@@ -580,6 +601,44 @@
       setTimeout(() => {
         img.src = '/api/stream?t=' + Date.now();
       }, 1500);
+    }
+
+    function setCamPreset(val) {
+      document.getElementById('cam-input').value = val;
+    }
+
+    async function connectCamera() {
+      const input = document.getElementById('cam-input');
+      const msg = document.getElementById('cam-status-msg');
+      const target = input.value.trim();
+      if (!target) {
+        msg.textContent = 'Enter camera target or IP';
+        msg.style.color = '#ef4444';
+        return;
+      }
+      msg.textContent = 'Connecting to ' + target + '...';
+      msg.style.color = '#60a5fa';
+
+      try {
+        const res = await fetch('/api/camera/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: target })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          msg.textContent = 'Connected: ' + target;
+          msg.style.color = '#10b981';
+          const streamImg = document.getElementById('stream-img');
+          streamImg.src = '/api/stream?t=' + Date.now();
+        } else {
+          msg.textContent = 'Error: ' + (data.message || data.error || 'Failed');
+          msg.style.color = '#ef4444';
+        }
+      } catch (err) {
+        msg.textContent = 'Connection error: ' + err;
+        msg.style.color = '#ef4444';
+      }
     }
 
     async function triggerManualSync() {

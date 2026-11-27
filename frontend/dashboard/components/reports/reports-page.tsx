@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import {
   AlertTriangle,
   CalendarDays,
   CarFront,
-  ChevronDown,
   Download,
   Eye,
   FileChartColumn,
@@ -15,7 +15,12 @@ import {
   X,
 } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { WardFiveReport } from '@/components/reports/ward-five-report'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { SpotlightPlate } from '@/components/ui/spotlight-plate'
+import { useScrollSequence } from '@/components/ui/scroll-sequence'
 
 type ReportType = 'Road Condition' | 'Traffic & Congestion' | 'Incident'
 type ReportRow = { id: string; name: string; type: ReportType; date: string }
@@ -39,6 +44,10 @@ function csvValue(value: string) {
 }
 
 export function ReportsPage() {
+  const mainRef = useRef<HTMLElement | null>(null)
+  const prefersReducedMotion = useReducedMotion()
+  useScrollSequence(mainRef)
+
   const [selectedType, setSelectedType] = useState<ReportType>('Road Condition')
   const [city, setCity] = useState('Ahmedabad')
   const [dateRange, setDateRange] = useState('Last 30 days')
@@ -149,40 +158,47 @@ export function ReportsPage() {
   }
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Reports" />
       <section className="dashboard-main reports-main">
-        <header className="topbar reports-topbar">
-          <label className="city-search"><Search /><input aria-label="Search city" defaultValue="Ahmedabad" /></label>
-          <button className="date-filter" type="button"><CalendarDays /><span>Apr 25, 2026&nbsp; 10:42 AM</span><ChevronDown /></button>
-        </header>
+        <DashboardTopbar className="reports-topbar" />
 
         <div className="reports-content">
-          <section className="report-type-grid" aria-label="Choose report type">
-            {reportTypes.map(({ title, type, description, icon }) => (
-              <button key={type} className={`report-type-card ${selectedType === type ? 'is-selected' : ''}`} type="button" aria-pressed={selectedType === type} onClick={() => setSelectedType(type)}>
-                <span className="report-type-icon">{icon}</span>
-                <span className="report-type-copy"><strong>{title}</strong><small>{description}</small></span>
-              </button>
-            ))}
-          </section>
+          <SpotlightPlate>
+            <section className="report-type-grid" aria-label="Choose report type" data-scroll-stage>
+              {reportTypes.map(({ title, type, description, icon }) => (
+                <motion.button
+                  key={type}
+                  className={`report-type-card ${selectedType === type ? 'is-selected' : ''}`}
+                  type="button"
+                  aria-pressed={selectedType === type}
+                  onClick={() => setSelectedType(type)}
+                  whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+                >
+                  <span className="report-type-icon">{icon}</span>
+                  <span className="report-type-copy"><strong>{title}</strong><small>{description}</small></span>
+                </motion.button>
+              ))}
+            </section>
+          </SpotlightPlate>
 
-          <section className="report-parameters panel" aria-labelledby="report-parameters-title">
+          <section className="report-parameters panel" aria-labelledby="report-parameters-title" data-scroll-stage>
             <h1 id="report-parameters-title">Report Parameters</h1>
             <div className="report-parameter-grid">
               <label><span>City / Zone</span><select value={city} onChange={(event) => setCity(event.target.value)}><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option></select></label>
-              <label><span>Date Range</span><span className="parameter-select"><CalendarDays /><select value={dateRange} onChange={(event) => setDateRange(event.target.value)}><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option><option>This year</option></select></span></label>
+              <label><span>Date Range</span><span className="parameter-select"><CalendarDays aria-hidden="true" /><select value={dateRange} onChange={(event) => setDateRange(event.target.value)}><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option><option>This year</option></select></span></label>
               <label><span>Ward</span><select value={ward} onChange={(event) => setWard(event.target.value)}><option>All Wards</option>{Array.from({ length: 9 }, (_, index) => <option key={index}>Ward {index + 1}</option>)}</select></label>
-              <button className="generate-report-button" type="button" onClick={generateReport}><FileChartColumn />Generate Report</button>
+              <Button variant="default" className="generate-report-button" type="button" onClick={generateReport}><FileChartColumn aria-hidden="true" />Generate Report</Button>
             </div>
           </section>
 
-          <section className="generated-reports panel" aria-labelledby="generated-reports-title">
-            <header className="generated-reports-heading"><FileChartColumn /><h2 id="generated-reports-title">Generate Reports</h2></header>
+          <section className="generated-reports panel" aria-labelledby="generated-reports-title" data-scroll-stage>
+            <header className="generated-reports-heading"><FileChartColumn aria-hidden="true" /><h2 id="generated-reports-title">Generate Reports</h2></header>
             <div className="report-list-controls">
-              <label className="report-search"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by any id, type..." aria-label="Search reports" /></label>
+              <label className="report-search"><Search aria-hidden="true" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by ID, name, or type…" aria-label="Search reports" /></label>
               <div className="report-type-filter">
-                <button className="report-filter-button" type="button" aria-label="Filter report list" aria-expanded={isFilterOpen} onClick={() => setIsFilterOpen((current) => !current)}><Filter /></button>
+                <Button variant="outline" size="icon" className="report-filter-button" type="button" aria-label="Filter report list" aria-expanded={isFilterOpen} onClick={() => setIsFilterOpen((current) => !current)}><Filter aria-hidden="true" /></Button>
                 {isFilterOpen && <label className="report-filter-menu"><span>Report type</span><select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All Report Types</option><option>Road Condition</option><option>Traffic &amp; Congestion</option><option>Incident</option></select></label>}
               </div>
             </div>
@@ -191,16 +207,53 @@ export function ReportsPage() {
               <table className="report-table">
                 <caption className="sr-only">Generated reports for Ahmedabad</caption>
                 <thead><tr><th scope="col">Report_ID</th><th scope="col">Report Name</th><th scope="col">Type</th><th scope="col">Date Generated</th><th scope="col">Action</th></tr></thead>
-                <tbody>{filteredReports.map((report) => <tr key={report.id}><td>{report.id}</td><td>{report.name}</td><td>{report.type}</td><td>{report.date}</td><td><div className="report-actions"><button type="button" onClick={() => setViewingReport(report)}><Eye />View</button><button type="button" onClick={() => downloadReport(report)}><Download />Download</button></div></td></tr>)}
+                <tbody>
+                  {filteredReports.map((report) => (
+                    <tr key={report.id}>
+                      <td>{report.id}</td>
+                      <td>{report.name}</td>
+                      <td>{report.type}</td>
+                      <td>{report.date}</td>
+                      <td>
+                        <div className="report-actions">
+                          <Button variant="ghost" size="sm" type="button" onClick={() => setViewingReport(report)}><Eye aria-hidden="true" />View</Button>
+                          <Button variant="ghost" size="sm" type="button" onClick={() => downloadReport(report)}><Download aria-hidden="true" />Download</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                   {filteredReports.length === 0 && <tr><td className="reports-empty" colSpan={5}>No reports match your search.</td></tr>}
                 </tbody>
               </table>
             </div>
           </section>
-          {notice && <div className="section-notice" role="status">{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}><X /></button></div>}
+          {notice && <div className="section-notice" role="status">{notice}<Button variant="ghost" size="icon" type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}><X aria-hidden="true" /></Button></div>}
         </div>
       </section>
-      {viewingReport && <div className="report-modal-backdrop" onClick={() => setViewingReport(null)}>{viewingReport.id === 'R-1010' ? <WardFiveReport onClose={() => setViewingReport(null)} /> : <section className="report-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="report-detail-title" onClick={(event) => event.stopPropagation()}><header><div><FileChartColumn /><h2 id="report-detail-title">Report details</h2></div><button type="button" aria-label="Close report details" onClick={() => setViewingReport(null)}><X /></button></header><dl><div><dt>Report ID</dt><dd>{viewingReport.id}</dd></div><div><dt>Report name</dt><dd>{viewingReport.name}</dd></div><div><dt>Report type</dt><dd>{viewingReport.type}</dd></div><div><dt>Date generated</dt><dd>{viewingReport.date}</dd></div><div><dt>Date range</dt><dd>{dateRange}</dd></div></dl><button className="generate-report-button" type="button" onClick={() => downloadReport(viewingReport)}><Download aria-hidden="true" />Download report</button></section>}</div>}
+      {viewingReport && (
+        <div className="report-modal-backdrop" onClick={() => setViewingReport(null)}>
+          {viewingReport.id === 'R-1010' ? (
+            <WardFiveReport onClose={() => setViewingReport(null)} />
+          ) : (
+            <section className="report-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="report-detail-title" onClick={(event) => event.stopPropagation()}>
+              <header>
+                <div><FileChartColumn aria-hidden="true" /><h2 id="report-detail-title">Report details</h2></div>
+                <Button variant="outline" size="icon" type="button" aria-label="Close report details" onClick={() => setViewingReport(null)}><X aria-hidden="true" /></Button>
+              </header>
+              <dl>
+                <div><dt>Report ID</dt><dd>{viewingReport.id}</dd></div>
+                <div><dt>Report name</dt><dd>{viewingReport.name}</dd></div>
+                <div><dt>Report type</dt><dd>{viewingReport.type}</dd></div>
+                <div><dt>Date generated</dt><dd>{viewingReport.date}</dd></div>
+                <div><dt>Date range</dt><dd>{dateRange}</dd></div>
+              </dl>
+              <Button variant="default" className="generate-report-button" type="button" onClick={() => downloadReport(viewingReport)}>
+                <Download aria-hidden="true" />Download report
+              </Button>
+            </section>
+          )}
+        </div>
+      )}
     </main>
   )
 }
