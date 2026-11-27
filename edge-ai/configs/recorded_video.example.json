@@ -1,0 +1,30 @@
+{
+  "device_id": "BUS-TEST-01",
+  "bus_id": "BUS-TEST",
+  "camera": {
+    "camera_id": "CAM-FRONT",
+    "source": "path/to/recorded_footage.mp4",
+    "frame_skip": 0,
+    "use_video_timestamps": true,
+    "pace_to_fps": false
+  },
+  "detectors": {
+    "device": "auto",
+    "backend": "yolo",
+    "traffic_model": "edge-ai/models/pretrained/yolo11n.pt",
+    "road_model": "edge-ai/models/pretrained/rdd2022-yolov8s.pt",
+    "conf_threshold": 0.25
+  },
+  "outbox": {
+    "db_path": "./edge_storage_replay.db",
+    "max_retries": 5,
+    "base_backoff_seconds": 5.0
+  },
+  "sync": {
+    "enabled": false
+  },
+  "monitoring": {
+    "enabled": true,
+    "report_interval_seconds": 10.0
+  }
+}

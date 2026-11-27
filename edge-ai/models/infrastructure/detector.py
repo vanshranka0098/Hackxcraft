@@ -1,11 +1,29 @@
 """
-MargDarshak - Infrastructure Monitoring Object Detector
+MargDarshak - Infrastructure Monitoring Detector
 
-Specializes `YOLODetector` for visible road infrastructure damage:
+Specializes `YOLODetector` for detecting visible damaged roadside infrastructure
+across four configurable categories:
   - 0 -> "damaged_signboard"
   - 1 -> "broken_divider"
   - 2 -> "damaged_guardrail"
   - 3 -> "damaged_sign_pole"
+
+Note on Model Weights:
+    Generic COCO-pretrained weights do NOT detect damaged signboards, broken
+    dividers, guardrails, or sign poles. Dedicated infrastructure-damage
+    datasets and fine-tuned weights are required for real-world deployment.
+
+Missing-Infrastructure Limitation & Future Inventory Integration Point:
+    A visual object detector can only observe *present* damaged assets; it
+    cannot reliably assert that a signboard or divider is *missing* without
+    knowing what was expected at that GPS coordinate. Any future
+    `possible_missing` workflow must compare camera observations against an
+    external mapped infrastructure inventory containing:
+      - asset_id
+      - asset_type
+      - expected_location (WGS 84 latitude/longitude)
+      - expected_status
+      - last_inspection_info
 """
 
 from __future__ import annotations
@@ -32,6 +50,10 @@ INFRASTRUCTURE_CLASS_MAP: Dict[int, str] = {
 class InfrastructureDetector(YOLODetector):
     """
     Infrastructure damage detector built on `YOLODetector`.
+
+    Filters predictions to supported infrastructure-damage classes and maps
+    model class IDs to MargDarshak class names while preserving `Detection`
+    compatibility with `ByteTracker` and `EventRuleEngine`.
     """
 
     def __init__(
@@ -69,15 +91,21 @@ class InfrastructureDetector(YOLODetector):
         camera_id: str,
         timestamp: datetime,
     ) -> List[Detection]:
+        """
+        Delegate inference to `YOLODetector._predict_raw`, then filter to
+        supported infrastructure classes and map class names.
+        """
         raw_detections = super()._predict_raw(
             image=image,
             camera_id=camera_id,
             timestamp=timestamp,
         )
+
         mapped: List[Detection] = []
         for det in raw_detections:
             target_name = self.class_map.get(det.class_id)
             if target_name is None:
                 continue
             mapped.append(replace(det, class_name=target_name))
+
         return mapped

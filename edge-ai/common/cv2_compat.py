@@ -14,6 +14,7 @@ Provides:
 from __future__ import annotations
 
 import io
+import json
 import logging
 import urllib.request
 from pathlib import Path
@@ -31,12 +32,30 @@ except ImportError:
     _real_cv2 = None  # type: ignore[assignment]
     HAS_NATIVE_CV2 = False
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
+
+__version__ = getattr(_real_cv2, "__version__", "compat-1.0")
 
 COLOR_BGR2GRAY = getattr(_real_cv2, "COLOR_BGR2GRAY", 6)
 COLOR_BGR2RGB = getattr(_real_cv2, "COLOR_BGR2RGB", 4)
+COLOR_GRAY2BGR = getattr(_real_cv2, "COLOR_GRAY2BGR", 8)
+COLOR_GRAY2RGB = getattr(_real_cv2, "COLOR_GRAY2RGB", 108)
+COLOR_BGRA2BGR = getattr(_real_cv2, "COLOR_BGRA2BGR", 1)
+COLOR_BGRA2RGB = getattr(_real_cv2, "COLOR_BGRA2RGB", 3)
+COLOR_BGRA2GRAY = getattr(_real_cv2, "COLOR_BGRA2GRAY", 10)
+
 INTER_LINEAR = getattr(_real_cv2, "INTER_LINEAR", 1)
+INTER_CUBIC = getattr(_real_cv2, "INTER_CUBIC", 2)
+INTER_AREA = getattr(_real_cv2, "INTER_AREA", 3)
+
 FONT_HERSHEY_SIMPLEX = getattr(_real_cv2, "FONT_HERSHEY_SIMPLEX", 0)
+
+CAP_PROP_POS_MSEC = getattr(_real_cv2, "CAP_PROP_POS_MSEC", 0)
+CAP_PROP_POS_FRAMES = getattr(_real_cv2, "CAP_PROP_POS_FRAMES", 1)
+CAP_PROP_FRAME_WIDTH = getattr(_real_cv2, "CAP_PROP_FRAME_WIDTH", 3)
+CAP_PROP_FRAME_HEIGHT = getattr(_real_cv2, "CAP_PROP_FRAME_HEIGHT", 4)
+CAP_PROP_FPS = getattr(_real_cv2, "CAP_PROP_FPS", 5)
+CAP_PROP_FRAME_COUNT = getattr(_real_cv2, "CAP_PROP_FRAME_COUNT", 7)
 
 
 def _jpeg_bytes_to_bgr(jpeg_bytes: bytes) -> Optional[np.ndarray]:
@@ -99,6 +118,9 @@ class DroidCamMJPEGCapture:
     def isOpened(self) -> bool:
         return self._opened and self._resp is not None
 
+    def get(self, prop_id: int) -> float:
+        return 0.0
+
     def read(self) -> Tuple[bool, Optional[np.ndarray]]:
         if not self.isOpened():
             return False, None
@@ -145,7 +167,7 @@ class DroidCamMJPEGCapture:
 
 
 class _FallbackVideoWriter:
-    """Writes MJPEG concatenated frames to disk using Pillow."""
+    """Writes MJPEG concatenated frames to disk using Pillow with embedded stream metadata."""
 
     def __init__(
         self,
@@ -155,6 +177,7 @@ class _FallbackVideoWriter:
         frameSize: Tuple[int, int],
     ) -> None:
         self.filename = Path(filename)
+        self.fps = float(fps)
         self.frameSize = frameSize
         self._frames: List[bytes] = []
         self._released = False
@@ -166,7 +189,18 @@ class _FallbackVideoWriter:
     def release(self) -> None:
         if not self._released:
             self.filename.parent.mkdir(parents=True, exist_ok=True)
-            self.filename.write_bytes(b"".join(self._frames))
+            meta_bytes = (
+                b"MDMETA:"
+                + json.dumps(
+                    {
+                        "fps": self.fps,
+                        "width": int(self.frameSize[0]),
+                        "height": int(self.frameSize[1]),
+                    }
+                ).encode("utf-8")
+                + b"\n"
+            )
+            self.filename.write_bytes(meta_bytes + b"".join(self._frames))
             self._released = True
 
 
@@ -184,6 +218,9 @@ class _FallbackVideoCapture:
         self._frames: List[np.ndarray] = []
         self._idx = 0
         self._opened = False
+        self._fps: float = 0.0
+        self._width: int = 0
+        self._height: int = 0
 
         if isinstance(source, str) and (
             source.startswith("http://") or source.startswith("https://")
@@ -194,6 +231,17 @@ class _FallbackVideoCapture:
             path = Path(source)
             if path.is_file():
                 raw = path.read_bytes()
+                if raw.startswith(b"MDMETA:"):
+                    nl = raw.find(b"\n")
+                    if nl != -1:
+                        try:
+                            meta = json.loads(raw[7:nl].decode("utf-8"))
+                            self._fps = float(meta.get("fps", 0.0))
+                            self._width = int(meta.get("width", 0))
+                            self._height = int(meta.get("height", 0))
+                        except Exception:
+                            pass
+                        raw = raw[nl + 1 :]
                 frames = self._extract_jpeg_frames(raw)
                 if not frames:
                     single = _jpeg_bytes_to_bgr(raw)
@@ -202,6 +250,25 @@ class _FallbackVideoCapture:
                 if frames:
                     self._frames = frames
                     self._opened = True
+                    if self._width == 0 or self._height == 0:
+                        self._height, self._width = int(frames[0].shape[0]), int(frames[0].shape[1])
+                    if self._fps <= 0.0:
+                        self._fps = 30.0
+
+    def get(self, prop_id: int) -> float:
+        if self._mjpeg_stream is not None:
+            return self._mjpeg_stream.get(prop_id)
+        if prop_id == CAP_PROP_FPS:
+            return float(self._fps)
+        if prop_id == CAP_PROP_FRAME_WIDTH:
+            return float(self._width)
+        if prop_id == CAP_PROP_FRAME_HEIGHT:
+            return float(self._height)
+        if prop_id == CAP_PROP_FRAME_COUNT:
+            return float(len(self._frames))
+        if prop_id == CAP_PROP_POS_FRAMES:
+            return float(self._idx)
+        return 0.0
 
     @staticmethod
     def _extract_jpeg_frames(raw: bytes) -> List[np.ndarray]:
@@ -294,17 +361,33 @@ def VideoWriter(
 def cvtColor(image: np.ndarray, code: int) -> np.ndarray:
     if HAS_NATIVE_CV2:
         return _real_cv2.cvtColor(image, code)
-    if code == COLOR_BGR2GRAY:
+    if code in (COLOR_BGR2GRAY, COLOR_BGRA2GRAY):
         if image.ndim == 2:
             return image.copy()
-        # Standard ITU-R BT.601 luma from BGR
+        # Standard ITU-R BT.601 luma from BGR / BGRA
         b = image[:, :, 0].astype(np.float32)
         g = image[:, :, 1].astype(np.float32)
         r = image[:, :, 2].astype(np.float32)
         gray = np.clip(0.114 * b + 0.587 * g + 0.299 * r, 0, 255).astype(np.uint8)
         return gray
     if code == COLOR_BGR2RGB:
-        return image[:, :, ::-1].copy()
+        if image.ndim == 2:
+            return np.stack([image, image, image], axis=-1)
+        return image[:, :, 2::-1].copy()
+    if code == COLOR_BGRA2BGR:
+        if image.ndim == 3 and image.shape[2] >= 3:
+            return image[:, :, :3].copy()
+        return image.copy()
+    if code == COLOR_BGRA2RGB:
+        if image.ndim == 3 and image.shape[2] >= 3:
+            return image[:, :, [2, 1, 0]].copy()
+        return image.copy()
+    if code in (COLOR_GRAY2BGR, COLOR_GRAY2RGB):
+        if image.ndim == 2:
+            return np.stack([image, image, image], axis=-1)
+        if image.ndim == 3 and image.shape[2] == 1:
+            return np.repeat(image, 3, axis=2)
+        return image.copy()
     return image.copy()
 
 
@@ -316,9 +399,64 @@ def resize(
     if HAS_NATIVE_CV2:
         return _real_cv2.resize(image, dsize, interpolation=interpolation)
     w, h = int(dsize[0]), int(dsize[1])
+    if interpolation == INTER_CUBIC:
+        resample = Image.Resampling.BICUBIC
+    elif interpolation == INTER_AREA:
+        resample = Image.Resampling.BOX
+    else:
+        resample = Image.Resampling.BILINEAR
+    if image.ndim == 3 and image.shape[2] == 1:
+        pil_img = Image.fromarray(image[:, :, 0])
+        resized = pil_img.resize((w, h), resample=resample)
+        return np.asarray(resized, dtype=image.dtype)[:, :, None].copy()
     pil_img = Image.fromarray(image)
-    resized = pil_img.resize((w, h), resample=Image.Resampling.BILINEAR)
+    resized = pil_img.resize((w, h), resample=resample)
     return np.asarray(resized, dtype=image.dtype).copy()
+
+
+def GaussianBlur(
+    src: np.ndarray,
+    ksize: Tuple[int, int],
+    sigmaX: float = 0.0,
+) -> np.ndarray:
+    if HAS_NATIVE_CV2:
+        return _real_cv2.GaussianBlur(src, ksize, sigmaX)
+    radius = max(0.5, float(sigmaX) if sigmaX > 0.0 else max(ksize) / 4.0)
+    if src.ndim == 3 and src.shape[2] == 1:
+        pil_img = Image.fromarray(src[:, :, 0])
+        blurred = pil_img.filter(ImageFilter.GaussianBlur(radius=radius))
+        return np.asarray(blurred, dtype=src.dtype)[:, :, None].copy()
+    pil_img = Image.fromarray(src)
+    blurred = pil_img.filter(ImageFilter.GaussianBlur(radius=radius))
+    return np.asarray(blurred, dtype=src.dtype).copy()
+
+
+class _FallbackCLAHE:
+    """Lightweight contrast-limited histogram normalization fallback for cv2.CLAHE."""
+
+    def __init__(self, clipLimit: float = 2.0, tileGridSize: Tuple[int, int] = (8, 8)) -> None:
+        self.clipLimit = float(clipLimit)
+        self.tileGridSize = tileGridSize
+
+    def apply(self, src: np.ndarray) -> np.ndarray:
+        arr = np.asarray(src)
+        if arr.size == 0:
+            return arr.copy()
+        lo = float(np.percentile(arr, 2))
+        hi = float(np.percentile(arr, 98))
+        if hi <= lo:
+            return arr.astype(np.uint8).copy()
+        scaled = (arr.astype(np.float32) - lo) * (255.0 / (hi - lo))
+        return np.clip(scaled, 0, 255).astype(np.uint8)
+
+
+def createCLAHE(
+    clipLimit: float = 2.0,
+    tileGridSize: Tuple[int, int] = (8, 8),
+) -> Any:
+    if HAS_NATIVE_CV2:
+        return _real_cv2.createCLAHE(clipLimit=clipLimit, tileGridSize=tileGridSize)
+    return _FallbackCLAHE(clipLimit=clipLimit, tileGridSize=tileGridSize)
 
 
 def minMaxLoc(

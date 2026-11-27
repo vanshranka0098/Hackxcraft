@@ -1,0 +1,190 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "frame_source": "real_dataset_images(60_unique_resized_640x480)",
+  "warmup_frames": 10,
+  "timed_frames_per_run": 50,
+  "repetitions": 3,
+  "sequential_fp32": {
+    "runs": [
+      {
+        "parallel": false,
+        "timed_frames": 50,
+        "total_wall_s": 1.541,
+        "fps": 32.45,
+        "mean_ms": 30.81,
+        "p50_ms": 28.62,
+        "p95_ms": 43.12,
+        "p99_ms": 44.73,
+        "peak_torch_mem_mb": 127.1,
+        "nvidia_smi_mem_used_mb": 253.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {}
+      },
+      {
+        "parallel": false,
+        "timed_frames": 50,
+        "total_wall_s": 1.5817,
+        "fps": 31.61,
+        "mean_ms": 31.63,
+        "p50_ms": 30.12,
+        "p95_ms": 39.9,
+        "p99_ms": 47.1,
+        "peak_torch_mem_mb": 290.3,
+        "nvidia_smi_mem_used_mb": 535.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {}
+      },
+      {
+        "parallel": false,
+        "timed_frames": 50,
+        "total_wall_s": 1.4049,
+        "fps": 35.59,
+        "mean_ms": 28.09,
+        "p50_ms": 27.42,
+        "p95_ms": 34.41,
+        "p99_ms": 37.5,
+        "peak_torch_mem_mb": 452.7,
+        "nvidia_smi_mem_used_mb": 785.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {}
+      }
+    ],
+    "mean_latency_ms": 30.18,
+    "std_latency_ms": 1.51,
+    "mean_fps": 33.22
+  },
+  "parallel_fp32": {
+    "runs": [
+      {
+        "parallel": true,
+        "timed_frames": 50,
+        "total_wall_s": 1.1858,
+        "fps": 42.17,
+        "mean_ms": 23.71,
+        "p50_ms": 22.34,
+        "p95_ms": 30.46,
+        "p99_ms": 34.2,
+        "peak_torch_mem_mb": 266.1,
+        "nvidia_smi_mem_used_mb": 493.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {
+          "traffic_safety": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.226,
+            "mean_inference_ms": 24.549
+          },
+          "road_defect": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.292,
+            "mean_inference_ms": 21.632
+          },
+          "waterlogging": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.432,
+            "mean_inference_ms": 21.137
+          }
+        }
+      },
+      {
+        "parallel": true,
+        "timed_frames": 50,
+        "total_wall_s": 1.2341,
+        "fps": 40.52,
+        "mean_ms": 24.67,
+        "p50_ms": 23.16,
+        "p95_ms": 31.05,
+        "p99_ms": 31.52,
+        "peak_torch_mem_mb": 432.4,
+        "nvidia_smi_mem_used_mb": 741.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {
+          "traffic_safety": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.183,
+            "mean_inference_ms": 25.45
+          },
+          "road_defect": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.275,
+            "mean_inference_ms": 22.38
+          },
+          "waterlogging": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.342,
+            "mean_inference_ms": 23.773
+          }
+        }
+      },
+      {
+        "parallel": true,
+        "timed_frames": 50,
+        "total_wall_s": 1.1934,
+        "fps": 41.9,
+        "mean_ms": 23.86,
+        "p50_ms": 23.65,
+        "p95_ms": 31.58,
+        "p99_ms": 33.74,
+        "peak_torch_mem_mb": 594.9,
+        "nvidia_smi_mem_used_mb": 991.0,
+        "events_enqueued": 12,
+        "detector_errors": 0,
+        "parallel_dropped_frames": 0,
+        "parallel_worker_failures": 0,
+        "workers": {
+          "traffic_safety": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.145,
+            "mean_inference_ms": 25.72
+          },
+          "road_defect": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.285,
+            "mean_inference_ms": 22.196
+          },
+          "waterlogging": {
+            "processed_count": 60,
+            "failure_count": 0,
+            "dropped_count": 0,
+            "mean_queue_wait_ms": 0.422,
+            "mean_inference_ms": 21.199
+          }
+        }
+      }
+    ],
+    "mean_latency_ms": 24.08,
+    "std_latency_ms": 0.42,
+    "mean_fps": 41.53
+  },
+  "speedup": 1.25
+}

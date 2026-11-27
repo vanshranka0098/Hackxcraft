@@ -16,6 +16,7 @@ from rules import (
     ClassRuleConfig,
     EventRuleEngine,
     RuleEngineConfig,
+    WaterloggingTemporalConfig,
 )
 from validator import (
     CONTRACT_VERSION,
@@ -41,6 +42,7 @@ __all__ = [
     "PrivacyInfo",
     "RuleEngineConfig",
     "SourceInfo",
+    "WaterloggingTemporalConfig",
     "format_utc_timestamp",
     "is_valid_event",
     "validate_event",

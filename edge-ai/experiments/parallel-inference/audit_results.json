@@ -1,0 +1,314 @@
+{
+  "environment": {
+    "python": "3.14.0",
+    "torch": "2.14.0+cu130",
+    "cuda_device": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "vram_total_mb": 6143.5
+  },
+  "checkpoint_sha256": {
+    "waterlogging-cls-best.pt": "035227113f8d8abe7e22d1acbc1b73a27bed46bdb54a38fd40639af51c1b8986",
+    "waterlogging-road-hazard-yolov8n.pt": "7a416d6564e50ece111dd8384673cc49c18b2f8dbcd489f6717476efd681ee2b",
+    "rdd2022-yolov8s.pt": "94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55",
+    "rdd2022-yolov8s-p2-E.pt": "bf1cf729618fc28d9499022d9c38ba9f9b37cf23a547e0326d6d3bd10c71a091",
+    "rdd2022-yolov8s-india-ft.pt": "138827d8702fc8665e9f8ed1f5e34d7c339acfd65fcb4d81b2da54b0c0401a9e",
+    "yolo11n.pt": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+  },
+  "timing_discrepancy": {
+    "consolidation_exact_random480_baseline_cuda": {
+      "mean_ms": 25.36,
+      "p50_ms": 25.22,
+      "p95_ms": 26.78,
+      "p99_ms": 29.52,
+      "fps": 39.42,
+      "per_model_mean_ms": {
+        "ts": 8.41,
+        "rd": 8.8,
+        "wl": 8.15
+      }
+    },
+    "consolidation_models_real30_cuda0": {
+      "mean_ms": 32.99,
+      "p50_ms": 32.07,
+      "p95_ms": 38.61,
+      "p99_ms": 47.06,
+      "fps": 30.31,
+      "per_model_mean_ms": {
+        "ts": 11.48,
+        "rd": 12.87,
+        "wl": 8.63
+      }
+    },
+    "latest_models_real30_cuda0": {
+      "mean_ms": 33.23,
+      "p50_ms": 32.65,
+      "p95_ms": 37.71,
+      "p99_ms": 42.59,
+      "fps": 30.09,
+      "per_model_mean_ms": {
+        "ts": 11.17,
+        "rd": 12.95,
+        "wl": 9.1
+      }
+    }
+  },
+  "audit": {
+    "idle_nvidia_smi": {
+      "vram_used_mb": 289.0,
+      "vram_total_mb": 6144.0,
+      "gpu_util_pct": 52.0,
+      "sm_clock_mhz": 1965.0,
+      "power_w": 51.65
+    },
+    "loaded_3models_memory": {
+      "pytorch_allocated_mb": 176.45,
+      "pytorch_reserved_mb": 192.0,
+      "nvidia_smi": {
+        "vram_used_mb": 289.0,
+        "vram_total_mb": 6144.0,
+        "gpu_util_pct": 52.0,
+        "sm_clock_mhz": 1965.0,
+        "power_w": 51.65
+      }
+    },
+    "concurrency_profiler": {
+      "sequential_5frames": {
+        "total_cuda_kernel_ms": 340.34,
+        "total_cpu_ms": 474.54
+      },
+      "parallel_5frames": {
+        "total_cuda_kernel_ms": 108.13,
+        "total_cpu_ms": 106.88
+      }
+    },
+    "repeated_runs": {
+      "seq_fp32": [
+        {
+          "mean_ms": 34.79,
+          "p50_ms": 34.29,
+          "p95_ms": 38.51,
+          "p99_ms": 40.64,
+          "fps": 28.72,
+          "run": 1,
+          "pytorch_peak_alloc_mb": 200.24,
+          "pytorch_peak_res_mb": 498.0,
+          "nvidia_smi_vram_used_mb": 649.0,
+          "nvidia_smi_gpu_util_pct": 43.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 34.79,
+          "p50_ms": 35.12,
+          "p95_ms": 37.84,
+          "p99_ms": 40.66,
+          "fps": 28.71,
+          "run": 2,
+          "pytorch_peak_alloc_mb": 408.96,
+          "pytorch_peak_res_mb": 870.0,
+          "nvidia_smi_vram_used_mb": 1029.0,
+          "nvidia_smi_gpu_util_pct": 46.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 34.65,
+          "p50_ms": 34.55,
+          "p95_ms": 37.73,
+          "p99_ms": 38.79,
+          "fps": 28.83,
+          "run": 3,
+          "pytorch_peak_alloc_mb": 616.64,
+          "pytorch_peak_res_mb": 1260.0,
+          "nvidia_smi_vram_used_mb": 1419.0,
+          "nvidia_smi_gpu_util_pct": 52.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        }
+      ],
+      "par_fp32": [
+        {
+          "mean_ms": 24.91,
+          "p50_ms": 24.6,
+          "p95_ms": 26.81,
+          "p99_ms": 35.47,
+          "fps": 40.12,
+          "run": 1,
+          "pytorch_peak_alloc_mb": 298.08,
+          "pytorch_peak_res_mb": 700.0,
+          "nvidia_smi_vram_used_mb": 851.0,
+          "nvidia_smi_gpu_util_pct": 59.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 24.26,
+          "p50_ms": 24.31,
+          "p95_ms": 25.82,
+          "p99_ms": 26.24,
+          "fps": 41.21,
+          "run": 2,
+          "pytorch_peak_alloc_mb": 506.92,
+          "pytorch_peak_res_mb": 1072.0,
+          "nvidia_smi_vram_used_mb": 1231.0,
+          "nvidia_smi_gpu_util_pct": 67.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 25.03,
+          "p50_ms": 25.07,
+          "p95_ms": 28.03,
+          "p99_ms": 28.4,
+          "fps": 39.94,
+          "run": 3,
+          "pytorch_peak_alloc_mb": 709.15,
+          "pytorch_peak_res_mb": 1462.0,
+          "nvidia_smi_vram_used_mb": 1621.0,
+          "nvidia_smi_gpu_util_pct": 65.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        }
+      ],
+      "seq_fp16": [
+        {
+          "mean_ms": 38.27,
+          "p50_ms": 37.6,
+          "p95_ms": 40.78,
+          "p99_ms": 53.57,
+          "fps": 26.11,
+          "run": 1,
+          "pytorch_peak_alloc_mb": 276.04,
+          "pytorch_peak_res_mb": 700.0,
+          "nvidia_smi_vram_used_mb": 859.0,
+          "nvidia_smi_gpu_util_pct": 41.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 36.08,
+          "p50_ms": 35.48,
+          "p95_ms": 40.55,
+          "p99_ms": 44.11,
+          "fps": 27.69,
+          "run": 2,
+          "pytorch_peak_alloc_mb": 484.5,
+          "pytorch_peak_res_mb": 1072.0,
+          "nvidia_smi_vram_used_mb": 1231.0,
+          "nvidia_smi_gpu_util_pct": 32.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 36.63,
+          "p50_ms": 36.3,
+          "p95_ms": 42.26,
+          "p99_ms": 42.93,
+          "fps": 27.27,
+          "run": 3,
+          "pytorch_peak_alloc_mb": 692.18,
+          "pytorch_peak_res_mb": 1482.0,
+          "nvidia_smi_vram_used_mb": 1641.0,
+          "nvidia_smi_gpu_util_pct": 34.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        }
+      ],
+      "par_fp16": [
+        {
+          "mean_ms": 24.38,
+          "p50_ms": 24.18,
+          "p95_ms": 26.81,
+          "p99_ms": 28.2,
+          "fps": 41.0,
+          "run": 1,
+          "pytorch_peak_alloc_mb": 357.32,
+          "pytorch_peak_res_mb": 870.0,
+          "nvidia_smi_vram_used_mb": 1029.0,
+          "nvidia_smi_gpu_util_pct": 46.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 25.17,
+          "p50_ms": 24.91,
+          "p95_ms": 27.62,
+          "p99_ms": 28.06,
+          "fps": 39.71,
+          "run": 2,
+          "pytorch_peak_alloc_mb": 563.5,
+          "pytorch_peak_res_mb": 1242.0,
+          "nvidia_smi_vram_used_mb": 1401.0,
+          "nvidia_smi_gpu_util_pct": 45.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        },
+        {
+          "mean_ms": 25.79,
+          "p50_ms": 24.92,
+          "p95_ms": 29.7,
+          "p99_ms": 33.78,
+          "fps": 38.75,
+          "run": 3,
+          "pytorch_peak_alloc_mb": 771.95,
+          "pytorch_peak_res_mb": 1652.0,
+          "nvidia_smi_vram_used_mb": 1811.0,
+          "nvidia_smi_gpu_util_pct": 46.0,
+          "dropped_frames": 0,
+          "worker_failures": 0
+        }
+      ]
+    },
+    "per_model_seq_vs_par_fp32": {
+      "waterlogging": {
+        "tot_a": 0,
+        "tot_b": 0,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.0,
+        "max_bbox_diff": 0.0
+      },
+      "road_defect": {
+        "tot_a": 19,
+        "tot_b": 19,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.0,
+        "max_bbox_diff": 0.0
+      },
+      "traffic_safety": {
+        "tot_a": 147,
+        "tot_b": 147,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.0,
+        "max_bbox_diff": 0.0
+      }
+    },
+    "per_model_fp32_vs_fp16": {
+      "waterlogging": {
+        "tot_a": 0,
+        "tot_b": 0,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.0,
+        "max_bbox_diff": 0.0
+      },
+      "road_defect": {
+        "tot_a": 19,
+        "tot_b": 19,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.004186,
+        "max_bbox_diff": 0.00122
+      },
+      "traffic_safety": {
+        "tot_a": 147,
+        "tot_b": 147,
+        "count_mismatch_frames": 0,
+        "cls_mismatch": 0,
+        "max_conf_diff": 0.006857,
+        "max_bbox_diff": 0.08841
+      }
+    }
+  }
+}

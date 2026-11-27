@@ -129,15 +129,18 @@ margdarshak/
 ├── scripts/
 │   └── dev.js                   # Full-stack orchestrator (Backend + Next.js Dashboard)
 ├── edge-ai/
-│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --display, --admin)
+│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --parallel, --admin)
 │   ├── admin/                   # Zero-dependency diagnostic HUD & live optical stream (:8088)
 │   ├── inference/               # Stream manager, DroidCam client, ONNX detector
-│   ├── models/                  # Road defect, Traffic, Infrastructure, ALPR detectors
+│   ├── models/                  # Road defect, Traffic, Infrastructure, Waterlogging, ALPR
+│   ├── monitoring/              # Thread-safe EdgeHealthMonitor & diagnostics
 │   ├── tracking/                # ByteTrack multi-camera tracker
 │   ├── gps/                     # NMEA parser, GPSManager, simulated & serial readers
 │   ├── event-generator/         # EventBuilder, EventRuleEngine, Contract v1.0.0 validator
-│   ├── storage/                 # Durable SQLiteOutbox and OutboxSyncWorker
-│   └── tests/                   # 88 unit and integration tests
+│   ├── storage/                 # Durable SQLiteOutbox, SyncWorker, and OutboxSyncWorker
+│   ├── experiments/             # ParallelEdgeRunner & RTX 3050 consolidation benchmarks
+│   ├── scripts/                 # Benchmarking, deployment verification & field validation
+│   └── tests/                   # 217 unit and pipeline tests
 ├── backend/
 │   ├── app/
 │   │   ├── main.py              # FastAPI application entrypoint
@@ -194,7 +197,7 @@ cd MargDarshak
 
 There is intentionally no fabricated `pip install` or `npm run` command here: those commands should be added after the actual package files and scripts exist.
 
-## Configuration
+## Configuration:
 
 Do not commit secrets. Use environment variables or a local, ignored `.env` file. Expected configuration categories include:
 
@@ -227,6 +230,7 @@ The prototype should demonstrate a complete, testable path from a video frame to
 - [System architecture and component communication](docs/SYSTEM_ARCHITECTURE.md)
 - [API and JSON event contract](docs/API_CONTRACT.md)
 - [GitHub repository profile](docs/REPOSITORY_PROFILE.md)
+- [Edge AI Pipeline & Parallel Inference Guide](edge-ai/README.md)
 - [Team Coordination & Role Workflows](docs/README.md#2-team-workflow--role-status-docsteam)
   - [AI Model Status](docs/team/AI_MODEL_STATUS.md) (`edge-ai/`)
   - [Dashboard Status](docs/team/DASHBOARD_STATUS.md) (`frontend/`)
@@ -234,6 +238,22 @@ The prototype should demonstrate a complete, testable path from a video frame to
   - [Integration Handoffs](docs/team/INTEGRATION_HANDOFF.md)
   - [Development Log](docs/team/DEVELOPMENT_LOG.md)
   - [Technical Decisions (ADRs)](docs/team/TECHNICAL_DECISIONS.md)
+  - [Parallel Inference Architecture](docs/team/PARALLEL_INFERENCE_ARCHITECTURE.md)
+  - [Production Parallel Inference Integration](docs/team/PRODUCTION_PARALLEL_INFERENCE_INTEGRATION.md)
+  - [End-to-End Pipeline Benchmark](docs/team/END_TO_END_PIPELINE_BENCHMARK.md)
+  - [Final Integration Validation](docs/team/FINAL_INTEGRATION_VALIDATION.md)
+
+## Edge AI Multi-Model & Parallel Inference Status
+
+The `edge-ai/` service runs three independent FP32 vision models on incoming road frames (`EdgePipeline` in `edge-ai/main.py`):
+
+- **Waterlogging:** `WaterloggingClassifierDetector` (EfficientNet-B0, `imgsz=224`, `conf=0.40`).
+- **Road Damage:** `RoadDefectDetector` (YOLOv8s P2-E, `imgsz=640`, `conf=0.25`).
+- **Human & Vehicle:** `TrafficSafetyDetector` (YOLO11n, `imgsz=640`, `conf=0.25`).
+
+When enabled with `--parallel` (`PipelineConfig.parallel_inference=True`), `ParallelEdgeRunner` executes each model in an isolated worker thread with a bounded queue and dedicated CUDA stream before merging detections into ByteTrack, `EventRuleEngine`, and `SQLiteOutbox`. Sequential mode remains the default fallback. On an RTX 3050 6GB Laptop GPU (3×50-frame integrated `EdgePipeline` benchmark), Sequential FP32 averaged **33.22 FPS** (`30.18 ms`) vs **41.53 FPS** (`24.08 ms`) in Parallel FP32 (**1.25×** speedup). See [edge-ai/README.md](edge-ai/README.md) for setup, checkpoint paths, tests, and benchmark commands.
+
+> **Validation Caveat:** Real-world dashcam video validation and Indian-road human/vehicle (`yolo11n`) accuracy validation remain **pending**; current results do not constitute complete production or field validation.
 
 ## Contributing
 

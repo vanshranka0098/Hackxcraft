@@ -1,0 +1,13 @@
+# MargDarshak Edge AI — Core Runtime Dependencies
+# Tested on: Windows 11, Python 3.14.0
+# Install PyTorch for your target hardware first (CPU-only or CUDA):
+#   CPU-only: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   CUDA:     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126  (match local CUDA driver)
+
+numpy>=1.26.0
+opencv-python>=4.9.0
+pydantic>=2.6.0
+scipy>=1.11.0
+ultralytics>=8.3.0
+torch>=2.2.0
+torchvision>=0.17.0
