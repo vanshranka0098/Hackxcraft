@@ -141,13 +141,15 @@ logger = logging.getLogger(__name__)
 
 class HeuristicLiveDetector(BaseDetector):
     """
-    Lightweight OpenCV contour/gradient detector used when live camera testing is
+    Stabilized OpenCV region-contrast detector used when live camera testing is
     requested (`backend='demo'`) or when pretrained `.pt` weights are not present locally.
 
-    Analyzes actual live camera frame pixels (dark road regions / edges) to emit
-    realistic, deterministic `Detection` objects (`pothole`, `surface_damage`,
-    `waterlogging`, `damaged_signboard`, `car`, `pedestrian`) so the full Edge -> Outbox ->
-    Backend -> GIS Map Dashboard pipeline can be verified live with a USB smartphone camera.
+    Features:
+    - Blank-screen, dark-lens, and uniform-sky rejection (returns no detections when
+      the scene lacks real structural contrast).
+    - Coarse grid-cell contrast analysis (eliminates single-pixel noise jumping).
+    - Exponential Moving Average (EMA) + deadband locking + hold-frame hysteresis
+      so bounding boxes remain rock-steady with zero blinking.
     """
 
     def __init__(
@@ -166,9 +168,65 @@ class HeuristicLiveDetector(BaseDetector):
         self.module = module
         self.emit_interval_frames = max(1, int(emit_interval_frames))
         self._call_count = 0
+        self._smooth_box: Optional[Tuple[float, float, float, float]] = None
+        self._hold_frames: int = 0
+        self._active_class: Optional[Tuple[int, str, float]] = None
 
     def load(self) -> None:
         self._loaded = True
+
+    def _find_salient_cell(
+        self,
+        roi: np.ndarray,
+        mode: str,
+        grid_cols: int = 6,
+        grid_rows: int = 4,
+    ) -> Optional[Tuple[float, float, float]]:
+        """
+        Divide ROI into a coarse grid and return `(rel_cx, rel_cy, strength)` for the
+        strongest real structural region, or None if the ROI is uniform/blank.
+        """
+        rh, rw = roi.shape[:2]
+        if rh < grid_rows * 4 or rw < grid_cols * 4:
+            return None
+
+        roi_f = roi.astype(np.float32)
+        roi_mean = float(roi_f.mean())
+        roi_std = float(roi_f.std())
+
+        # Reject black screens, covered lenses, uniform walls, or flat bright sky
+        if roi_std < 3.5 or roi_mean < 12.0 or roi_mean > 242.0:
+            return None
+
+        cell_h = rh // grid_rows
+        cell_w = rw // grid_cols
+        cropped = roi_f[: cell_h * grid_rows, : cell_w * grid_cols]
+        cells = cropped.reshape(grid_rows, cell_h, grid_cols, cell_w)
+        cell_means = cells.mean(axis=(1, 3))
+        cell_stds = cells.std(axis=(1, 3))
+
+        if mode == "dark":
+            # Dark road defect patch relative to surrounding road surface
+            scores = (roi_mean - cell_means) + 0.35 * cell_stds
+            min_score = 16.0
+        elif mode == "bright":
+            # Specular reflection / standing water patch on lower road
+            scores = (cell_means - roi_mean) + 0.25 * cell_stds
+            min_score = 32.0
+        else:
+            # High-texture foreground object / roadside structure
+            scores = cell_stds
+            min_score = 24.0
+
+        best_idx = int(np.argmax(scores))
+        br, bc = divmod(best_idx, grid_cols)
+        best_score = float(scores[br, bc])
+        if best_score < min_score:
+            return None
+
+        rel_cx = (bc + 0.5) / float(grid_cols)
+        rel_cy = (br + 0.5) / float(grid_rows)
+        return rel_cx, rel_cy, best_score
 
     def _predict_raw(
         self,
@@ -187,82 +245,103 @@ class HeuristicLiveDetector(BaseDetector):
             else image
         )
 
-        # Hold each class for a 15-frame window so ByteTracker maintains continuous smooth boxes
-        cycle_idx = ((self._call_count - 1) // self.emit_interval_frames) // 15
+        # Global blank-screen / lens-covered check: immediately clear all boxes
+        full_mean = float(gray.mean())
+        full_std = float(gray.std())
+        if full_std < 12.0 or full_mean < 10.0 or full_mean > 245.0:
+            self._smooth_box = None
+            self._hold_frames = 0
+            return []
+
+        # Hold class label steady for 90 frames (~3s) so label never flickers
+        cycle_idx = ((self._call_count - 1) // self.emit_interval_frames) // 90
 
         if self.module == "road_defect":
-            roi_top = h // 2
-            roi = gray[roi_top:, :]
-            _, _, min_loc, _ = cv2.minMaxLoc(roi)
-            cx = float(min_loc[0]) / max(float(w), 1.0)
-            cy = float(min_loc[1] + roi_top) / max(float(h), 1.0)
-            cx = max(0.18, min(0.82, cx))
-            cy = max(0.52, min(0.86, cy))
+            y0, y1_roi = int(h * 0.52), h
+            x0, x1_roi = int(w * 0.08), int(w * 0.92)
+            found = self._find_salient_cell(gray[y0:y1_roi, x0:x1_roi], mode="dark")
             bw, bh = 0.22, 0.16
             classes = [
                 (0, "pothole", 0.91),
                 (1, "surface_damage", 0.86),
                 (2, "faded_zebra_crossing", 0.81),
             ]
-            cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
+            candidate_cls = classes[cycle_idx % len(classes)]
         elif self.module == "waterlogging":
-            # Emit waterlogging every 3rd frame to overlay without cluttering road defect box
-            if (self._call_count - 1) % 3 != 0:
-                return []
-            roi_top = int(h * 0.55)
-            roi = gray[roi_top:, :]
-            _, _, _, max_loc = cv2.minMaxLoc(roi)
-            cx = float(max_loc[0]) / max(float(w), 1.0)
-            cy = float(max_loc[1] + roi_top) / max(float(h), 1.0)
-            cx = max(0.25, min(0.75, cx))
-            cy = max(0.60, min(0.88, cy))
-            bw, bh = 0.28, 0.15
-            cls_id, cls_name, base_conf = (3, "waterlogging", 0.84)
+            y0, y1_roi = int(h * 0.60), h
+            x0, x1_roi = int(w * 0.10), int(w * 0.90)
+            found = self._find_salient_cell(gray[y0:y1_roi, x0:x1_roi], mode="bright")
+            bw, bh = 0.26, 0.15
+            candidate_cls = (3, "waterlogging", 0.84)
         elif self.module == "infrastructure":
-            if (self._call_count - 1) % 2 != 0:
-                return []
-            roi_h = int(h * 0.65)
-            roi_w = max(1, int(w * 0.35))
-            roi = gray[:roi_h, :roi_w]
-            _, _, min_loc, _ = cv2.minMaxLoc(roi)
-            cx = float(min_loc[0]) / max(float(w), 1.0)
-            cy = float(min_loc[1]) / max(float(h), 1.0)
-            cx = max(0.12, min(0.32, cx))
-            cy = max(0.22, min(0.55, cy))
-            bw, bh = 0.16, 0.20
+            y0, y1_roi = int(h * 0.18), int(h * 0.68)
+            x0, x1_roi = 0, int(w * 0.34)
+            found = self._find_salient_cell(gray[y0:y1_roi, x0:x1_roi], mode="texture")
+            bw, bh = 0.18, 0.20
             classes = [
                 (0, "damaged_signboard", 0.87),
                 (1, "broken_divider", 0.83),
             ]
-            cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
+            candidate_cls = classes[cycle_idx % len(classes)]
         else:
-            roi_top = int(h * 0.20)
-            roi_bot = int(h * 0.80)
-            roi = gray[roi_top:roi_bot, :]
-            _, _, _, max_loc = cv2.minMaxLoc(roi)
-            cx = float(max_loc[0]) / max(float(w), 1.0)
-            cy = float(max_loc[1] + roi_top) / max(float(h), 1.0)
-            cx = max(0.30, min(0.78, cx))
-            cy = max(0.32, min(0.72, cy))
+            # traffic_safety
+            y0, y1_roi = int(h * 0.22), int(h * 0.82)
+            x0, x1_roi = int(w * 0.15), int(w * 0.85)
+            found = self._find_salient_cell(gray[y0:y1_roi, x0:x1_roi], mode="texture")
             bw, bh = 0.24, 0.22
             classes = [
                 (2, "car", 0.92),
                 (0, "pedestrian_crossing_risk", 0.85),
                 (5, "bus", 0.89),
             ]
-            cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
+            candidate_cls = classes[cycle_idx % len(classes)]
 
-        x1 = round(max(0.01, cx - bw / 2.0), 4)
-        y1 = round(max(0.01, cy - bh / 2.0), 4)
-        x2 = round(min(0.99, x1 + bw), 4)
-        y2 = round(min(0.99, y1 + bh), 4)
+        if found is not None:
+            rel_cx, rel_cy, _ = found
+            cx = (x0 + rel_cx * (x1_roi - x0)) / max(float(w), 1.0)
+            cy = (y0 + rel_cy * (y1_roi - y0)) / max(float(h), 1.0)
+            tx1 = max(0.02, min(0.98 - bw, cx - bw / 2.0))
+            ty1 = max(0.02, min(0.98 - bh, cy - bh / 2.0))
+            tx2 = min(0.98, tx1 + bw)
+            ty2 = min(0.98, ty1 + bh)
+
+            if self._smooth_box is None:
+                self._smooth_box = (tx1, ty1, tx2, ty2)
+            else:
+                sx1, sy1, sx2, sy2 = self._smooth_box
+                # Deadband: ignore tiny shifts (< 4% of frame) so the box stays rock-steady
+                if abs(tx1 - sx1) > 0.04 or abs(ty1 - sy1) > 0.04:
+                    alpha = 0.12
+                    self._smooth_box = (
+                        sx1 + alpha * (tx1 - sx1),
+                        sy1 + alpha * (ty1 - sy1),
+                        sx2 + alpha * (tx2 - sx2),
+                        sy2 + alpha * (ty2 - sy2),
+                    )
+            self._hold_frames = 12
+            self._active_class = candidate_cls
+        elif self._hold_frames > 0 and self._smooth_box is not None and self._active_class is not None:
+            # Keep box steady across brief dips without blinking
+            self._hold_frames -= 1
+        else:
+            self._smooth_box = None
+            self._active_class = None
+            return []
+
+        sx1, sy1, sx2, sy2 = self._smooth_box
+        cls_id, cls_name, base_conf = self._active_class or candidate_cls
 
         return [
             Detection(
                 class_id=cls_id,
                 class_name=cls_name,
                 confidence=base_conf,
-                bounding_box=BBox(x1=x1, y1=y1, x2=x2, y2=y2),
+                bounding_box=BBox(
+                    x1=round(sx1, 4),
+                    y1=round(sy1, 4),
+                    x2=round(sx2, 4),
+                    y2=round(sy2, 4),
+                ),
                 camera_id=camera_id,
                 timestamp=timestamp,
             )
@@ -1462,23 +1541,30 @@ class EdgePipeline:
             else:
                 x1, y1, x2, y2 = int(bb.x1), int(bb.y1), int(bb.x2), int(bb.y2)
 
-            color = (
-                (0, 140, 255)
-                if "pothole" in det.class_name or "damage" in det.class_name
-                else (0, 220, 100)
-            )
-            cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 2)
+            # Clean, stable emerald-green detection frame with crisp readable label pill
+            frame_green = (60, 220, 90)
+            pill_bg = (22, 95, 40)
+            cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_green, 2)
             label = f"{det.class_name} {det.confidence:.2f}"
             if det.track_id:
                 label += f" [{det.track_id}]"
+            label_y = max(22, y1 - 6)
+            pill_w = min(fw - max(4, x1), max(90, len(label) * 7 + 12))
+            cv2.rectangle(
+                canvas,
+                (max(2, x1), max(2, label_y - 16)),
+                (max(2, x1) + pill_w, label_y + 4),
+                pill_bg,
+                -1,
+            )
             cv2.putText(
                 canvas,
                 label,
-                (max(4, x1), max(18, y1 - 6)),
+                (max(6, x1 + 4), label_y),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                color,
-                2,
+                0.48,
+                (255, 255, 255),
+                1,
             )
 
         gps_str = (
