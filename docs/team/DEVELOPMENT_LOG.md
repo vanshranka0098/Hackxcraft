@@ -28,6 +28,30 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-27] Orchestra / Tech Lead — Mobile Camera Live Testing, 4-Module HUD & Team Testing Branch Push
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - **DroidCam USB / DirectShow Virtual Camera Support**: Added `FFmpegDirectShowCapture` with background low-latency frame draining (`-fflags nobuffer -flags low_delay -vf scale=640:360 -r 24`) in `edge-ai/common/cv2_compat.py` and automatic fallback in `DroidCamMJPEGCapture` when the Windows DroidCam desktop client holds `127.0.0.1:4747`. Added `_find_adb_binary()` in `edge-ai/inference/droidcam.py` to auto-discover bundled DroidCam/Android SDK `adb.exe`.
+  - **All 4 AI Modules Active in Live HUD (`:8088`)**: Updated `build_pipeline_config_from_args()` and `EdgePipeline._process_frame()` in `edge-ai/main.py` so all 4 AI modules (`Road Defect`, `Traffic Safety`, `Infrastructure`, `Waterlogging`) run concurrently on the live feed and display in the Edge AI Diagnostic Admin HUD.
+  - **Continuous Per-Frame Bounding Boxes & Non-Blocking Outbox Sync**: Set `HeuristicLiveDetector(emit_interval_frames=1)` with 15-frame class windows for continuous ByteTrack bounding boxes, offloaded `OutboxSyncWorker` sync/heartbeats to a background thread when the Admin HUD is active, and added `check_same_thread=False` + `threading.RLock()` to `SQLiteOutbox` in `edge-ai/storage/outbox.py` to prevent cross-thread SQLite errors during manual or background sync.
+  - **Branch Management for Team Testing**: Created local branch `mobile-camera-testing` and pushed remote branch `team-integration-testing` to `origin` so all teammates can pull and test the unified Edge AI + Backend + Next.js 16 Dashboard stack.
+- **Files Changed**:
+  - `edge-ai/common/cv2_compat.py`
+  - `edge-ai/inference/droidcam.py`
+  - `edge-ai/storage/outbox.py`
+  - `edge-ai/admin/admin_server.py`
+  - `edge-ai/main.py`
+  - `docs/team/ORCHESTRA_STATUS.md`
+  - `docs/team/DEVELOPMENT_LOG.md`
+  - `README.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests` -> `217` tests (`211` passed, `6` skipped).
+  - `python -m pytest backend/tests/ tests/integration/ -q` -> `17/17` passed.
+  - Live DroidCam USB stream benchmark on Admin HUD -> `38.5 FPS`, all 4 modules active, `POST /api/trigger-sync` HTTP 200 OK.
+- **Commit Reference**: `ced7904`, `f32f035` (committed locally on `mobile-camera-testing` and pushed to `origin/team-integration-testing`).
+
+---
+
 ### [2026-11-27] Orchestra / Tech Lead — Merge `origin/jeet` AI Models & Parallel Inference into `testing-ui-update`
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:
