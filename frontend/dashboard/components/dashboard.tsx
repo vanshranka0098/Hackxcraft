@@ -151,11 +151,32 @@ export function Dashboard() {
     [defectBars]
   )
 
+  const [topbarRange, setTopbarRange] = useState('Live (Today)')
+
+  function handleTopbarRangeChange(range: string) {
+    setTopbarRange(range)
+    if (range === 'Last 7 Days') {
+      setDefectPeriod('Last 7 Days')
+      setCongestionPeriod('This week')
+    } else if (range === 'Last 30 Days') {
+      setDefectPeriod('Last 7 Days')
+      setCongestionPeriod('This week')
+    } else {
+      setDefectPeriod('Last 24 Hours')
+      setCongestionPeriod('Today')
+    }
+  }
+
   return (
     <main className="dashboard-shell" ref={mainRef}>
       <AppSidebar activeItem="Dashboard" />
       <section className="dashboard-main">
-        <DashboardTopbar city={city} onCityChange={setCity} />
+        <DashboardTopbar
+          city={city}
+          onCityChange={setCity}
+          dateRange={topbarRange}
+          onDateRangeChange={handleTopbarRangeChange}
+        />
         <div className="dashboard-content">
           <SpotlightPlate>
             <section className="metrics-grid" aria-label="System summary" data-scroll-stage>

@@ -38,31 +38,67 @@ const SEVERITY_CLASS: Record<Severity, string> = {
 }
 
 interface IssuePointerStyle {
-  symbol: string
+  key: 'defect' | 'water' | 'infra' | 'traffic' | 'incident' | 'alpr'
+  iconSvg: string
   toneClass: string
   label: string
 }
 
+const POINTER_SVGS = {
+  defect:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  water:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+  infra:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M18.5 6H6l-2 3 2 3h12.5a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/><path d="M12 12v9"/></svg>',
+  traffic:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>',
+  incident:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>',
+  alpr:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="6" rx="2"/><path d="M7 12h4"/><path d="M15 12h2"/></svg>',
+  bus:
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>',
+} as const
+
 function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
   if (eventType === 'road.waterlogging.detected') {
-    return { symbol: 'W', toneClass: 'map-pin-water', label: 'Waterlogging' }
+    return { key: 'water', iconSvg: POINTER_SVGS.water, toneClass: 'map-pin-water', label: 'Waterlogging' }
   }
   if (eventType.startsWith('road.')) {
-    return { symbol: '▲', toneClass: 'map-pin-defect', label: 'Road Defect' }
+    return { key: 'defect', iconSvg: POINTER_SVGS.defect, toneClass: 'map-pin-defect', label: 'Road Defect' }
   }
   if (eventType.startsWith('infrastructure.')) {
-    return { symbol: 'I', toneClass: 'map-pin-infra', label: 'Infrastructure' }
+    return { key: 'infra', iconSvg: POINTER_SVGS.infra, toneClass: 'map-pin-infra', label: 'Infrastructure' }
   }
   if (
     eventType === 'safety.pedestrian_crossing_risk' ||
     eventType === 'incident.candidate'
   ) {
-    return { symbol: '!', toneClass: 'map-pin-incident', label: 'Safety / Incident' }
+    return { key: 'incident', iconSvg: POINTER_SVGS.incident, toneClass: 'map-pin-incident', label: 'Safety / Incident' }
   }
   if (eventType === 'vehicle.plate.read') {
-    return { symbol: 'P', toneClass: 'map-pin-alpr', label: 'ALPR' }
+    return { key: 'alpr', iconSvg: POINTER_SVGS.alpr, toneClass: 'map-pin-alpr', label: 'ALPR Plate' }
   }
-  return { symbol: 'T', toneClass: 'map-pin-traffic', label: 'Traffic' }
+  return { key: 'traffic', iconSvg: POINTER_SVGS.traffic, toneClass: 'map-pin-traffic', label: 'Traffic' }
+}
+
+const LEGEND_ITEMS: Record<
+  'defect' | 'water' | 'infra' | 'traffic' | 'incident' | 'bus',
+  { iconSvg: string; toneClass: string; label: string }
+> = {
+  defect: { iconSvg: POINTER_SVGS.defect, toneClass: 'map-pin-defect', label: 'Road Defect' },
+  water: { iconSvg: POINTER_SVGS.water, toneClass: 'map-pin-water', label: 'Waterlogging' },
+  infra: { iconSvg: POINTER_SVGS.infra, toneClass: 'map-pin-infra', label: 'Infrastructure' },
+  traffic: { iconSvg: POINTER_SVGS.traffic, toneClass: 'map-pin-traffic', label: 'Traffic' },
+  incident: { iconSvg: POINTER_SVGS.incident, toneClass: 'map-pin-incident', label: 'Safety / Incident' },
+  bus: { iconSvg: POINTER_SVGS.bus, toneClass: 'map-bus-active', label: 'Bus Location' },
+}
+
+const VARIANT_LEGEND_KEYS: Record<MapVariant, Array<keyof typeof LEGEND_ITEMS>> = {
+  operations: ['defect', 'water', 'infra', 'traffic', 'incident', 'bus'],
+  'road-conditions': ['defect', 'water', 'infra'],
+  'traffic-congestion': ['traffic', 'incident', 'bus'],
 }
 
 const VARIANT_MODULES: Record<MapVariant, ModuleName[]> = {
@@ -198,7 +234,7 @@ export function LeafletCityMap({
         const ringClass = SEVERITY_CLASS[ev.severity]
 
         const issueIcon = L.divIcon({
-          html: `<div class="map-div-pin ${pointer.toneClass} ${ringClass}">${pointer.symbol}</div>`,
+          html: `<div class="map-div-pin ${pointer.toneClass} ${ringClass}" title="${pointer.label}">${pointer.iconSvg}</div>`,
           className: '',
           iconSize: [28, 28],
           iconAnchor: [14, 14],
@@ -242,10 +278,10 @@ export function LeafletCityMap({
               ? 'map-bus-degraded'
               : 'map-bus-offline'
         const busIcon = L.divIcon({
-          html: `<div class="map-div-bus ${statusClass}">BUS</div>`,
+          html: `<div class="map-div-bus ${statusClass}" title="${dev.bus_id} (${dev.status})">${POINTER_SVGS.bus}<span>BUS</span></div>`,
           className: '',
-          iconSize: [36, 22],
-          iconAnchor: [18, 11],
+          iconSize: [52, 24],
+          iconAnchor: [26, 12],
         })
         const busMarker = L.marker([dev.location.latitude, dev.location.longitude], {
           icon: busIcon,
@@ -267,9 +303,27 @@ export function LeafletCityMap({
     }
   }, [visibleEvents, devices, zoom, showBuses])
 
+  const legendKeys = VARIANT_LEGEND_KEYS[variant].filter(
+    (key) => key !== 'bus' || showBuses
+  )
+
   return (
     <div className={`map-canvas ${compact ? 'road-map-canvas' : ''}`}>
       <div ref={containerRef} className="leaflet-host" />
+      <div className="map-bottom-legend" role="list" aria-label="Map pointer legend">
+        {legendKeys.map((key) => {
+          const item = LEGEND_ITEMS[key]
+          return (
+            <span key={key} className="map-legend-item" role="listitem">
+              <span
+                className={`map-legend-badge ${item.toneClass}`}
+                dangerouslySetInnerHTML={{ __html: item.iconSvg }}
+              />
+              <span>{item.label}</span>
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }

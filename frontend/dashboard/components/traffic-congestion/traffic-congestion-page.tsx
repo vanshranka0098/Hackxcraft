@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
 import {
   ArrowDown,
   ArrowUp,
@@ -16,7 +15,6 @@ import { DynamicCongestionLineChart } from '@/components/charts/DynamicCharts'
 import { CityMap } from '@/components/dashboard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { SpotlightPlate } from '@/components/ui/spotlight-plate'
 import { useScrollSequence } from '@/components/ui/scroll-sequence'
 import {
   fetchDashboardAnalytics,
@@ -44,7 +42,6 @@ const initialFilters: TrafficFilters = {
 
 export function TrafficCongestionPage() {
   const mainRef = useRef<HTMLElement | null>(null)
-  const prefersReducedMotion = useReducedMotion()
   useScrollSequence(mainRef)
 
   const [city, setCity] = useState('Ahmedabad')
@@ -92,15 +89,16 @@ export function TrafficCongestionPage() {
         <DashboardTopbar city={city} onCityChange={setCity} className="traffic-topbar" />
 
         <div className="traffic-content">
+          <section className="traffic-filter-row" aria-label="Traffic filters" data-scroll-stage>
+            <label className="traffic-filter-card"><span>Date Range</span><select value={filters.dateRange} onChange={(event) => updateFilter('dateRange', event.target.value)}><option>Last 3 days</option><option>Last 7 days</option><option>Last 30 days</option></select></label>
+            <label className="traffic-filter-card"><span>Time Period</span><select value={filters.timePeriod} onChange={(event) => updateFilter('timePeriod', event.target.value)}><option>All Day</option><option>Morning Peak</option><option>Afternoon</option><option>Evening Peak</option></select></label>
+            <label className="traffic-filter-card"><span>Zone</span><select value={filters.zone} onChange={(event) => updateFilter('zone', event.target.value)}><option>All Zones</option><option>Central</option><option>North</option><option>South</option><option>West</option></select></label>
+            <label className="traffic-filter-card"><span>Routes</span><select value={filters.route} onChange={(event) => updateFilter('route', event.target.value)}><option>All Routes</option><option>CG Road</option><option>SG Highway</option><option>Ellis Bridge</option><option>Thaltej</option></select></label>
+            <Button variant="default" className="traffic-apply-button" type="button" onClick={() => { setAppliedFilters(filters); setNotice(`Traffic view updated for ${filters.timePeriod.toLowerCase()}, ${filters.zone.toLowerCase()}.`) }}>Apply</Button>
+          </section>
+
           <section className="traffic-top-grid" data-scroll-stage>
             <div className="traffic-primary-column">
-              <section className="traffic-filter-row" aria-label="Traffic filters">
-                <label className="traffic-filter-card"><span>Date Range</span><select value={filters.dateRange} onChange={(event) => updateFilter('dateRange', event.target.value)}><option>Last 3 days</option><option>Last 7 days</option><option>Last 30 days</option></select></label>
-                <label className="traffic-filter-card"><span>Time Period</span><select value={filters.timePeriod} onChange={(event) => updateFilter('timePeriod', event.target.value)}><option>All Day</option><option>Morning Peak</option><option>Afternoon</option><option>Evening Peak</option></select></label>
-                <label className="traffic-filter-card"><span>Zone</span><select value={filters.zone} onChange={(event) => updateFilter('zone', event.target.value)}><option>All Zones</option><option>Central</option><option>North</option><option>South</option><option>West</option></select></label>
-                <label className="traffic-filter-card"><span>Routes</span><select value={filters.route} onChange={(event) => updateFilter('route', event.target.value)}><option>All Routes</option><option>CG Road</option><option>SG Highway</option><option>Ellis Bridge</option><option>Thaltej</option></select></label>
-                <Button variant="default" className="traffic-apply-button" type="button" onClick={() => { setAppliedFilters(filters); setNotice(`Traffic view updated for ${filters.timePeriod.toLowerCase()}, ${filters.zone.toLowerCase()}.`) }}>Apply</Button>
-              </section>
               <article className="traffic-map-panel panel">
                 <header className="traffic-map-heading">
                   <div className="traffic-map-title"><MapPin aria-hidden="true" /><h1>Live City Map</h1></div>
@@ -125,21 +123,36 @@ export function TrafficCongestionPage() {
               </article>
             </div>
             <aside className="traffic-side-column">
-              <SpotlightPlate className="traffic-stats-panel panel">
-                <h2>Traffic Overview</h2>
-                <motion.div className="traffic-stat" whileHover={prefersReducedMotion ? undefined : { x: 2 }}>
-                  <div><span>Total Vehicles Detected</span><strong>{(trafficOverview?.totalVehiclesCounted ?? 12482).toLocaleString()}</strong></div>
-                  <span className="trend trend-up"><ArrowUp aria-hidden="true" />8%</span>
-                </motion.div>
-                <motion.div className="traffic-stat" whileHover={prefersReducedMotion ? undefined : { x: 2 }}>
-                  <div><span>Avg. Speed</span><strong>{trafficOverview?.avgSpeedKmh ?? 24} km/h</strong></div>
-                  <span className="trend trend-down"><ArrowDown aria-hidden="true" />16%</span>
-                </motion.div>
-                <motion.div className="traffic-stat" whileHover={prefersReducedMotion ? undefined : { x: 2 }}>
-                  <div><span>Congestion Events</span><strong>{trafficOverview?.congestionEventsCount ?? 3}</strong></div>
-                  <span className="trend trend-down"><ArrowDown aria-hidden="true" />2%</span>
-                </motion.div>
-              </SpotlightPlate>
+              <article className="traffic-stats-panel panel">
+                <header className="traffic-stats-header">
+                  <h2>Traffic Overview</h2>
+                  <span className="traffic-scope-pill">{appliedFilters.zone}</span>
+                </header>
+                <div className="traffic-stats-list">
+                  <div className="traffic-stat">
+                    <div><span>Total Vehicles Detected</span><strong>{(trafficOverview?.totalVehiclesCounted ?? 12482).toLocaleString()}</strong></div>
+                    <span className="trend trend-up"><ArrowUp aria-hidden="true" />8%</span>
+                  </div>
+                  <div className="traffic-stat">
+                    <div><span>Avg. Speed</span><strong>{trafficOverview?.avgSpeedKmh ?? 24} km/h</strong></div>
+                    <span className="trend trend-down"><ArrowDown aria-hidden="true" />16%</span>
+                  </div>
+                  <div className="traffic-stat">
+                    <div><span>Congestion Events</span><strong>{trafficOverview?.congestionEventsCount ?? 3}</strong></div>
+                    <span className="trend trend-down"><ArrowDown aria-hidden="true" />2%</span>
+                  </div>
+                  <div className="traffic-stat">
+                    <div>
+                      <span>Peak Corridor Delay</span>
+                      <strong>{visibleCorridors[0] ? `${visibleCorridors[0].time} mins` : '0 mins'}</strong>
+                    </div>
+                    <span className="traffic-corridor-tag">{visibleCorridors[0]?.road ?? 'All clear'}</span>
+                  </div>
+                </div>
+                <footer className="traffic-stats-footer">
+                  <span>{appliedFilters.dateRange} · {appliedFilters.timePeriod} · {appliedFilters.route}</span>
+                </footer>
+              </article>
             </aside>
           </section>
 
