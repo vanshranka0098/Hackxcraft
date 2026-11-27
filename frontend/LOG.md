@@ -212,6 +212,15 @@ Every single page in `frontend/projectbroad/components/` currently contains hard
 
 ---
 
+### [2026-11-27] Dashboard Engineer — SaaS Theme Tokens, Topbar Live Clock & City Badge, Decluttered Map Overlays
+- **Action**:
+  - Replaced high-contrast harsh dark borders with eye-comfortable, calm SaaS dashboard styling tokens (`globals.css`).
+  - Fixed sidebar to viewport height (`position: fixed`, `100dvh`, `overflow: hidden`) to prevent scrolling issues.
+  - Implemented unified `DashboardTopbar` component (`components/dashboard-topbar.tsx`) with `.city-badge` and live-updating `.real-date-time` clock across all 6 pages.
+  - Cleaned up Leaflet GIS map views by removing obscuring floating overlays (`traffic-map-callout`, `map-layer-controls`, `heatmap-scale`, `map-mock-badge`, `map-pointer-legend`).
+  - Fixed duplicate key `WO-1000` in `work-order-page.tsx`.
+- **Verification**: `pnpm --dir frontend/dashboard build` passed (8/8 static routes); `sloplint` 0 FAIL. Pushed to `testing-ui-update`.
+
 ### [2026-11-25] Dashboard Engineer — Completed Integrable Dashboard Widget Suite (`@/components`)
 - **Action**: Added `EventDetailsModal` (`src/components/events/`), `TrafficAnalyticsPanel` (`src/components/charts/`), `FleetStatusPanel` (`src/components/devices/`), and unified `@/components` barrel exports (`src/components/index.ts`). Kept `MapPage`, `AnalyticsPage`, and `DevicesPage` map-only while making every dashboard widget independently embeddable and removable.
 - **Verification**: `npm run build` (`tsc -b && vite build`) succeeded.

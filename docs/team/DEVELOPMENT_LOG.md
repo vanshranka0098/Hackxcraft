@@ -28,6 +28,32 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-27] Dashboard Engineer — SaaS Theme Overhaul, Topbar Live Clock & City Badge, and Map Canvas Decluttering
+- **Role**: Dashboard Engineer (frontend/dashboard Next.js 16 main app)
+- **Completed Work**:
+  - **Calm SaaS Theme Tokens**: Replaced aggressive dark lines and stark black-and-white borders with soft, eye-comfortable SaaS styling (`--color-rule`, `--color-ink-rule`, subdued card and control surfaces). Fixed the sidebar to full viewport height (`position: fixed`, `100dvh`, `overflow: hidden`) to eliminate body scrollbar spillover.
+  - **Unified `DashboardTopbar`**: Created a centralized topbar (`components/dashboard-topbar.tsx`) used across all 6 pages (`/`, `/road-conditions`, `/traffic-congestion`, `/fleet`, `/reports`, `/work-order`). Removed the mock search input and static dropdown button in favor of a clean `.city-badge` and a real-time live clock (`.real-date-time`) updating every minute with SSR-hydration safety.
+  - **Map Overlays Decluttering**: Cleaned the Leaflet GIS map interface by removing distracting floating overlay blocks (`traffic-map-callout`, `map-layer-controls`, `heatmap-scale`, `map-mock-badge`, `map-pointer-legend`) from `traffic-congestion-page.tsx`, `LeafletCityMap.tsx`, and `globals.css` so the GIS map canvas remains clear and unobstructed.
+  - **Work Order Key Deduplication**: Fixed React key collision error caused by duplicate `WO-1000` identifiers in `work-order-page.tsx`.
+- **Files Changed**:
+  - `frontend/dashboard/components/dashboard-topbar.tsx` (Created)
+  - `frontend/dashboard/components/dashboard.tsx` (Updated)
+  - `frontend/dashboard/components/road-conditions/road-conditions-page.tsx` (Updated)
+  - `frontend/dashboard/components/traffic-congestion/traffic-congestion-page.tsx` (Updated)
+  - `frontend/dashboard/components/reports/reports-page.tsx` (Updated)
+  - `frontend/dashboard/components/work-orders/work-order-page.tsx` (Updated)
+  - `frontend/dashboard/components/fleet/fleet-page.tsx` (Updated)
+  - `frontend/dashboard/components/maps/LeafletCityMap.tsx` (Updated)
+  - `frontend/dashboard/app/globals.css` (Updated)
+  - `docs/team/DASHBOARD_STATUS.md` (Updated)
+  - `docs/team/DEVELOPMENT_LOG.md` (Updated)
+- **Tests Actually Executed & Results**:
+  - `pnpm --dir frontend/dashboard build` -> Next.js 16 build passed successfully, all 8/8 routes prerendered cleanly.
+  - `node .agents/skills/hallmark/scripts/sloplint.mjs ...` -> 0 FAIL across all modified files.
+- **Commit Reference**: `d787201` (pushed to branch `testing-ui-update`)
+
+---
+
 ### [2026-11-26] AI Model & Integration Engineer — Edge AI Full Pipeline, DroidCam/USB Phone Ingestion & Live Cloud Sync
 - **Role**: AI Model Engineer & AGI / Integration Engineer
 - **Completed Work**:
