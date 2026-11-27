@@ -15,6 +15,7 @@ import json
 import logging
 import sqlite3
 import sys
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -114,10 +115,12 @@ class SQLiteOutbox:
         self.max_retries = max_retries
         self.base_backoff_seconds = base_backoff_seconds
 
+        self._lock = threading.RLock()
         self._conn = sqlite3.connect(
             str(self.db_path),
             timeout=10.0,
             isolation_level=None,  # Explicit transaction control via _transaction()
+            check_same_thread=False,
         )
         self._conn.row_factory = sqlite3.Row
         apply_migrations(self._conn)
@@ -125,9 +128,10 @@ class SQLiteOutbox:
 
     def close(self) -> None:
         """Close the underlying SQLite connection."""
-        if getattr(self, "_conn", None) is not None:
-            self._conn.close()
-            self._conn = None  # type: ignore[assignment]
+        with self._lock:
+            if getattr(self, "_conn", None) is not None:
+                self._conn.close()
+                self._conn = None  # type: ignore[assignment]
 
     def __enter__(self) -> SQLiteOutbox:
         return self
@@ -141,23 +145,24 @@ class SQLiteOutbox:
         Execute a block inside an explicit BEGIN IMMEDIATE transaction.
         Rolls back automatically if any exception occurs.
         """
-        if self._conn is None:
-            raise OutboxError("SQLiteOutbox connection is closed")
+        with self._lock:
+            if self._conn is None:
+                raise OutboxError("SQLiteOutbox connection is closed")
 
-        cursor = self._conn.cursor()
-        try:
-            cursor.execute("BEGIN IMMEDIATE;")
-            yield cursor
-            self._conn.commit()
-        except Exception as exc:
+            cursor = self._conn.cursor()
             try:
-                self._conn.rollback()
-            except sqlite3.Error as rb_exc:
-                logger.error("Rollback failed: %s", rb_exc)
-            logger.error("Outbox transaction rolled back due to error: %s", exc)
-            raise
-        finally:
-            cursor.close()
+                cursor.execute("BEGIN IMMEDIATE;")
+                yield cursor
+                self._conn.commit()
+            except Exception as exc:
+                try:
+                    self._conn.rollback()
+                except sqlite3.Error as rb_exc:
+                    logger.error("Rollback failed: %s", rb_exc)
+                logger.error("Outbox transaction rolled back due to error: %s", exc)
+                raise
+            finally:
+                cursor.close()
 
     @staticmethod
     def _row_to_record(row: sqlite3.Row) -> OutboxRecord:
@@ -222,13 +227,14 @@ class SQLiteOutbox:
 
     def get_event(self, event_id: str) -> Optional[OutboxRecord]:
         """Retrieve a single outbox record by `event_id`, or None if not found."""
-        cur = self._conn.execute(
-            "SELECT * FROM events_outbox WHERE event_id = ?;",
-            (event_id,),
-        )
-        row = cur.fetchone()
-        cur.close()
-        return self._row_to_record(row) if row is not None else None
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT * FROM events_outbox WHERE event_id = ?;",
+                (event_id,),
+            )
+            row = cur.fetchone()
+            cur.close()
+            return self._row_to_record(row) if row is not None else None
 
     def fetch_pending_batch(
         self,
@@ -245,19 +251,20 @@ class SQLiteOutbox:
             raise ValueError(f"batch_size must be >= 1, got {batch_size}")
 
         now_iso = _to_iso(now or _utc_now())
-        cur = self._conn.execute(
-            """
-            SELECT * FROM events_outbox
-            WHERE state = 'pending'
-               OR (state = 'retry' AND (next_retry_at IS NULL OR next_retry_at <= ?))
-            ORDER BY created_at ASC, id ASC
-            LIMIT ?;
-            """,
-            (now_iso, batch_size),
-        )
-        rows = cur.fetchall()
-        cur.close()
-        return [self._row_to_record(row) for row in rows]
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                SELECT * FROM events_outbox
+                WHERE state = 'pending'
+                   OR (state = 'retry' AND (next_retry_at IS NULL OR next_retry_at <= ?))
+                ORDER BY created_at ASC, id ASC
+                LIMIT ?;
+                """,
+                (now_iso, batch_size),
+            )
+            rows = cur.fetchall()
+            cur.close()
+            return [self._row_to_record(row) for row in rows]
 
     def mark_in_flight(self, event_ids: Sequence[str]) -> int:
         """
@@ -446,10 +453,11 @@ class SQLiteOutbox:
     def count_by_state(self) -> Dict[str, int]:
         """Return a mapping of outbox state name to event count."""
         counts = {state.value: 0 for state in OutboxState}
-        cur = self._conn.execute(
-            "SELECT state, COUNT(*) AS cnt FROM events_outbox GROUP BY state;"
-        )
-        for row in cur.fetchall():
-            counts[row["state"]] = int(row["cnt"])
-        cur.close()
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT state, COUNT(*) AS cnt FROM events_outbox GROUP BY state;"
+            )
+            for row in cur.fetchall():
+                counts[row["state"]] = int(row["cnt"])
+            cur.close()
         return counts

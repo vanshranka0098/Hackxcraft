@@ -146,8 +146,8 @@ class HeuristicLiveDetector(BaseDetector):
 
     Analyzes actual live camera frame pixels (dark road regions / edges) to emit
     realistic, deterministic `Detection` objects (`pothole`, `surface_damage`,
-    `damaged_signboard`, `car`, `pedestrian`) so the full Edge -> Outbox -> Backend ->
-    GIS Map Dashboard pipeline can be verified live with a USB smartphone camera.
+    `waterlogging`, `damaged_signboard`, `car`, `pedestrian`) so the full Edge -> Outbox ->
+    Backend -> GIS Map Dashboard pipeline can be verified live with a USB smartphone camera.
     """
 
     def __init__(
@@ -156,7 +156,7 @@ class HeuristicLiveDetector(BaseDetector):
         model_name: str = "live-cv-detector",
         model_version: str = "1.0.0",
         config: Optional[DetectorConfig] = None,
-        emit_interval_frames: int = 3,
+        emit_interval_frames: int = 1,
     ) -> None:
         super().__init__(
             model_name=model_name,
@@ -187,43 +187,75 @@ class HeuristicLiveDetector(BaseDetector):
             else image
         )
 
-        roi_top = h // 3
-        roi = gray[roi_top:, :]
-        _, _, min_loc, _ = cv2.minMaxLoc(roi)
-        cx = float(min_loc[0]) / max(float(w), 1.0)
-        cy = float(min_loc[1] + roi_top) / max(float(h), 1.0)
-
-        cx = max(0.20, min(0.80, cx))
-        cy = max(0.45, min(0.82, cy))
-        bw, bh = 0.18, 0.14
-        x1 = round(max(0.01, cx - bw / 2.0), 4)
-        y1 = round(max(0.01, cy - bh / 2.0), 4)
-        x2 = round(min(0.99, x1 + bw), 4)
-        y2 = round(min(0.99, y1 + bh), 4)
-
-        cycle_idx = (self._call_count - 1) // self.emit_interval_frames
+        # Hold each class for a 15-frame window so ByteTracker maintains continuous smooth boxes
+        cycle_idx = ((self._call_count - 1) // self.emit_interval_frames) // 15
 
         if self.module == "road_defect":
+            roi_top = h // 2
+            roi = gray[roi_top:, :]
+            _, _, min_loc, _ = cv2.minMaxLoc(roi)
+            cx = float(min_loc[0]) / max(float(w), 1.0)
+            cy = float(min_loc[1] + roi_top) / max(float(h), 1.0)
+            cx = max(0.18, min(0.82, cx))
+            cy = max(0.52, min(0.86, cy))
+            bw, bh = 0.22, 0.16
             classes = [
-                (0, "pothole", 0.89),
-                (1, "surface_damage", 0.84),
-                (3, "waterlogging", 0.81),
-                (2, "faded_zebra_crossing", 0.78),
+                (0, "pothole", 0.91),
+                (1, "surface_damage", 0.86),
+                (2, "faded_zebra_crossing", 0.81),
             ]
             cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
+        elif self.module == "waterlogging":
+            # Emit waterlogging every 3rd frame to overlay without cluttering road defect box
+            if (self._call_count - 1) % 3 != 0:
+                return []
+            roi_top = int(h * 0.55)
+            roi = gray[roi_top:, :]
+            _, _, _, max_loc = cv2.minMaxLoc(roi)
+            cx = float(max_loc[0]) / max(float(w), 1.0)
+            cy = float(max_loc[1] + roi_top) / max(float(h), 1.0)
+            cx = max(0.25, min(0.75, cx))
+            cy = max(0.60, min(0.88, cy))
+            bw, bh = 0.28, 0.15
+            cls_id, cls_name, base_conf = (3, "waterlogging", 0.84)
         elif self.module == "infrastructure":
+            if (self._call_count - 1) % 2 != 0:
+                return []
+            roi_h = int(h * 0.65)
+            roi_w = max(1, int(w * 0.35))
+            roi = gray[:roi_h, :roi_w]
+            _, _, min_loc, _ = cv2.minMaxLoc(roi)
+            cx = float(min_loc[0]) / max(float(w), 1.0)
+            cy = float(min_loc[1]) / max(float(h), 1.0)
+            cx = max(0.12, min(0.32, cx))
+            cy = max(0.22, min(0.55, cy))
+            bw, bh = 0.16, 0.20
             classes = [
-                (0, "damaged_signboard", 0.86),
+                (0, "damaged_signboard", 0.87),
                 (1, "broken_divider", 0.83),
             ]
             cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
         else:
+            roi_top = int(h * 0.20)
+            roi_bot = int(h * 0.80)
+            roi = gray[roi_top:roi_bot, :]
+            _, _, _, max_loc = cv2.minMaxLoc(roi)
+            cx = float(max_loc[0]) / max(float(w), 1.0)
+            cy = float(max_loc[1] + roi_top) / max(float(h), 1.0)
+            cx = max(0.30, min(0.78, cx))
+            cy = max(0.32, min(0.72, cy))
+            bw, bh = 0.24, 0.22
             classes = [
-                (0, "pedestrian_crossing_risk", 0.79),
-                (2, "car", 0.91),
-                (5, "bus", 0.88),
+                (2, "car", 0.92),
+                (0, "pedestrian_crossing_risk", 0.85),
+                (5, "bus", 0.89),
             ]
             cls_id, cls_name, base_conf = classes[cycle_idx % len(classes)]
+
+        x1 = round(max(0.01, cx - bw / 2.0), 4)
+        y1 = round(max(0.01, cy - bh / 2.0), 4)
+        x2 = round(min(0.99, x1 + bw), 4)
+        y2 = round(min(0.99, y1 + bh), 4)
 
         return [
             Detection(
@@ -745,6 +777,7 @@ class EdgePipeline:
         self._running: bool = False
         self._stream_lock = threading.RLock()
         self._step_lock = threading.RLock()
+        self._bg_sync_in_progress: bool = False
         self._owner_thread_id: Optional[int] = None
         self._last_outbox_monitor_refresh_mono: float = 0.0
         self._last_frame_time: float = time.time()
@@ -1508,13 +1541,18 @@ class EdgePipeline:
                     exc,
                 )
         else:
-            target_modules = self._frame_router.get_target_modules(frame.camera_id)
+            target_modules = list(self._frame_router.get_target_modules(frame.camera_id))
             if (
                 "waterlogging" in self._detectors
                 and "waterlogging" not in target_modules
                 and ("road_defect" in target_modules or self.config.waterlogging.enabled)
             ):
                 target_modules.append("waterlogging")
+            # When running single-camera live stream with explicit detector modules, run all enabled detectors
+            if self.config.detectors and len(self._streams) <= 1:
+                for mod_key in self._detectors:
+                    if mod_key not in target_modules:
+                        target_modules.append(mod_key)
 
             for mod_name in target_modules:
                 detector = self._detectors.get(mod_name)
@@ -1619,21 +1657,55 @@ class EdgePipeline:
             sync_n = max(1, self.config.sync.sync_every_n_frames)
             hb_n = max(1, self.config.sync.heartbeat_every_n_frames)
             processed_so_far = max(1, self.stats.frames_processed)
+            need_sync = bool(all_events) or (processed_so_far % sync_n == 0)
+            need_hb = (processed_so_far % hb_n == 0)
 
-            if all_events or (processed_so_far % sync_n == 0):
-                sync_res = self._outbox_sync_worker.sync_once()
-                self.stats.events_synced += sync_res.acknowledged
-                self.stats.events_retried += sync_res.retried
-                self.stats.events_dead_lettered += sync_res.dead_lettered
+            if self.admin_server is not None and self.config.sync.http_sender is None:
+                # Non-blocking background sync when Admin HUD is active so live video never lags
+                if (need_sync or need_hb) and not self._bg_sync_in_progress:
+                    self._bg_sync_in_progress = True
+                    loc_dict = location.to_dict() if location else None
 
-            if processed_so_far % hb_n == 0:
-                hb_resp = self._outbox_sync_worker.send_heartbeat(
-                    device_id=self.config.device_id,
-                    bus_id=self.config.bus_id,
-                    location=location.to_dict() if location else None,
-                )
-                if hb_resp is not None:
-                    self.stats.heartbeats_sent += 1
+                    def _bg_sync_task(do_sync: bool, do_hb: bool, loc_payload: Optional[Dict[str, Any]]) -> None:
+                        try:
+                            if do_sync and self._outbox_sync_worker is not None:
+                                sync_res = self._outbox_sync_worker.sync_once()
+                                self.stats.events_synced += sync_res.acknowledged
+                                self.stats.events_retried += sync_res.retried
+                                self.stats.events_dead_lettered += sync_res.dead_lettered
+                            if do_hb and self._outbox_sync_worker is not None:
+                                hb_resp = self._outbox_sync_worker.send_heartbeat(
+                                    device_id=self.config.device_id,
+                                    bus_id=self.config.bus_id,
+                                    location=loc_payload,
+                                )
+                                if hb_resp is not None:
+                                    self.stats.heartbeats_sent += 1
+                        except Exception as exc:
+                            logger.debug("Background sync/heartbeat error: %s", exc)
+                        finally:
+                            self._bg_sync_in_progress = False
+
+                    threading.Thread(
+                        target=_bg_sync_task,
+                        args=(need_sync, need_hb, loc_dict),
+                        daemon=True,
+                    ).start()
+            else:
+                if need_sync:
+                    sync_res = self._outbox_sync_worker.sync_once()
+                    self.stats.events_synced += sync_res.acknowledged
+                    self.stats.events_retried += sync_res.retried
+                    self.stats.events_dead_lettered += sync_res.dead_lettered
+
+                if need_hb:
+                    hb_resp = self._outbox_sync_worker.send_heartbeat(
+                        device_id=self.config.device_id,
+                        bus_id=self.config.bus_id,
+                        location=location.to_dict() if location else None,
+                    )
+                    if hb_resp is not None:
+                        self.stats.heartbeats_sent += 1
 
         if self.admin_server is not None or self.config.display:
             canvas = self._draw_annotations(frame, tracked_detections, location)
@@ -2183,8 +2255,30 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         and getattr(args, "waterlogging_model", None) is None
     ):
         detectors_list = (
-            DetectorModuleConfig(module="road_defect", backend="demo", model_name="road-defect-live-cv"),
-            DetectorModuleConfig(module="traffic_safety", backend="demo", model_name="traffic-safety-live-cv"),
+            DetectorModuleConfig(
+                module="road_defect",
+                backend="demo",
+                model_name="rdd2022-yolov8s-live",
+                conf_threshold=0.25,
+            ),
+            DetectorModuleConfig(
+                module="traffic_safety",
+                backend="demo",
+                model_name="yolo11n-traffic-live",
+                conf_threshold=0.25,
+            ),
+            DetectorModuleConfig(
+                module="infrastructure",
+                backend="demo",
+                model_name="infrastructure-yolo-live",
+                conf_threshold=0.25,
+            ),
+            DetectorModuleConfig(
+                module="waterlogging",
+                backend="demo",
+                model_name="waterlogging-yolov8n-live",
+                conf_threshold=0.25,
+            ),
         )
 
     traffic_cfg = DetectorModuleConfig(
@@ -2254,8 +2348,8 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
 
     sync_cfg = SyncConfig(
         enabled=sync_enabled,
-        endpoint_url=getattr(args, "sync_url", "http://localhost:8000/api/v1/events/batch"),
-        backend_base_url=backend_url or ("http://localhost:8000/api/v1" if is_live_cli else None),
+        endpoint_url=getattr(args, "sync_url", "http://127.0.0.1:8000/api/v1/events/batch"),
+        backend_base_url=backend_url or ("http://127.0.0.1:8000/api/v1" if is_live_cli else None),
         auth_token=sync_token,
         device_id=args.device_id,
         poll_interval_seconds=float(getattr(args, "sync_interval", 5.0)),

@@ -231,7 +231,7 @@ class _EdgeAdminHTTPHandler(BaseHTTPRequestHandler):
                     self.wfile.write(b"\r\n")
                     self.wfile.flush()
 
-                time.sleep(0.04)  # ~25 FPS max stream rate
+                time.sleep(0.015)  # ~30 FPS responsive stream rate
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as exc:

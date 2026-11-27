@@ -354,19 +354,22 @@ def list_dshow_video_devices() -> List[str]:
 
 class FFmpegDirectShowCapture:
     """
-    Zero-OpenCV Windows DirectShow webcam & DroidCam Virtual Camera reader powered by FFmpeg.
-    Supports 'DroidCam Video', 'Integrated Webcam', or integer camera indices (0, 1).
+    Zero-OpenCV, low-latency Windows DirectShow webcam & DroidCam Virtual Camera reader
+    powered by FFmpeg with a background frame-draining thread so `read()` always returns
+    the newest real-time camera frame with zero pipe backlog.
     """
 
-    def __init__(self, source: Union[int, str], fps: int = 15) -> None:
+    def __init__(self, source: Union[int, str], fps: int = 24) -> None:
         self.source = source
         self.fps = fps
         self.device_name: Optional[str] = None
         self._proc: Optional[subprocess.Popen[bytes]] = None
         self._buffer = bytearray()
-        self._first_frame: Optional[np.ndarray] = None
-        self._width: int = 0
-        self._height: int = 0
+        self._latest_frame: Optional[np.ndarray] = None
+        self._frame_ready = threading.Event()
+        self._reader_thread: Optional[threading.Thread] = None
+        self._width: int = 640
+        self._height: int = 360
         self._opened = False
         self._lock = threading.Lock()
         self._open_device()
@@ -406,10 +409,18 @@ class FFmpegDirectShowCapture:
                     "-hide_banner",
                     "-loglevel",
                     "error",
+                    "-fflags",
+                    "nobuffer",
+                    "-flags",
+                    "low_delay",
+                    "-rtbufsize",
+                    "32M",
                     "-f",
                     "dshow",
                     "-i",
                     f"video={dev_name}",
+                    "-vf",
+                    "scale=640:360",
                     "-r",
                     str(self.fps),
                     "-f",
@@ -417,23 +428,32 @@ class FFmpegDirectShowCapture:
                     "-vcodec",
                     "mjpeg",
                     "-q:v",
-                    "5",
+                    "6",
                     "-",
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 bufsize=0,
             )
-            frame = self._read_next_jpeg_frame()
-            if frame is not None:
-                self._first_frame = frame
-                self._height, self._width = int(frame.shape[0]), int(frame.shape[1])
-                self._opened = True
+            self._opened = True
+            self._reader_thread = threading.Thread(
+                target=self._drain_loop,
+                name=f"FFmpegDShowReader-{dev_name}",
+                daemon=True,
+            )
+            self._reader_thread.start()
+
+            if self._frame_ready.wait(timeout=3.0) and self._latest_frame is not None:
+                self._height, self._width = (
+                    int(self._latest_frame.shape[0]),
+                    int(self._latest_frame.shape[1]),
+                )
                 logger.info(
-                    "Connected to DirectShow camera '%s' (%dx%d)",
+                    "Connected to low-latency DirectShow camera '%s' (%dx%d @ %dfps)",
                     dev_name,
                     self._width,
                     self._height,
+                    self.fps,
                 )
             else:
                 self.release()
@@ -441,10 +461,22 @@ class FFmpegDirectShowCapture:
             logger.warning("Failed to open DirectShow device '%s': %s", dev_name, exc)
             self.release()
 
+    def _drain_loop(self) -> None:
+        """Continuously drain FFmpeg stdout so `self._latest_frame` is always real-time."""
+        while self._opened and self._proc is not None and self._proc.stdout is not None:
+            frame = self._read_next_jpeg_frame()
+            if frame is None:
+                break
+            with self._lock:
+                self._latest_frame = frame
+            self._frame_ready.set()
+        self._opened = False
+        self._frame_ready.set()
+
     def _read_next_jpeg_frame(self) -> Optional[np.ndarray]:
         if self._proc is None or self._proc.stdout is None:
             return None
-        max_bytes = 4 * 1024 * 1024
+        max_bytes = 2 * 1024 * 1024
         while len(self._buffer) < max_bytes:
             soi = self._buffer.find(b"\xff\xd8")
             if soi != -1:
@@ -457,7 +489,7 @@ class FFmpegDirectShowCapture:
                         return frame
                     continue
             try:
-                chunk = self._proc.stdout.read(8192)
+                chunk = self._proc.stdout.read(16384)
             except Exception:
                 return None
             if not chunk:
@@ -479,21 +511,18 @@ class FFmpegDirectShowCapture:
         return 0.0
 
     def read(self) -> Tuple[bool, Optional[np.ndarray]]:
+        if not self.isOpened():
+            return False, None
+        self._frame_ready.wait(timeout=0.5)
         with self._lock:
-            if not self.isOpened():
-                return False, None
-            if self._first_frame is not None:
-                f = self._first_frame
-                self._first_frame = None
-                return True, f
-            frame = self._read_next_jpeg_frame()
-            if frame is None:
-                self.release()
-                return False, None
-            return True, frame
+            frame = self._latest_frame
+        if frame is None:
+            return False, None
+        return True, frame.copy()
 
     def release(self) -> None:
         self._opened = False
+        self._frame_ready.set()
         proc = self._proc
         self._proc = None
         if proc is not None:
