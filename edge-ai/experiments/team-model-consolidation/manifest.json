@@ -1,0 +1,150 @@
+[
+  {
+    "filename": "waterlogging-cls-best.pt",
+    "category": "waterlogging",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\waterlogging-cls-best.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\waterlogging\\waterlogging-cls-best.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 16339379,
+    "sha256": "035227113f8d8abe7e22d1acbc1b73a27bed46bdb54a38fd40639af51c1b8986",
+    "architecture": "EfficientNet-B0",
+    "input_resolution": 224,
+    "num_classes": 1,
+    "class_map": {
+      "0": "waterlogging"
+    },
+    "training_dataset": "IRDID train/val (397/93)",
+    "evaluation_dataset": "IRDID test (142)",
+    "license": "CC BY 4.0 (IRDID) / BSD-3-Clause (torchvision)",
+    "load_verified": true
+  },
+  {
+    "filename": "waterlogging-road-hazard-yolov8n.pt",
+    "category": "waterlogging",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\waterlogging-road-hazard-yolov8n.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\waterlogging\\waterlogging-road-hazard-yolov8n.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 6266218,
+    "sha256": "7a416d6564e50ece111dd8384673cc49c18b2f8dbcd489f6717476efd681ee2b",
+    "architecture": "YOLOv8n",
+    "input_resolution": 960,
+    "num_classes": 3,
+    "class_map": {
+      "0": "pothole",
+      "1": "crack",
+      "2": "waterlogging"
+    },
+    "training_dataset": "CMIRD",
+    "evaluation_dataset": "IRDID test (142)",
+    "license": "AGPL-3.0 (repo) / CC BY-NC-SA 4.0 (CMIRD)",
+    "load_verified": true
+  },
+  {
+    "filename": "rdd2022-yolov8s.pt",
+    "category": "road-damage",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\rdd2022-yolov8s.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\road-damage\\rdd2022-yolov8s.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 22521194,
+    "sha256": "94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55",
+    "architecture": "YOLOv8s",
+    "input_resolution": 640,
+    "num_classes": 4,
+    "class_map": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "training_dataset": "dronefreak/RDD2022 train",
+    "evaluation_dataset": "RDD2022 India test (200)",
+    "license": "AGPL-3.0 / CC BY-SA 4.0 (RDD2022)",
+    "load_verified": true
+  },
+  {
+    "filename": "rdd2022-yolov8s-p2-E.pt",
+    "category": "road-damage",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\rdd2022-yolov8s-p2-E.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\road-damage\\rdd2022-yolov8s-p2-E.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 22517418,
+    "sha256": "bf1cf729618fc28d9499022d9c38ba9f9b37cf23a547e0326d6d3bd10c71a091",
+    "architecture": "YOLOv8s",
+    "input_resolution": 640,
+    "num_classes": 4,
+    "class_map": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "training_dataset": "Indian-road-audit train (111)",
+    "evaluation_dataset": "RDD2022 India test (200)",
+    "license": "AGPL-3.0 / CC BY-SA 4.0",
+    "load_verified": true
+  },
+  {
+    "filename": "rdd2022-yolov8s-india-ft.pt",
+    "category": "road-damage",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\rdd2022-yolov8s-india-ft.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\road-damage\\rdd2022-yolov8s-india-ft.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 22517994,
+    "sha256": "138827d8702fc8665e9f8ed1f5e34d7c339acfd65fcb4d81b2da54b0c0401a9e",
+    "architecture": "YOLOv8s",
+    "input_resolution": 640,
+    "num_classes": 4,
+    "class_map": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "training_dataset": "Indian-road-audit train (111)",
+    "evaluation_dataset": "Indian-road-audit val (39)",
+    "license": "AGPL-3.0 / CC BY-SA 4.0",
+    "load_verified": true
+  },
+  {
+    "filename": "yolo11n.pt",
+    "category": "traffic-safety",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\yolo11n.pt",
+    "consolidated_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\omkar\\edge-ai\\experiments\\team-model-consolidation\\models\\traffic-safety\\yolo11n.pt",
+    "status": "COPIED_AND_VERIFIED",
+    "size_bytes": 5613764,
+    "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "architecture": "YOLO11n",
+    "input_resolution": 640,
+    "num_classes": 80,
+    "class_map": {
+      "0": "pedestrian",
+      "2": "car",
+      "3": "motorcycle",
+      "5": "bus",
+      "7": "truck"
+    },
+    "training_dataset": "COCO",
+    "evaluation_dataset": "NOT YET VALIDATED on Indian roads",
+    "license": "AGPL-3.0",
+    "load_verified": true
+  },
+  {
+    "filename": "rdd2022-yolov8m-indian-v2.pt",
+    "category": "road-damage",
+    "source_path": "C:\\Users\\jeetv\\.gemini\\antigravity\\worktrees\\MargDarshak\\feature_jeet\\edge-ai\\models\\pretrained\\rdd2022-yolov8m-indian-v2.pt",
+    "consolidated_path": null,
+    "status": "MISSING",
+    "architecture": "YOLOv8m",
+    "input_resolution": 768,
+    "num_classes": 4,
+    "class_map": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "training_dataset": "Indian Road V2 (5,334)",
+    "evaluation_dataset": "Indian Road V2 test (300)",
+    "license": "AGPL-3.0 / CC BY-SA 4.0"
+  }
+]

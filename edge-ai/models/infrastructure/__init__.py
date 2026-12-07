@@ -1,5 +1,5 @@
 """
-MargDarshak - Infrastructure Detection Module
+MargDarshak - Infrastructure Monitoring Detection Module
 """
 
 import sys

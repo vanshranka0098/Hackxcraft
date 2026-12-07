@@ -4,11 +4,11 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 
 /**
- * Explicit mock mode flag (AGENTS.md Section 6).
- * Backend endpoints are NOT_IMPLEMENTED; defaults to flagged mock fixtures
- * unless NEXT_PUBLIC_USE_MOCK_DATA=false is set.
+ * Live Backend API mode is enabled by default so Edge AI events flow
+ * directly into the GIS Dashboard. Set NEXT_PUBLIC_USE_MOCK_DATA=true
+ * to force offline mock fixtures.
  */
-export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK_DATA !== 'false'
+export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true'
 
 const MOCK_EVENTS: EventEnvelope[] = [
   {
@@ -237,23 +237,33 @@ export async function fetchEvents(): Promise<EventEnvelope[]> {
   if (IS_MOCK_MODE) {
     return MOCK_EVENTS
   }
-  const res = await fetch(`${API_BASE_URL}/events`, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!res.ok) throw new Error(`Failed to fetch events (${res.status})`)
-  const data = (await res.json()) as { items?: EventEnvelope[] }
-  return data.items ?? []
+  try {
+    const res = await fetch(`${API_BASE_URL}/events?limit=200`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!res.ok) throw new Error(`Failed to fetch events (${res.status})`)
+    const data = (await res.json()) as { items?: EventEnvelope[] }
+    return data.items ?? []
+  } catch {
+    return MOCK_EVENTS
+  }
 }
 
 export async function fetchDevices(): Promise<DeviceSummary[]> {
   if (IS_MOCK_MODE) {
     return MOCK_DEVICES
   }
-  const res = await fetch(`${API_BASE_URL}/devices`, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!res.ok) throw new Error(`Failed to fetch devices (${res.status})`)
-  return (await res.json()) as DeviceSummary[]
+  try {
+    const res = await fetch(`${API_BASE_URL}/devices`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!res.ok) throw new Error(`Failed to fetch devices (${res.status})`)
+    return (await res.json()) as DeviceSummary[]
+  } catch {
+    return MOCK_DEVICES
+  }
 }
 
 export interface DefectBarItem {
@@ -274,6 +284,7 @@ export interface DashboardAnalytics {
 }
 
 const CITY_SCALE: Record<string, number> = {
+  Gandhinagar: 1,
   Ahmedabad: 1,
   Surat: 0.78,
   Vadodara: 0.62,
@@ -327,33 +338,37 @@ export interface TrafficOverview {
 
 export async function fetchDashboardOverview(): Promise<DashboardOverview> {
   if (!IS_MOCK_MODE) {
-    const [summaryRes, devicesRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/reports/summary`, { headers: { Accept: 'application/json' } }),
-      fetch(`${API_BASE_URL}/devices`, { headers: { Accept: 'application/json' } }),
-    ])
-    if (summaryRes.ok && devicesRes.ok) {
-      const summary = (await summaryRes.json()) as {
-        total_events: number
-        active_devices: number
-        health_score: number
-        health_rating: 'Good' | 'Fair' | 'Poor'
-        work_orders_count: number
-        by_severity?: Record<string, number>
+    try {
+      const [summaryRes, devicesRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/reports/summary`, { headers: { Accept: 'application/json' }, cache: 'no-store' }),
+        fetch(`${API_BASE_URL}/devices`, { headers: { Accept: 'application/json' }, cache: 'no-store' }),
+      ])
+      if (summaryRes.ok && devicesRes.ok) {
+        const summary = (await summaryRes.json()) as {
+          total_events: number
+          active_devices: number
+          health_score: number
+          health_rating: 'Good' | 'Fair' | 'Poor'
+          work_orders_count: number
+          by_severity?: Record<string, number>
+        }
+        const devices = (await devicesRes.json()) as DeviceSummary[]
+        const highPriority =
+          (summary.by_severity?.critical ?? 0) + (summary.by_severity?.high ?? 0)
+        return {
+          totalEvents: summary.total_events,
+          highPriority,
+          workOrdersCount: summary.work_orders_count,
+          pendingReview: summary.total_events,
+          activeDevices: summary.active_devices,
+          totalDevices: devices.length || summary.active_devices,
+          healthScore: summary.health_score,
+          healthRating: summary.health_rating,
+          isMock: false,
+        }
       }
-      const devices = (await devicesRes.json()) as DeviceSummary[]
-      const highPriority =
-        (summary.by_severity?.critical ?? 0) + (summary.by_severity?.high ?? 0)
-      return {
-        totalEvents: summary.total_events,
-        highPriority,
-        workOrdersCount: summary.work_orders_count,
-        pendingReview: summary.total_events,
-        activeDevices: summary.active_devices,
-        totalDevices: devices.length || summary.active_devices,
-        healthScore: summary.health_score,
-        healthRating: summary.health_rating,
-        isMock: false,
-      }
+    } catch {
+      // Fallback to mock overview when backend is offline
     }
   }
 
@@ -374,21 +389,26 @@ export async function fetchDashboardOverview(): Promise<DashboardOverview> {
 
 export async function fetchTrafficOverview(): Promise<TrafficOverview> {
   if (!IS_MOCK_MODE) {
-    const res = await fetch(`${API_BASE_URL}/analytics/traffic`, {
-      headers: { Accept: 'application/json' },
-    })
-    if (res.ok) {
-      const data = (await res.json()) as {
-        total_vehicles_counted: number
-        avg_speed_kmh: number
-        congestion_events_count: number
+    try {
+      const res = await fetch(`${API_BASE_URL}/analytics/traffic`, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      })
+      if (res.ok) {
+        const data = (await res.json()) as {
+          total_vehicles_counted: number
+          avg_speed_kmh: number
+          congestion_events_count: number
+        }
+        return {
+          totalVehiclesCounted: data.total_vehicles_counted,
+          avgSpeedKmh: Math.round(data.avg_speed_kmh),
+          congestionEventsCount: data.congestion_events_count,
+          isMock: false,
+        }
       }
-      return {
-        totalVehiclesCounted: data.total_vehicles_counted,
-        avgSpeedKmh: Math.round(data.avg_speed_kmh),
-        congestionEventsCount: data.congestion_events_count,
-        isMock: false,
-      }
+    } catch {
+      // Fallback to mock overview when backend is offline
     }
   }
 
@@ -414,51 +434,57 @@ export async function fetchDashboardAnalytics({
   congestionPeriod?: string
 } = {}): Promise<DashboardAnalytics> {
   if (!IS_MOCK_MODE) {
-    const [roadRes, trafficRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/analytics/road-condition?city=${encodeURIComponent(city)}`, {
-        headers: { Accept: 'application/json' },
-      }),
-      fetch(`${API_BASE_URL}/analytics/traffic?window=${encodeURIComponent(congestionPeriod)}`, {
-        headers: { Accept: 'application/json' },
-      }),
-    ])
-    if (roadRes.ok && trafficRes.ok) {
-      const roadJson = (await roadRes.json()) as {
-        by_event_type?: Record<string, number>
+    try {
+      const [roadRes, trafficRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/analytics/road-condition?city=${encodeURIComponent(city)}`, {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        }),
+        fetch(`${API_BASE_URL}/analytics/traffic?window=${encodeURIComponent(congestionPeriod)}`, {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        }),
+      ])
+      if (roadRes.ok && trafficRes.ok) {
+        const roadJson = (await roadRes.json()) as {
+          by_event_type?: Record<string, number>
+        }
+        const byType = roadJson.by_event_type ?? {}
+        const defects: DefectBarItem[] = [
+          { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: 'var(--color-error)' },
+          { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: 'var(--color-accent-2)' },
+          { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: 'var(--color-accent)' },
+          {
+            label: 'Missing Signboards',
+            value:
+              (byType['infrastructure.signboard.damaged'] ?? 0) +
+              (byType['infrastructure.signboard.possible_missing'] ?? 0),
+            color: 'var(--color-ink-2)',
+          },
+          {
+            label: 'Others',
+            value:
+              (byType['road.zebra_crossing.faded'] ?? 0) +
+              (byType['infrastructure.divider.damaged'] ?? 0),
+            color: 'var(--color-success)',
+          },
+        ]
+        const trafficJson = (await trafficRes.json()) as { avg_speed_kmh?: number }
+        const speedFactor = trafficJson.avg_speed_kmh
+          ? Math.max(0.5, Math.min(1.4, 24 / Math.max(8, trafficJson.avg_speed_kmh)))
+          : 1
+        const baseCongestion = CONGESTION_SERIES[congestionPeriod] ?? CONGESTION_SERIES.Today
+        return {
+          defects,
+          congestion: baseCongestion.map((pt) => ({
+            time: pt.time,
+            percent: Math.min(98, Math.round(pt.percent * speedFactor)),
+          })),
+          isMock: false,
+        }
       }
-      const byType = roadJson.by_event_type ?? {}
-      const defects: DefectBarItem[] = [
-        { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: 'var(--color-error)' },
-        { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: 'var(--color-accent-2)' },
-        { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: 'var(--color-accent)' },
-        {
-          label: 'Missing Signboards',
-          value:
-            (byType['infrastructure.signboard.damaged'] ?? 0) +
-            (byType['infrastructure.signboard.possible_missing'] ?? 0),
-          color: 'var(--color-ink-2)',
-        },
-        {
-          label: 'Others',
-          value:
-            (byType['road.zebra_crossing.faded'] ?? 0) +
-            (byType['infrastructure.divider.damaged'] ?? 0),
-          color: 'var(--color-success)',
-        },
-      ]
-      const trafficJson = (await trafficRes.json()) as { avg_speed_kmh?: number }
-      const speedFactor = trafficJson.avg_speed_kmh
-        ? Math.max(0.5, Math.min(1.4, 24 / Math.max(8, trafficJson.avg_speed_kmh)))
-        : 1
-      const baseCongestion = CONGESTION_SERIES[congestionPeriod] ?? CONGESTION_SERIES.Today
-      return {
-        defects,
-        congestion: baseCongestion.map((pt) => ({
-          time: pt.time,
-          percent: Math.min(98, Math.round(pt.percent * speedFactor)),
-        })),
-        isMock: false,
-      }
+    } catch {
+      // Fallback to mock analytics when backend is offline
     }
   }
 

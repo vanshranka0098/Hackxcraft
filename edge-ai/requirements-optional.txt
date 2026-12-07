@@ -1,0 +1,16 @@
+# MargDarshak Edge AI — Optional Dependencies
+# None of these packages are required for standard PyTorch (.pt) inference or local outbox operation.
+
+# System/CPU RSS memory reporting in monitoring & benchmarks
+psutil>=5.9.0
+
+# Optional ONNX Runtime backend (--backend onnx)
+# onnx>=1.16.0
+# onnxruntime>=1.18.0       # CPU execution
+# onnxruntime-gpu>=1.18.0   # CUDA execution
+
+# Optional serial NMEA GPS hardware reader
+# pyserial>=3.5
+
+# Optional Vigilant ALPR OCR engine
+# easyocr>=1.7.0

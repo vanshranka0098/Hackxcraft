@@ -28,6 +28,64 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-11-27] Orchestra / Tech Lead — Live Dashboard Sync, Mahatma Mandir GPS Simulation & Stabilized Green Detection Frames
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - **Pulled Latest Dashboard UI (`4183f2e` from `origin/vansh`)**: Cherry-picked the interactive topbar date picker, aligned traffic overview, and SVG icon map pointers cleanly onto `team-integration-testing` (`860237d`).
+  - **Fixed Live Edge -> Backend -> Dashboard Sync (`28477bd`)**: Changed `IS_MOCK_MODE` in `frontend/dashboard/lib/api.ts` to default to live Backend API mode (`NEXT_PUBLIC_USE_MOCK_DATA === 'true'` to force mock) with automatic offline fallback, increased `/events?limit=200`, and reduced GIS map/KPI polling intervals to `3s` / `4s`.
+  - **Simulated GPS & GIS Map for Mahatma Mandir, Gandhinagar (`28477bd`)**: Updated `DEFAULT_BUS_ROUTE_WAYPOINTS` in `edge-ai/gps/reader.py` and default coordinates in `edge-ai/main.py` to loop around Mahatma Mandir Convention Centre, Sector 13C, Gandhinagar (`23.2266, 72.6336`), and set `Gandhinagar (Mahatma Mandir)` as the default city (zoom `14`) in `LeafletCityMap.tsx`, `dashboard-topbar.tsx`, `dashboard.tsx`, and `road-conditions-page.tsx`.
+  - **Stabilized Edge AI Detection Frames (`36ad680`)**: Replaced noisy single-pixel `minMaxLoc()` in `HeuristicLiveDetector` (`edge-ai/main.py`) with a coarse `6×4` grid-cell contrast analyzer, blank-screen/sky rejection (`0` false detections on dark/flat scenes), EMA smoothing (`alpha=0.12`) + 4% deadband locking + 12-frame hold hysteresis (zero blinking), and crisp emerald-green bounding frames with dark-green label pills.
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/gps/reader.py`
+  - `frontend/dashboard/lib/api.ts`, `frontend/dashboard/components/maps/LeafletCityMap.tsx`, `frontend/dashboard/components/dashboard-topbar.tsx`, `frontend/dashboard/components/dashboard.tsx`, `frontend/dashboard/components/road-conditions/road-conditions-page.tsx`
+  - `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - Stability check: `BLACK_DETS: 0`, `SKY_DETS: 0`, `ROAD_FRAMES: 15/15 (0 blinks, unique_box_positions=1)`.
+  - Edge AI tests: `217` tests (`211 passed, 6 skipped`); `test_main_pipeline.py` `29/29 passed`.
+  - Backend & E2E tests: `17/17 passed`.
+  - Next.js 16 TypeScript + Production Build: `0` errors, `8/8` routes built cleanly.
+- **Commit Reference**: `860237d`, `28477bd`, `36ad680` (synced on `mobile-camera-testing` and pushed to `origin/team-integration-testing`).
+
+---
+
+### [2026-11-27] Orchestra / Tech Lead — Mobile Camera Live Testing, 4-Module HUD & Team Testing Branch Push
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - **DroidCam USB / DirectShow Virtual Camera Support**: Added `FFmpegDirectShowCapture` with background low-latency frame draining (`-fflags nobuffer -flags low_delay -vf scale=640:360 -r 24`) in `edge-ai/common/cv2_compat.py` and automatic fallback in `DroidCamMJPEGCapture` when the Windows DroidCam desktop client holds `127.0.0.1:4747`. Added `_find_adb_binary()` in `edge-ai/inference/droidcam.py` to auto-discover bundled DroidCam/Android SDK `adb.exe`.
+  - **All 4 AI Modules Active in Live HUD (`:8088`)**: Updated `build_pipeline_config_from_args()` and `EdgePipeline._process_frame()` in `edge-ai/main.py` so all 4 AI modules (`Road Defect`, `Traffic Safety`, `Infrastructure`, `Waterlogging`) run concurrently on the live feed and display in the Edge AI Diagnostic Admin HUD.
+  - **Continuous Per-Frame Bounding Boxes & Non-Blocking Outbox Sync**: Set `HeuristicLiveDetector(emit_interval_frames=1)` with 15-frame class windows for continuous ByteTrack bounding boxes, offloaded `OutboxSyncWorker` sync/heartbeats to a background thread when the Admin HUD is active, and added `check_same_thread=False` + `threading.RLock()` to `SQLiteOutbox` in `edge-ai/storage/outbox.py` to prevent cross-thread SQLite errors during manual or background sync.
+  - **Branch Management for Team Testing**: Created local branch `mobile-camera-testing` and pushed remote branch `team-integration-testing` to `origin` so all teammates can pull and test the unified Edge AI + Backend + Next.js 16 Dashboard stack.
+- **Files Changed**:
+  - `edge-ai/common/cv2_compat.py`
+  - `edge-ai/inference/droidcam.py`
+  - `edge-ai/storage/outbox.py`
+  - `edge-ai/admin/admin_server.py`
+  - `edge-ai/main.py`
+  - `docs/team/ORCHESTRA_STATUS.md`
+  - `docs/team/DEVELOPMENT_LOG.md`
+  - `README.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests` -> `217` tests (`211` passed, `6` skipped).
+  - `python -m pytest backend/tests/ tests/integration/ -q` -> `17/17` passed.
+  - Live DroidCam USB stream benchmark on Admin HUD -> `38.5 FPS`, all 4 modules active, `POST /api/trigger-sync` HTTP 200 OK.
+- **Commit Reference**: `ced7904`, `f32f035` (committed locally on `mobile-camera-testing` and pushed to `origin/team-integration-testing`).
+
+---
+
+### [2026-11-27] Orchestra / Tech Lead — Merge `origin/jeet` AI Models & Parallel Inference into `testing-ui-update`
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Merged `origin/jeet` (Waterlogging detector/classifier, `ParallelEdgeRunner`, `EdgeHealthMonitor`, `ONNXDetector`, `SyncWorker`, stream reconnect/pacing, severity assessment, benchmarking, field validation, and deployment scripts) into `testing-ui-update` (Next.js 16 Leaflet GIS Dashboard, FastAPI Backend, DroidCam ingestion, `GPSManager`, `OutboxSyncWorker`, `EdgeAdminServer` HUD).
+  - Extended `edge-ai/common/cv2_compat.py` with full OpenCV fallback support (`GaussianBlur`, `createCLAHE`, `COLOR_*`, `INTER_*`, `VideoCapture.get` metadata) so pure-Python environments without native `opencv-python` run all pipelines and tests cleanly.
+  - Unified `edge-ai/storage/sync_worker.py` (`SyncConfig`, `SyncWorker`, `OutboxSyncWorker`), `edge-ai/main.py` (`EdgePipeline`, CLI flags, Admin HUD, Parallel inference), and `edge-ai/tests/test_main_pipeline.py`.
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests` -> `217` tests (`211` passed, `6` skipped where optional `torch` or git-ignored `.pt` weights are absent on host).
+  - `python -m pytest backend/tests/ tests/integration/ -v` -> `17/17` passed.
+- **Handoffs Created / Updated**: Reconciled `HO-003` as `COMPLETED` with live Backend batch sync verified.
+- **Commit Reference**: Local merge commit on `testing-ui-update` (not pushed).
+
+---
+
 ### [2026-11-27] Dashboard Engineer — SaaS Theme Overhaul, Topbar Live Clock & City Badge, and Map Canvas Decluttering
 - **Role**: Dashboard Engineer (frontend/dashboard Next.js 16 main app)
 - **Completed Work**:
@@ -188,6 +246,32 @@ This document tracks all completed engineering work, file modifications, test ex
   - Expand `AnalyticsPage` with Recharts visualizations and `MapPage` with clustering/layers.
 - **Handoffs Created / Updated**: None.
 - **Commit Reference**: Pending
+
+---
+
+### [2026-11-26] AI Model Engineer — Milestones 6.4–6.14: Sync Worker, Benchmarking, Deployment Readiness, Monitoring, Field Validation & Acceptance Audit
+- **Role**: AI Model Engineer
+- **Completed Work**:
+  - **Milestones 6.4–6.7 (Hardening & Sync Boundary):** Enhanced `edge-ai/event-generator/rules.py` and `edge-ai/inference/stream_manager.py` (live-source reconnect backoff, video timestamps, FPS pacing) and implemented `edge-ai/storage/sync_worker.py` (`SyncWorker`, `SyncConfig`, `UrllibBatchTransport`) for offline-first REST batch upload with `MARGDARSHAK_SYNC_TOKEN` env fallback and `OutboxConfig.max_retries` alignment.
+  - **Milestones 6.8–6.9 (Benchmark Validation & ONNX Evaluation):** Audited and updated `edge-ai/scripts/benchmark_edge_ai.py` for wall-clock FPS, warmup exclusion, CUDA synchronization, separate load/cold-start latency, and PyTorch allocated/reserved VRAM reporting on CPU and CUDA (`RTX 3050 6GB`). Verified `ONNXDetector` status (`onnx`, `onnxscript`, and `onnxruntime` not installed in Python `3.14.0`).
+  - **Milestones 6.10–6.12.1 (Deployment Packaging & Observability):** Added `edge-ai/requirements.txt`, `edge-ai/requirements-optional.txt`, `edge-ai/configs/*.example.json`, `edge-ai/scripts/verify_deployment.py`, and `edge-ai/monitoring/health.py` (`EdgeHealthMonitor`) with thread-safe cached `SQLiteOutbox` snapshots refreshed from the pipeline owner thread.
+  - **Milestones 6.13–6.14 (Field Validation & Final Acceptance Audit):** Added `edge-ai/scripts/field_validate.py` separating cold-start and steady-state latency and keeping `detection_quality` / `event_quality` marked `UNVERIFIED` without ground-truth labels. Completed Milestone 6.14 read-only acceptance audit with verdict **`CONDITIONALLY ACCEPTED`** (real CCTV/hardware validation and backend `/api/v1/events/batch` route remain external dependencies).
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/README.md`, `edge-ai/event-generator/rules.py`, `edge-ai/inference/stream_manager.py`, `edge-ai/storage/__init__.py`, `edge-ai/storage/sync_worker.py`
+  - `edge-ai/monitoring/`, `edge-ai/configs/`, `edge-ai/requirements.txt`, `edge-ai/requirements-optional.txt`
+  - `edge-ai/scripts/benchmark_edge_ai.py`, `edge-ai/scripts/verify_deployment.py`, `edge-ai/scripts/field_validate.py`
+  - `edge-ai/tests/test_benchmark_edge_ai.py`, `edge-ai/tests/test_event_rules.py`, `edge-ai/tests/test_field_validate.py`, `edge-ai/tests/test_main_pipeline.py`, `edge-ai/tests/test_monitoring.py`, `edge-ai/tests/test_stream_manager.py`, `edge-ai/tests/test_sync_worker.py`, `edge-ai/tests/test_verify_deployment.py`
+  - `docs/team/AI_MODEL_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`, `docs/team/INTEGRATION_HANDOFF.md`
+- **Tests Actually Executed & Results**:
+  - `$env:PYTHONPATH="edge-ai"; python -m unittest discover -s edge-ai/tests -v` -> PASS (`Ran 198 tests in 5.205s`, `OK`)
+  - `python edge-ai/scripts/verify_deployment.py --device auto ...` -> `overall_status: WARN` (core deps, CUDA RTX 3050, `yolo11n.pt`, `rdd2022-yolov8s.pt`, `SQLiteOutbox` PASS; optional `onnxruntime` and `serial` not installed)
+  - `field_validate.py` synthetic smoke (`smoke_611.avi`, `320x240`, `10` frames, CUDA) -> `final_status="COMPLETED"`, `functional_execution.passed=True`, `detection_quality.status="UNVERIFIED"`, `event_quality.status="UNVERIFIED"`
+- **Pending Tasks**:
+  - Run `field_validate.py` on real recorded CCTV/dashcam footage and live camera/GPS hardware.
+  - End-to-end `SyncWorker` integration test once `backend/` implements `POST /api/v1/events/batch`.
+- **Handoffs Created / Updated**:
+  - `HO-003` (Edge-side `SQLiteOutbox` and `SyncWorker` implemented; live ACK pending Backend endpoint)
+- **Commit Reference**: Merged into `testing-ui-update` (`c7b6e78`)
 
 ---
 

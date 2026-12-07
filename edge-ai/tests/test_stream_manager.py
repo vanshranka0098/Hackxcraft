@@ -56,10 +56,16 @@ class _MockVideoCapture:
         self.released = True
 
 
-def _create_synthetic_video(path: Path, num_frames: int = 6, width: int = 64, height: int = 48) -> None:
+def _create_synthetic_video(
+    path: Path,
+    num_frames: int = 6,
+    width: int = 64,
+    height: int = 48,
+    fps: float = 10.0,
+) -> None:
     """Write a small synthetic AVI video file using OpenCV VideoWriter."""
     fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # type: ignore[attr-defined]
-    writer = cv2.VideoWriter(str(path), fourcc, 10.0, (width, height))
+    writer = cv2.VideoWriter(str(path), fourcc, fps, (width, height))
     try:
         for i in range(num_frames):
             frame = np.full((height, width, 3), fill_value=(i * 30) % 255, dtype=np.uint8)
@@ -166,6 +172,133 @@ class TestVideoStreamManager(unittest.TestCase):
         self.assertEqual(router.get_target_modules("CAM-REAR"), ["traffic_safety"])
         self.assertEqual(router.get_target_modules("CAM-SIDE"), ["infrastructure"])
         self.assertEqual(router.get_target_modules("CAM-UNKNOWN"), [])
+
+    def test_video_resolutions_and_fps_metadata(self) -> None:
+        """OpenCV synthetic videos report exact resolution (320x240, 640x480, 1280x720) and FPS (10, 30)."""
+        cases = [
+            (320, 240, 10.0),
+            (640, 480, 30.0),
+            (1280, 720, 10.0),
+        ]
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            for idx, (w, h, fps) in enumerate(cases):
+                path = Path(tmp_dir) / f"vid_{idx}.avi"
+                _create_synthetic_video(path, num_frames=3, width=w, height=h, fps=fps)
+                with VideoStreamManager(source=path, camera_id="CAM-FRONT") as stream:
+                    self.assertTrue(stream.is_open)
+                    self.assertEqual(stream.resolution, (w, h))
+                    self.assertAlmostEqual(stream.stream_fps or 0.0, fps, places=1)
+                    frames = list(stream.iter_frames())
+                    self.assertEqual(len(frames), 3)
+                    self.assertEqual((frames[0].width, frames[0].height), (w, h))
+
+    def test_video_timestamps_and_pacing(self) -> None:
+        """use_video_timestamps advances FrameData.timestamp by 1/fps; pace_to_fps invokes sleep."""
+        sleep_calls: List[float] = []
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = Path(tmp_dir) / "paced.avi"
+            _create_synthetic_video(path, num_frames=3, width=64, height=48, fps=10.0)
+            stream = VideoStreamManager(
+                source=path,
+                camera_id="CAM-FRONT",
+                use_video_timestamps=True,
+                pace_to_fps=True,
+                sleep_fn=sleep_calls.append,
+            )
+            frames = list(stream.iter_frames())
+            self.assertEqual(len(frames), 3)
+            dt1 = (frames[1].timestamp - frames[0].timestamp).total_seconds()
+            dt2 = (frames[2].timestamp - frames[1].timestamp).total_seconds()
+            self.assertAlmostEqual(dt1, 0.1, places=3)
+            self.assertAlmostEqual(dt2, 0.1, places=3)
+            self.assertTrue(all(s > 0.0 for s in sleep_calls))
+
+    def test_local_eof_never_triggers_reconnect_and_corrupted_file_safe(self) -> None:
+        """Local video EOF does not reconnect even when reconnect=True; corrupted files fail safely."""
+        sleep_calls: List[float] = []
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            vid_path = Path(tmp_dir) / "eof.avi"
+            _create_synthetic_video(vid_path, num_frames=2, width=64, height=48, fps=10.0)
+            stream = VideoStreamManager(
+                source=vid_path,
+                camera_id="CAM-FRONT",
+                reconnect=True,
+                max_reconnect_attempts=3,
+                sleep_fn=sleep_calls.append,
+            )
+            self.assertFalse(stream.is_live_source)
+            frames = list(stream.iter_frames())
+            self.assertEqual(len(frames), 2)
+            self.assertEqual(sleep_calls, [])
+
+            corrupt_path = Path(tmp_dir) / "corrupt.avi"
+            corrupt_path.write_bytes(b"not a valid video container payload 1234567890")
+            corrupt_stream = VideoStreamManager(source=corrupt_path, camera_id="CAM-FRONT")
+            self.assertEqual(list(corrupt_stream.iter_frames()), [])
+            corrupt_stream.release()
+            corrupt_stream.release()  # idempotent release
+
+    def test_live_stream_disconnect_recovery_and_exhaustion(self) -> None:
+        """Live/RTSP stream reconnects with bounded backoff on failure, and stops on exhaustion."""
+        sleep_calls: List[float] = []
+        attempts = [0]
+
+        def _recovering_factory(_source):
+            attempts[0] += 1
+            if attempts[0] == 1:
+                return _MockVideoCapture(
+                    frames=[np.zeros((16, 16, 3), dtype=np.uint8)],
+                    opened=True,
+                    raise_on_read_at=1,
+                )
+            if attempts[0] == 2:
+                return _MockVideoCapture(opened=False)
+            if attempts[0] == 3:
+                return _MockVideoCapture(
+                    frames=[np.ones((16, 16, 3), dtype=np.uint8)],
+                    opened=True,
+                )
+            return _MockVideoCapture(opened=False)
+
+        stream = VideoStreamManager(
+            source="rtsp://127.0.0.1:8554/cam",
+            camera_id="CAM-FRONT",
+            reconnect=True,
+            max_reconnect_attempts=3,
+            reconnect_base_delay_seconds=0.2,
+            reconnect_max_delay_seconds=0.3,
+            capture_factory=_recovering_factory,
+            sleep_fn=sleep_calls.append,
+        )
+        self.assertTrue(stream.is_live_source)
+        frames = list(stream.iter_frames(max_frames=2))
+        self.assertEqual([f.frame_number for f in frames], [0, 1])
+        self.assertEqual(sleep_calls, [0.2, 0.3])  # bounded exponential backoff
+
+        # Exhaustion case (open fails on reconnect attempts)
+        exhaust_sleeps: List[float] = []
+        exhaust_calls = [0]
+
+        def _exhaust_factory(_source):
+            exhaust_calls[0] += 1
+            if exhaust_calls[0] == 1:
+                return _MockVideoCapture([], opened=True, raise_on_read_at=0)
+            return _MockVideoCapture(opened=False)
+
+        exhaust_stream = VideoStreamManager(
+            source=0,
+            camera_id="CAM-REAR",
+            reconnect=True,
+            max_reconnect_attempts=2,
+            reconnect_base_delay_seconds=0.1,
+            reconnect_max_delay_seconds=0.5,
+            capture_factory=_exhaust_factory,
+            sleep_fn=exhaust_sleeps.append,
+        )
+        self.assertTrue(exhaust_stream.open())
+        self.assertIsNone(exhaust_stream.read_frame())
+        self.assertFalse(exhaust_stream.is_open)
+        self.assertEqual(exhaust_sleeps, [0.1, 0.2])
 
 
 if __name__ == "__main__":

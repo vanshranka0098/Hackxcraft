@@ -1,0 +1,61 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "sequential": {
+    "frames": 30,
+    "mean_ms": 33.47,
+    "p50_ms": 32.54,
+    "p95_ms": 39.56,
+    "p99_ms": 44.57,
+    "min_ms": 30.98,
+    "max_ms": 45.54,
+    "fps": 29.88,
+    "peak_alloc_mb": 136.15,
+    "peak_res_mb": 168.0,
+    "cpu_rss_mb": 1552.23,
+    "per_model_mean_ms": {
+      "waterlogging": 8.87,
+      "road_defect": 13.13,
+      "traffic_safety": 11.45
+    }
+  },
+  "parallel_cuda_streams": {
+    "frames": 30,
+    "mean_ms": 22.31,
+    "p50_ms": 22.35,
+    "p95_ms": 24.3,
+    "p99_ms": 25.4,
+    "min_ms": 19.99,
+    "max_ms": 25.71,
+    "fps": 44.8,
+    "peak_alloc_mb": 234.11,
+    "peak_res_mb": 370.0,
+    "cpu_rss_mb": 1530.64,
+    "per_model_mean_ms": {
+      "waterlogging": 20.92,
+      "road_defect": 19.55,
+      "traffic_safety": 21.49
+    },
+    "per_model_queue_wait_ms": {
+      "waterlogging": 0.2,
+      "road_defect": 0.22,
+      "traffic_safety": 0.19
+    },
+    "dropped_frames": 0,
+    "worker_failures": 0
+  },
+  "speedup_fps_ratio": 1.499,
+  "accuracy_regression": {
+    "frames_compared": 30,
+    "mismatched_frames": 0,
+    "total_detections_seq": 166,
+    "total_detections_par": 166,
+    "max_abs_conf_diff": 0.0,
+    "max_abs_bbox_diff": 0.0,
+    "exact_match": true
+  },
+  "e2e_integration": {
+    "frames_processed": 30,
+    "events_created": 1,
+    "outbox_pending_count": 1
+  }
+}

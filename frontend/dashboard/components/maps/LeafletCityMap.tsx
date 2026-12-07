@@ -24,6 +24,7 @@ export interface LeafletCityMapProps {
 }
 
 const CITY_CENTERS: Record<string, [number, number]> = {
+  Gandhinagar: [23.2266, 72.6336],
   Ahmedabad: [23.0225, 72.5714],
   Surat: [21.1702, 72.8311],
   Vadodara: [22.3072, 73.1812],
@@ -137,12 +138,12 @@ function clusterEventsByZoom(events: EventEnvelope[], zoom: number) {
 }
 
 export function LeafletCityMap({
-  city = 'Ahmedabad',
+  city = 'Gandhinagar',
   variant = 'operations',
   compact = false,
   showBuses = variant !== 'road-conditions',
   showEvents = true,
-  pollIntervalMs = 10_000,
+  pollIntervalMs = 3_000,
 }: LeafletCityMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -150,15 +151,15 @@ export function LeafletCityMap({
 
   const [events, setEvents] = useState<EventEnvelope[]>([])
   const [devices, setDevices] = useState<DeviceSummary[]>([])
-  const [zoom, setZoom] = useState(12)
+  const [zoom, setZoom] = useState(14)
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
-    const initialCenter = CITY_CENTERS[city] ?? CITY_CENTERS.Ahmedabad
+    const initialCenter = CITY_CENTERS[city] ?? CITY_CENTERS.Gandhinagar
     const map = L.map(containerRef.current, {
       center: initialCenter,
-      zoom: 12,
+      zoom: city === 'Gandhinagar' ? 14 : 12,
       zoomControl: true,
     })
 

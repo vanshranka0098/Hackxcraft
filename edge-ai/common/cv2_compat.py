@@ -14,7 +14,12 @@ Provides:
 from __future__ import annotations
 
 import io
+import json
 import logging
+import re
+import shutil
+import subprocess
+import threading
 import urllib.request
 from pathlib import Path
 from typing import Any, List, Optional, Tuple, Union
@@ -31,12 +36,30 @@ except ImportError:
     _real_cv2 = None  # type: ignore[assignment]
     HAS_NATIVE_CV2 = False
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
+
+__version__ = getattr(_real_cv2, "__version__", "compat-1.0")
 
 COLOR_BGR2GRAY = getattr(_real_cv2, "COLOR_BGR2GRAY", 6)
 COLOR_BGR2RGB = getattr(_real_cv2, "COLOR_BGR2RGB", 4)
+COLOR_GRAY2BGR = getattr(_real_cv2, "COLOR_GRAY2BGR", 8)
+COLOR_GRAY2RGB = getattr(_real_cv2, "COLOR_GRAY2RGB", 108)
+COLOR_BGRA2BGR = getattr(_real_cv2, "COLOR_BGRA2BGR", 1)
+COLOR_BGRA2RGB = getattr(_real_cv2, "COLOR_BGRA2RGB", 3)
+COLOR_BGRA2GRAY = getattr(_real_cv2, "COLOR_BGRA2GRAY", 10)
+
 INTER_LINEAR = getattr(_real_cv2, "INTER_LINEAR", 1)
+INTER_CUBIC = getattr(_real_cv2, "INTER_CUBIC", 2)
+INTER_AREA = getattr(_real_cv2, "INTER_AREA", 3)
+
 FONT_HERSHEY_SIMPLEX = getattr(_real_cv2, "FONT_HERSHEY_SIMPLEX", 0)
+
+CAP_PROP_POS_MSEC = getattr(_real_cv2, "CAP_PROP_POS_MSEC", 0)
+CAP_PROP_POS_FRAMES = getattr(_real_cv2, "CAP_PROP_POS_FRAMES", 1)
+CAP_PROP_FRAME_WIDTH = getattr(_real_cv2, "CAP_PROP_FRAME_WIDTH", 3)
+CAP_PROP_FRAME_HEIGHT = getattr(_real_cv2, "CAP_PROP_FRAME_HEIGHT", 4)
+CAP_PROP_FPS = getattr(_real_cv2, "CAP_PROP_FPS", 5)
+CAP_PROP_FRAME_COUNT = getattr(_real_cv2, "CAP_PROP_FRAME_COUNT", 7)
 
 
 def _jpeg_bytes_to_bgr(jpeg_bytes: bytes) -> Optional[np.ndarray]:
@@ -88,7 +111,22 @@ class DroidCamMJPEGCapture:
                 self.url,
                 headers={"User-Agent": "MargDarshak-EdgeAI/1.0"},
             )
-            self._resp = urllib.request.urlopen(req, timeout=self.timeout)
+            resp = urllib.request.urlopen(req, timeout=self.timeout)
+            ctype = str(resp.headers.get("Content-Type", "")).lower()
+            if "text/html" in ctype:
+                logger.info(
+                    "DroidCam HTTP endpoint %s returned HTML (DroidCam is Busy / desktop client active); "
+                    "will fall back to DirectShow virtual camera if available.",
+                    self.url,
+                )
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                self._resp = None
+                self._opened = False
+                return
+            self._resp = resp
             self._opened = True
             logger.info("Connected to live DroidCam MJPEG stream at %s", self.url)
         except Exception as exc:
@@ -98,6 +136,9 @@ class DroidCamMJPEGCapture:
 
     def isOpened(self) -> bool:
         return self._opened and self._resp is not None
+
+    def get(self, prop_id: int) -> float:
+        return 0.0
 
     def read(self) -> Tuple[bool, Optional[np.ndarray]]:
         if not self.isOpened():
@@ -145,7 +186,7 @@ class DroidCamMJPEGCapture:
 
 
 class _FallbackVideoWriter:
-    """Writes MJPEG concatenated frames to disk using Pillow."""
+    """Writes MJPEG concatenated frames to disk using Pillow with embedded stream metadata."""
 
     def __init__(
         self,
@@ -155,6 +196,7 @@ class _FallbackVideoWriter:
         frameSize: Tuple[int, int],
     ) -> None:
         self.filename = Path(filename)
+        self.fps = float(fps)
         self.frameSize = frameSize
         self._frames: List[bytes] = []
         self._released = False
@@ -166,7 +208,18 @@ class _FallbackVideoWriter:
     def release(self) -> None:
         if not self._released:
             self.filename.parent.mkdir(parents=True, exist_ok=True)
-            self.filename.write_bytes(b"".join(self._frames))
+            meta_bytes = (
+                b"MDMETA:"
+                + json.dumps(
+                    {
+                        "fps": self.fps,
+                        "width": int(self.frameSize[0]),
+                        "height": int(self.frameSize[1]),
+                    }
+                ).encode("utf-8")
+                + b"\n"
+            )
+            self.filename.write_bytes(meta_bytes + b"".join(self._frames))
             self._released = True
 
 
@@ -184,6 +237,9 @@ class _FallbackVideoCapture:
         self._frames: List[np.ndarray] = []
         self._idx = 0
         self._opened = False
+        self._fps: float = 0.0
+        self._width: int = 0
+        self._height: int = 0
 
         if isinstance(source, str) and (
             source.startswith("http://") or source.startswith("https://")
@@ -194,6 +250,17 @@ class _FallbackVideoCapture:
             path = Path(source)
             if path.is_file():
                 raw = path.read_bytes()
+                if raw.startswith(b"MDMETA:"):
+                    nl = raw.find(b"\n")
+                    if nl != -1:
+                        try:
+                            meta = json.loads(raw[7:nl].decode("utf-8"))
+                            self._fps = float(meta.get("fps", 0.0))
+                            self._width = int(meta.get("width", 0))
+                            self._height = int(meta.get("height", 0))
+                        except Exception:
+                            pass
+                        raw = raw[nl + 1 :]
                 frames = self._extract_jpeg_frames(raw)
                 if not frames:
                     single = _jpeg_bytes_to_bgr(raw)
@@ -202,6 +269,25 @@ class _FallbackVideoCapture:
                 if frames:
                     self._frames = frames
                     self._opened = True
+                    if self._width == 0 or self._height == 0:
+                        self._height, self._width = int(frames[0].shape[0]), int(frames[0].shape[1])
+                    if self._fps <= 0.0:
+                        self._fps = 30.0
+
+    def get(self, prop_id: int) -> float:
+        if self._mjpeg_stream is not None:
+            return self._mjpeg_stream.get(prop_id)
+        if prop_id == CAP_PROP_FPS:
+            return float(self._fps)
+        if prop_id == CAP_PROP_FRAME_WIDTH:
+            return float(self._width)
+        if prop_id == CAP_PROP_FRAME_HEIGHT:
+            return float(self._height)
+        if prop_id == CAP_PROP_FRAME_COUNT:
+            return float(len(self._frames))
+        if prop_id == CAP_PROP_POS_FRAMES:
+            return float(self._idx)
+        return 0.0
 
     @staticmethod
     def _extract_jpeg_frames(raw: bytes) -> List[np.ndarray]:
@@ -240,11 +326,229 @@ class _FallbackVideoCapture:
             self._mjpeg_stream.release()
 
 
+def list_dshow_video_devices() -> List[str]:
+    """Return available Windows DirectShow video input device names via ffmpeg."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return []
+    try:
+        proc = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            capture_output=True,
+            text=True,
+            timeout=4.0,
+            check=False,
+        )
+        output = (proc.stderr or "") + "\n" + (proc.stdout or "")
+        devices: List[str] = []
+        for line in output.splitlines():
+            if "(video)" in line:
+                m = re.search(r'"([^"]+)"\s+\(video\)', line)
+                if m:
+                    devices.append(m.group(1))
+        return devices
+    except Exception as exc:
+        logger.debug("Failed to list DirectShow devices via ffmpeg: %s", exc)
+        return []
+
+
+class FFmpegDirectShowCapture:
+    """
+    Zero-OpenCV, low-latency Windows DirectShow webcam & DroidCam Virtual Camera reader
+    powered by FFmpeg with a background frame-draining thread so `read()` always returns
+    the newest real-time camera frame with zero pipe backlog.
+    """
+
+    def __init__(self, source: Union[int, str], fps: int = 24) -> None:
+        self.source = source
+        self.fps = fps
+        self.device_name: Optional[str] = None
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._buffer = bytearray()
+        self._latest_frame: Optional[np.ndarray] = None
+        self._frame_ready = threading.Event()
+        self._reader_thread: Optional[threading.Thread] = None
+        self._width: int = 640
+        self._height: int = 360
+        self._opened = False
+        self._lock = threading.Lock()
+        self._open_device()
+
+    def _resolve_device_name(self) -> Optional[str]:
+        devices = list_dshow_video_devices()
+        if isinstance(self.source, str):
+            cleaned = self.source.strip()
+            if cleaned.lower().startswith("video="):
+                cleaned = cleaned[6:].strip()
+            for d in devices:
+                if d.lower() == cleaned.lower():
+                    return d
+            for d in devices:
+                if cleaned.lower() in d.lower():
+                    return d
+            return cleaned if cleaned else None
+
+        if isinstance(self.source, int):
+            if 0 <= self.source < len(devices):
+                return devices[self.source]
+            return None
+        return None
+
+    def _open_device(self) -> None:
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if not ffmpeg_bin:
+            return
+        dev_name = self._resolve_device_name()
+        if not dev_name:
+            return
+        self.device_name = dev_name
+        try:
+            self._proc = subprocess.Popen(
+                [
+                    ffmpeg_bin,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-fflags",
+                    "nobuffer",
+                    "-flags",
+                    "low_delay",
+                    "-rtbufsize",
+                    "32M",
+                    "-f",
+                    "dshow",
+                    "-i",
+                    f"video={dev_name}",
+                    "-vf",
+                    "scale=640:360",
+                    "-r",
+                    str(self.fps),
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "mjpeg",
+                    "-q:v",
+                    "6",
+                    "-",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                bufsize=0,
+            )
+            self._opened = True
+            self._reader_thread = threading.Thread(
+                target=self._drain_loop,
+                name=f"FFmpegDShowReader-{dev_name}",
+                daemon=True,
+            )
+            self._reader_thread.start()
+
+            if self._frame_ready.wait(timeout=3.0) and self._latest_frame is not None:
+                self._height, self._width = (
+                    int(self._latest_frame.shape[0]),
+                    int(self._latest_frame.shape[1]),
+                )
+                logger.info(
+                    "Connected to low-latency DirectShow camera '%s' (%dx%d @ %dfps)",
+                    dev_name,
+                    self._width,
+                    self._height,
+                    self.fps,
+                )
+            else:
+                self.release()
+        except Exception as exc:
+            logger.warning("Failed to open DirectShow device '%s': %s", dev_name, exc)
+            self.release()
+
+    def _drain_loop(self) -> None:
+        """Continuously drain FFmpeg stdout so `self._latest_frame` is always real-time."""
+        while self._opened and self._proc is not None and self._proc.stdout is not None:
+            frame = self._read_next_jpeg_frame()
+            if frame is None:
+                break
+            with self._lock:
+                self._latest_frame = frame
+            self._frame_ready.set()
+        self._opened = False
+        self._frame_ready.set()
+
+    def _read_next_jpeg_frame(self) -> Optional[np.ndarray]:
+        if self._proc is None or self._proc.stdout is None:
+            return None
+        max_bytes = 2 * 1024 * 1024
+        while len(self._buffer) < max_bytes:
+            soi = self._buffer.find(b"\xff\xd8")
+            if soi != -1:
+                eoi = self._buffer.find(b"\xff\xd9", soi + 2)
+                if eoi != -1:
+                    jpg_data = bytes(self._buffer[soi : eoi + 2])
+                    del self._buffer[: eoi + 2]
+                    frame = _jpeg_bytes_to_bgr(jpg_data)
+                    if frame is not None:
+                        return frame
+                    continue
+            try:
+                chunk = self._proc.stdout.read(16384)
+            except Exception:
+                return None
+            if not chunk:
+                return None
+            self._buffer.extend(chunk)
+        self._buffer.clear()
+        return None
+
+    def isOpened(self) -> bool:
+        return self._opened and self._proc is not None
+
+    def get(self, prop_id: int) -> float:
+        if prop_id == CAP_PROP_FPS:
+            return float(self.fps)
+        if prop_id == CAP_PROP_FRAME_WIDTH:
+            return float(self._width)
+        if prop_id == CAP_PROP_FRAME_HEIGHT:
+            return float(self._height)
+        return 0.0
+
+    def read(self) -> Tuple[bool, Optional[np.ndarray]]:
+        if not self.isOpened():
+            return False, None
+        self._frame_ready.wait(timeout=0.5)
+        with self._lock:
+            frame = self._latest_frame
+        if frame is None:
+            return False, None
+        return True, frame.copy()
+
+    def release(self) -> None:
+        self._opened = False
+        self._frame_ready.set()
+        proc = self._proc
+        self._proc = None
+        if proc is not None:
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except Exception:
+                pass
+            try:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+
 def VideoCapture(source: Union[int, str, Path]) -> Any:
     """
     Open a video capture stream.
-    For HTTP MJPEG URLs (DroidCam `http://<ip>:4747/video`), uses `DroidCamMJPEGCapture`
-    directly or as an automatic fallback if native OpenCV fails to open the URL.
+    - For HTTP MJPEG URLs (DroidCam `http://<ip>:4747/video`), uses `DroidCamMJPEGCapture`
+      and automatically falls back to `FFmpegDirectShowCapture('DroidCam Video')` if the
+      DroidCam desktop client is holding the USB ADB stream.
+    - For integer camera indices (0, 1) when native OpenCV is absent, opens DirectShow
+      cameras via `FFmpegDirectShowCapture`.
     """
     if isinstance(source, str) and (
         source.startswith("http://") or source.startswith("https://")
@@ -255,10 +559,29 @@ def VideoCapture(source: Union[int, str, Path]) -> Any:
                 return cap
             if cap is not None:
                 cap.release()
-        return DroidCamMJPEGCapture(source)
+        mjpeg_cap = DroidCamMJPEGCapture(source)
+        if mjpeg_cap.isOpened():
+            return mjpeg_cap
+        if "127.0.0.1" in source or "localhost" in source:
+            dshow_cap = FFmpegDirectShowCapture("DroidCam Video")
+            if dshow_cap.isOpened():
+                logger.info(
+                    "Using active DroidCam Client DirectShow virtual camera ('DroidCam Video') for USB source."
+                )
+                return dshow_cap
+        return mjpeg_cap
 
     if HAS_NATIVE_CV2:
         return _real_cv2.VideoCapture(source)
+
+    if isinstance(source, int):
+        return FFmpegDirectShowCapture(source)
+    if isinstance(source, str) and (
+        source.lower().startswith("video=")
+        or "droidcam video" in source.lower()
+        or "webcam" in source.lower()
+    ):
+        return FFmpegDirectShowCapture(source)
     return _FallbackVideoCapture(source)
 
 
@@ -294,17 +617,33 @@ def VideoWriter(
 def cvtColor(image: np.ndarray, code: int) -> np.ndarray:
     if HAS_NATIVE_CV2:
         return _real_cv2.cvtColor(image, code)
-    if code == COLOR_BGR2GRAY:
+    if code in (COLOR_BGR2GRAY, COLOR_BGRA2GRAY):
         if image.ndim == 2:
             return image.copy()
-        # Standard ITU-R BT.601 luma from BGR
+        # Standard ITU-R BT.601 luma from BGR / BGRA
         b = image[:, :, 0].astype(np.float32)
         g = image[:, :, 1].astype(np.float32)
         r = image[:, :, 2].astype(np.float32)
         gray = np.clip(0.114 * b + 0.587 * g + 0.299 * r, 0, 255).astype(np.uint8)
         return gray
     if code == COLOR_BGR2RGB:
-        return image[:, :, ::-1].copy()
+        if image.ndim == 2:
+            return np.stack([image, image, image], axis=-1)
+        return image[:, :, 2::-1].copy()
+    if code == COLOR_BGRA2BGR:
+        if image.ndim == 3 and image.shape[2] >= 3:
+            return image[:, :, :3].copy()
+        return image.copy()
+    if code == COLOR_BGRA2RGB:
+        if image.ndim == 3 and image.shape[2] >= 3:
+            return image[:, :, [2, 1, 0]].copy()
+        return image.copy()
+    if code in (COLOR_GRAY2BGR, COLOR_GRAY2RGB):
+        if image.ndim == 2:
+            return np.stack([image, image, image], axis=-1)
+        if image.ndim == 3 and image.shape[2] == 1:
+            return np.repeat(image, 3, axis=2)
+        return image.copy()
     return image.copy()
 
 
@@ -316,9 +655,64 @@ def resize(
     if HAS_NATIVE_CV2:
         return _real_cv2.resize(image, dsize, interpolation=interpolation)
     w, h = int(dsize[0]), int(dsize[1])
+    if interpolation == INTER_CUBIC:
+        resample = Image.Resampling.BICUBIC
+    elif interpolation == INTER_AREA:
+        resample = Image.Resampling.BOX
+    else:
+        resample = Image.Resampling.BILINEAR
+    if image.ndim == 3 and image.shape[2] == 1:
+        pil_img = Image.fromarray(image[:, :, 0])
+        resized = pil_img.resize((w, h), resample=resample)
+        return np.asarray(resized, dtype=image.dtype)[:, :, None].copy()
     pil_img = Image.fromarray(image)
-    resized = pil_img.resize((w, h), resample=Image.Resampling.BILINEAR)
+    resized = pil_img.resize((w, h), resample=resample)
     return np.asarray(resized, dtype=image.dtype).copy()
+
+
+def GaussianBlur(
+    src: np.ndarray,
+    ksize: Tuple[int, int],
+    sigmaX: float = 0.0,
+) -> np.ndarray:
+    if HAS_NATIVE_CV2:
+        return _real_cv2.GaussianBlur(src, ksize, sigmaX)
+    radius = max(0.5, float(sigmaX) if sigmaX > 0.0 else max(ksize) / 4.0)
+    if src.ndim == 3 and src.shape[2] == 1:
+        pil_img = Image.fromarray(src[:, :, 0])
+        blurred = pil_img.filter(ImageFilter.GaussianBlur(radius=radius))
+        return np.asarray(blurred, dtype=src.dtype)[:, :, None].copy()
+    pil_img = Image.fromarray(src)
+    blurred = pil_img.filter(ImageFilter.GaussianBlur(radius=radius))
+    return np.asarray(blurred, dtype=src.dtype).copy()
+
+
+class _FallbackCLAHE:
+    """Lightweight contrast-limited histogram normalization fallback for cv2.CLAHE."""
+
+    def __init__(self, clipLimit: float = 2.0, tileGridSize: Tuple[int, int] = (8, 8)) -> None:
+        self.clipLimit = float(clipLimit)
+        self.tileGridSize = tileGridSize
+
+    def apply(self, src: np.ndarray) -> np.ndarray:
+        arr = np.asarray(src)
+        if arr.size == 0:
+            return arr.copy()
+        lo = float(np.percentile(arr, 2))
+        hi = float(np.percentile(arr, 98))
+        if hi <= lo:
+            return arr.astype(np.uint8).copy()
+        scaled = (arr.astype(np.float32) - lo) * (255.0 / (hi - lo))
+        return np.clip(scaled, 0, 255).astype(np.uint8)
+
+
+def createCLAHE(
+    clipLimit: float = 2.0,
+    tileGridSize: Tuple[int, int] = (8, 8),
+) -> Any:
+    if HAS_NATIVE_CV2:
+        return _real_cv2.createCLAHE(clipLimit=clipLimit, tileGridSize=tileGridSize)
+    return _FallbackCLAHE(clipLimit=clipLimit, tileGridSize=tileGridSize)
 
 
 def minMaxLoc(

@@ -1,0 +1,31 @@
+{
+  "device_id": "BUS-001-EDGE-01",
+  "bus_id": "BUS-001",
+  "camera": {
+    "camera_id": "CAM-FRONT",
+    "source": 0,
+    "frame_skip": 0,
+    "reconnect": true
+  },
+  "detectors": {
+    "device": "cuda",
+    "backend": "yolo",
+    "traffic_model": "edge-ai/models/pretrained/yolo11n.pt",
+    "road_model": "edge-ai/models/pretrained/rdd2022-yolov8s.pt",
+    "conf_threshold": 0.25
+  },
+  "outbox": {
+    "db_path": "./edge_storage_cuda.db",
+    "max_retries": 5,
+    "base_backoff_seconds": 5.0
+  },
+  "sync": {
+    "enabled": false,
+    "endpoint_url": "https://api.example.invalid/api/v1/events/batch",
+    "token_env_var": "MARGDARSHAK_SYNC_TOKEN"
+  },
+  "monitoring": {
+    "enabled": true,
+    "report_interval_seconds": 30.0
+  }
+}

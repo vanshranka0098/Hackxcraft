@@ -166,12 +166,12 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 - **To Role**: AI Model Engineer
 - **Date**: 2026-11-25
 - **Task Description**: Confirm the local SQLite outbox schema and acknowledgement behavior so the Edge AI sync worker does not delete pending events until receiving a confirmed HTTP 200 / MQTT QoS 1 ACK from the backend.
-- **Current Implementation**: Implemented in `edge-ai/storage/outbox.py` and bridged to Backend via `edge-ai/storage/sync_worker.py`.
-- **Required Implementation**: AI Model Engineer implements SQLite outbox table (`events_outbox`) tracking `event_id`, `payload`, `state` (`pending`, `in_flight`, `acknowledged`), and retry timestamps.
+- **Current Implementation**: Implemented in `edge-ai/storage/outbox.py` and bridged to Backend (`POST /api/v1/events/batch`) via `edge-ai/storage/sync_worker.py` (`OutboxSyncWorker` & `SyncWorker`).
+- **Required Implementation**: AI Model Engineer implements SQLite outbox table (`events_outbox`) tracking `event_id`, `payload`, `state` (`pending`, `in_flight`, `acknowledged`, `retry`, `dead_letter`), and retry timestamps; Backend Engineer implements `POST /api/v1/events/batch`.
 - **API/Event Contract Requirements**: `event_id` reuse on retries as specified in `docs/API_CONTRACT.md` Section 10.
-- **Dependencies**: None.
+- **Dependencies**: Backend `POST /api/v1/events/batch` endpoint implementation.
 - **Acceptance Criteria**:
   - [x] SQLite outbox schema documented in `docs/team/AI_MODEL_STATUS.md`.
   - [x] Sync worker retains `event_id` across retries.
-  - [x] Acknowledgement transition tested with mock responses.
+  - [x] Acknowledgement transition tested with mock responses and live FastAPI `TestClient` (`tests/integration/test_e2e_pipeline.py`).
 - **Status**: COMPLETED

@@ -14,7 +14,7 @@ interface DashboardTopbarProps {
 const DATE_PRESETS = ['Live (Today)', 'Last 24 Hours', 'Last 7 Days', 'Last 30 Days'] as const
 
 export function DashboardTopbar({
-  city = 'Ahmedabad',
+  city = 'Gandhinagar',
   onCityChange,
   dateRange,
   onDateRangeChange,
@@ -116,6 +116,7 @@ export function DashboardTopbar({
             value={city}
             onChange={(e) => onCityChange(e.target.value)}
           >
+            <option value="Gandhinagar">Gandhinagar (Mahatma Mandir)</option>
             <option value="Ahmedabad">Ahmedabad</option>
             <option value="Surat">Surat</option>
             <option value="Vadodara">Vadodara</option>

@@ -207,16 +207,16 @@ class SerialGPSReader(BaseGPSReader):
                 self._serial_conn = None
 
 
-# Default urban transit corridor waypoints (Surat / Ahmedabad Municipal Bus Route)
+# Default urban transit corridor waypoints (Gandhinagar — Mahatma Mandir / Ahmedabad-Gandhinagar Corridor)
 DEFAULT_BUS_ROUTE_WAYPOINTS: Tuple[Tuple[float, float], ...] = (
-    (21.1702, 72.8311),  # Surat Station / Ring Road
-    (21.1725, 72.8330),
-    (21.1750, 72.8350),  # Textile Market Corridor
-    (21.1782, 72.8368),
-    (21.1810, 72.8392),
-    (21.1845, 72.8415),  # Athwagate Junction
-    (21.1870, 72.8440),
-    (21.1902, 72.8465),
+    (23.2266, 72.6336),  # Mahatma Mandir Convention Centre (Main Gate, Sector 13C)
+    (23.2284, 72.6376),  # Kh-4 / Sector 13 Road
+    (23.2256, 72.6420),  # Gh-4 Circle / Vidhan Sabha Approach
+    (23.2216, 72.6402),  # Sector 11 / Udhyog Bhavan Road
+    (23.2186, 72.6360),  # Sector 10 / Sachivalaya Link
+    (23.2214, 72.6312),  # Mahatma Mandir Helipad / Railway Station Road
+    (23.2250, 72.6296),  # Sector 13C West Corridor
+    (23.2266, 72.6336),  # Mahatma Mandir Convention Centre Return
 )
 
 
@@ -306,8 +306,8 @@ class StaticGPSReader(BaseGPSReader):
 
     def __init__(
         self,
-        latitude: float = 21.1702,
-        longitude: float = 72.8311,
+        latitude: float = 23.2266,
+        longitude: float = 72.6336,
         speed_kmh: float = 0.0,
         heading_deg: float = 0.0,
         accuracy_m: float = 4.0,
@@ -353,8 +353,8 @@ class GPSManager(BaseGPSReader):
         baudrate: int = 9600,
         file_path: Optional[str | Path] = None,
         loop: bool = True,
-        latitude: float = 21.1702,
-        longitude: float = 72.8311,
+        latitude: float = 23.2266,
+        longitude: float = 72.6336,
         speed_kmh: float = 28.0,
         fallback_to_simulated: bool = False,
     ) -> None:

@@ -1,5 +1,5 @@
 """
-MargDarshak - Vigilant ALPR On-Demand Module
+MargDarshak - Vigilant ALPR (On-Demand) Module
 """
 
 import sys

@@ -64,7 +64,7 @@ export function RoadConditionsPage() {
   const prefersReducedMotion = useReducedMotion()
   useScrollSequence(mainRef)
 
-  const [city, setCity] = useState('Ahmedabad')
+  const [city, setCity] = useState('Gandhinagar')
   const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [appliedFilters, setAppliedFilters] = useState<Filters>(defaultFilters)
   const [searchTerm, setSearchTerm] = useState('')
@@ -227,6 +227,7 @@ export function RoadConditionsPage() {
                 <div className="map-controls">
                   <span className="live-status" role="status"><i aria-hidden="true" />Live</span>
                   <select aria-label="Map city" value={city} onChange={(event) => setCity(event.target.value)}>
+                    <option>Gandhinagar</option>
                     <option>Ahmedabad</option>
                     <option>Surat</option>
                     <option>Vadodara</option>

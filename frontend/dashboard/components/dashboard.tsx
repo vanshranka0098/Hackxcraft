@@ -48,7 +48,7 @@ function MoreIcon({ className }: { className?: string }) {
 }
 
 export function CityMap({
-  city = 'Ahmedabad',
+  city = 'Gandhinagar',
   compact = false,
   traffic = false,
   showBuses,
@@ -83,7 +83,7 @@ export function Dashboard() {
   const prefersReducedMotion = useReducedMotion()
   useScrollSequence(mainRef)
 
-  const [city, setCity] = useState('Ahmedabad')
+  const [city, setCity] = useState('Gandhinagar')
   const [defectPeriod, setDefectPeriod] = useState('Last 24 Hours')
   const [congestionPeriod, setCongestionPeriod] = useState('Today')
   const [defectBars, setDefectBars] = useState<DefectBarItem[]>([])
@@ -109,7 +109,7 @@ export function Dashboard() {
       }
     }
     loadAnalytics()
-    const timer = setInterval(loadAnalytics, 10_000)
+    const timer = setInterval(loadAnalytics, 4_000)
     return () => {
       active = false
       clearInterval(timer)
