@@ -166,3 +166,7 @@ scratch/
 .cursor/skills/
 .hallmark/
 skills-lock.json
+
+# TypeScript build cache
+*.tsbuildinfo
+download_rdd2022_token.py
