@@ -29,3 +29,28 @@
   --border: var(--color-rule); --input: var(--color-ink-rule); --ring: var(--color-focus);
   --radius: var(--radius-card);
 }
+
+html.dark {
+  color-scheme: dark;
+  --color-error: oklch(68% 0.13 25);
+  --color-success: oklch(66% 0.1 158);
+  --color-error-soft: oklch(26% 0.045 25);
+  --color-success-soft: oklch(25% 0.035 158);
+  --color-warn-soft: oklch(27% 0.04 75);
+  --color-warn-ink: oklch(85% 0.085 78);
+  --color-scrim: oklch(10% 0.015 240 / 0.62);
+  --color-paper: oklch(17.5% 0.01 235);
+  --color-paper-2: oklch(25% 0.012 235);
+  --color-paper-3: oklch(21.5% 0.011 235);
+  --color-ink: oklch(93% 0.006 230);
+  --color-ink-2: oklch(79% 0.01 230);
+  --color-muted: oklch(66% 0.012 230);
+  --color-rule: oklch(29% 0.012 235);
+  --color-ink-rule: oklch(35% 0.014 235);
+  --color-accent: oklch(64% 0.09 218);
+  --color-accent-soft: oklch(26% 0.032 218);
+  --color-accent-2: oklch(76% 0.11 78);
+  --color-accent-ink: oklch(16% 0.018 225);
+  --color-focus: oklch(68% 0.09 218);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 16px -6px rgba(0, 0, 0, 0.36);
+}

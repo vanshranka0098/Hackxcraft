@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, ChevronDown, Clock, MapPin, RotateCcw } from 'lucide-react'
+import { CalendarDays, ChevronDown, Clock, MapPin, Moon, RotateCcw, Sun } from 'lucide-react'
 
 interface DashboardTopbarProps {
   city?: string
@@ -21,6 +21,7 @@ export function DashboardTopbar({
   className = '',
 }: DashboardTopbarProps) {
   const [mounted, setMounted] = useState(false)
+  const [isDark, setIsDark] = useState(false)
   const [timeString, setTimeString] = useState('')
   const [liveClock, setLiveClock] = useState('')
   const [isOpen, setIsOpen] = useState(false)
@@ -32,6 +33,7 @@ export function DashboardTopbar({
 
   useEffect(() => {
     setMounted(true)
+    setIsDark(document.documentElement.classList.contains('dark'))
     const updateTime = () => {
       const now = new Date()
       const formattedDate = now.toLocaleDateString('en-US', {
@@ -105,6 +107,17 @@ export function DashboardTopbar({
     : activeRange === 'Live (Today)' && !customDate
       ? timeString
       : `${activeRange} · ${timeString.split(' ').slice(-2).join(' ')}`
+
+  function toggleTheme() {
+    const nextDark = !isDark
+    setIsDark(nextDark)
+    document.documentElement.classList.toggle('dark', nextDark)
+    try {
+      localStorage.setItem('margdarshak-theme', nextDark ? 'dark' : 'light')
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   return (
     <header className={`topbar ${className}`.trim()}>
@@ -186,6 +199,17 @@ export function DashboardTopbar({
           </div>
         )}
       </div>
+
+      <button
+        type="button"
+        className="theme-toggle-btn"
+        onClick={toggleTheme}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      >
+        {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        <span>{mounted ? (isDark ? 'Light' : 'Dark') : 'Dark'}</span>
+      </button>
     </header>
   )
 }

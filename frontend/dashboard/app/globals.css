@@ -470,7 +470,8 @@ select[aria-invalid='true'] {
 }
 
 .city-badge,
-.real-date-time {
+.real-date-time,
+.theme-toggle-btn {
   height: 40px;
   display: inline-flex;
   align-items: center;
@@ -484,6 +485,46 @@ select[aria-invalid='true'] {
   font-size: var(--text-sm);
   font-weight: 500;
   user-select: none;
+}
+
+.theme-toggle-btn {
+  cursor: pointer;
+  padding: 0 var(--space-sm);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--color-accent);
+  background: var(--color-paper-2);
+}
+
+.theme-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+html.dark .leaflet-tile-pane {
+  filter: brightness(0.84) invert(1) contrast(0.88) hue-rotate(200deg) saturate(0.45);
+}
+
+html.dark .map-bottom-legend {
+  background: rgba(24, 28, 34, 0.94);
+  color: var(--color-ink);
+  border-color: var(--color-rule);
+}
+
+html.dark .leaflet-control-zoom a {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+  border-color: var(--color-rule);
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
 }
 
 .city-badge svg,
