@@ -16,6 +16,7 @@
 | **Traffic & Safety** | `edge-ai/models/traffic-safety/` | People (`pedestrian`) & vehicle (`car`, `motorcycle`, `bus`, `truck`) detection | `IMPLEMENTED` | `TrafficSafetyDetector` (`yolo11n.pt` verified on real street imagery, CPU & CUDA GPU) |
 | **Road Segmentation** | `edge-ai/inference/road_segmenter.py` | Semantic road-area binary mask (`road` via dynamic `id2label`) | `DEPRECATED` | `SegFormerRoadSegmenter` removed from active `EdgePipeline` (files/weights preserved on disk; replaced by `RoadDefectDetector`) |
 | **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `IMPLEMENTED` | `InfrastructureDetector` (`damaged_signboard`, `broken_divider`, `damaged_guardrail`, `damaged_sign_pole`) |
+| **Footpath Detection & Segmentation** | `edge-ai/models/footpath/` | Footpath polygon segmentation, damaged/obstructed footpath detection, geometric vehicle encroachment check | `IMPLEMENTED` | `FootpathDetector` (`footpath-yolo11s-seg-v0.2.pt` / `.onnx`, `imgsz=960`, IDD-20k-II held-out test verified; `HO-007` pending for API event types) |
 | **Vigilant ALPR** | `edge-ai/models/vigilant-alpr/` | Plate detection & OCR on candidate incident trigger only (on-demand) | `IMPLEMENTED` | `FrameRingBuffer` + `IncidentTriggerController` + `VigilantALPRPipeline` (strictly on-demand) |
 | **Tracking Pipeline** | `edge-ai/tracking/` | Intra-stream object tracking, temporary track IDs | `IMPLEMENTED` | ByteTrack (`KalmanBoxTracker` + 2-stage IoU Hungarian / greedy fallback) |
 | **Event Generator** | `edge-ai/event-generator/` | Rule evaluation, confidence gating, API Contract v1.0.0 formatting | `IMPLEMENTED` | `EventBuilder` + `EventValidator` + `EventRuleEngine` |
@@ -63,6 +64,14 @@
   - `infrastructure.divider.damaged`
 - **Note**: "Missing" infrastructure requires mapped reference data; visible damage is detected directly.
 - **Initial Target Confidence Threshold**: `0.70` (provisional)
+
+### 2.3.1 Footpath Detection & Segmentation Sub-Module (`edge-ai/models/footpath/`)
+- **Trained Candidate Model (`v0.2`, Current Winner)**: `footpath-yolo11s-seg-v0.2.pt` (`19.6 MB`, exported `.onnx` `38.9 MB`, `imgsz=960`, local gitignored) fine-tuned via 2-stage freeze/unfreeze (`mosaic=0.3`, `erasing=0.1`, `close_mosaic=15`) on leak-free sequence-disjoint IDD-20k-II (`1,290` train / `290` val / `191` test imgs, `20%` hard negatives).
+- **Target Classes**: `0: footpath`, `1: footpath_damaged`, `2: footpath_obstruction` (`v0.2` trained on `footpath`; damage/obstruction datasets pending merge for `v1.0`).
+- **Held-Out Test Metrics (IDD-20k-II, 11 unseen sequences, 191 imgs / 228 instances, NVIDIA L4)**:
+  - `v0.1` (`imgsz=640`): Box `mAP@50 = 0.471` (`P=0.603`, `R=0.439`), Mask `mAP@50 = 0.504` (`P=0.643`, `R=0.456`).
+  - `v0.2` (`imgsz=960`): Box `mAP@50 = 0.530` (`mAP@50:95 = 0.312`, `P=0.745`, `R=0.447`), Mask `mAP@50 = 0.548` (`mAP@50:95 = 0.269`, `P=0.662`, `R=0.507`), `7.8 ms` inference on L4.
+- **Pipeline Integration**: `FootpathDetector` + `check_encroachment_on_footpath` implemented & unit-tested; API contract event registration tracked in `HO-007`.
 
 ### 2.4 Vigilant ALPR (On-Demand)
 - **Trigger Condition**: Activated strictly upon receiving an `incident.candidate` trigger from the safety rule engine. Never runs continuously.
