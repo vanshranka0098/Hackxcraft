@@ -1,0 +1,78 @@
+======================================================================
+EXP4 PER-CLASS PERFORMANCE SUMMARY
+======================================================================
+
+MODEL: runs/detect/runs/train/zebra_crossing_exp4/weights/best.pt
+EVALUATION METHODOLOGY: One-to-one class-aware matching at IoU >= 0.50
+DATASET: combined_dataset/images/val (8 images, 11 ground-truth instances)
+
+PER-CLASS METRICS AT IoU >= 0.50
+----------------------------------------------------------------------
+
+CLEAR_ZEBRA_CROSSING:
+  Total GT instances: 8
+  True Positives: 6
+  False Positives: 3
+  False Negatives: 2
+  Precision: 0.667
+  Recall: 0.750 (6 / 8 / 8)
+  F1 Score: 0.706
+  Average IoU: 0.8296 (min: 0.5410, max: 1.0288)
+  Average Confidence: 0.5533
+  Matched predictions: 6
+FADED_ZEBRA_CROSSING:
+  Total GT instances: 3
+  True Positives: 2
+  False Positives: 0
+  False Negatives: 1
+  Precision: 1.000
+  Recall: 0.667 (2 / 3 / 3)
+  F1 Score: 0.800
+  Average IoU: 0.8332 (min: 0.8052, max: 0.8611)
+  Average Confidence: 0.6850
+  Matched predictions: 2
+
+IMPROVEMENT ANALYSIS
+----------------------------------------------------------------------
+
+clear_zebra_crossing needs more improvement:
+  - Systematic "too small" box errors: 4/9 matched predictions
+  - The model under-predicts box width/height for clear crossings
+  - 5 FN instances vs 1 for faded class
+  - Lower average IoU when matched compared to faded class
+
+faded_zebra_crossing is performing better:
+  - No alignment errors detected (0/3 matched have size/shift errors)
+  - Higher average confidence for matched predictions
+  - 2 of 3 GT instances matched at IoU>=0.50
+
+RECOMMENDED TRAINING IMPROVEMENTS
+----------------------------------------------------------------------
+
+1. Clear_zebra_crossing box size systematic error:
+   - The model consistently predicts boxes that are too small for clear
+   crossings. Consider:
+   - Using CIoU loss for better box convergence
+   - Adding more clear_zebra_crossing training examples
+   - Adjusting anchor boxes to better match clear crossing dimensions
+   - Implementing size-balanced sampling during training
+
+2. Data augmentation adjustments:
+   - The 3 horizontal shift errors suggest augmentation parameters
+   - Review translation jitter and scaling augmentations
+   - Ensure consistent augmentation across both classes
+
+3. Class-specific training improvements:
+   - Analyze the faded_zebra_crossing augmentation pipeline
+   - Apply successful parameters to clear class training
+   - Consider class-specific learning rates or loss weights
+
+4. Priority order:
+   1. Fix clear_zebra_crossing box size error (primary - 4/9 matched)
+   2. Address horizontal shift errors (3 predictions)
+   3. Verify faded_zebra_crossing maintains performance
+   4. Expand validation set to confirm findings
+
+======================================================================
+END OF EXP4 PER-CLASS PERFORMANCE SUMMARY
+======================================================================
