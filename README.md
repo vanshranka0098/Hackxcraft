@@ -1,291 +1,228 @@
 # MargDarshak
 
-**AI-powered mobile urban intelligence using public transport fleets.**
+**AI-powered mobile urban intelligence using public transport bus fleets.**
 
-MargDarshak turns public transport buses into mobile sensing units. AI models process bus-camera footage locally, identify road, traffic, infrastructure and safety-related events, and send compact event metadata to a centralized platform. The platform combines reports from multiple buses and presents them through a GIS dashboard for transport and civic authorities.
+MargDarshak turns public transport buses into city-wide road and civic intelligence collectors without needing expensive AI hardware inside every bus. Existing bus cameras record road footage with GPS and timestamp logs along regular routes; when buses return to the depot, footage is offloaded over local Wi-Fi/LAN to a central GPU server that runs YOLO and OpenCV models and maps verified civic issues onto the **MargDarshak Government GIS Dashboard**.
 
-> **Project status:** **Functional Prototype**. Edge AI (with DroidCam / USB smartphone camera support and simulated/serial GPS), FastAPI Central Backend, and Next.js 16 Leaflet GIS Dashboard are fully implemented, connected, and runnable via a single command: `npm run dev`.
+> **Project status:** **Functional Prototype**. The AI processing & diagnostic HUD (`edge-ai/`), FastAPI Central Backend (`backend/`), and Next.js 16 + Leaflet Municipal GIS Dashboard (`frontend/dashboard/`) are integrated and runnable together via `npm run dev` (or `start.bat` on Windows). Both the **Signboard Damage** pipeline and the **Zebra Crossing** model (`annotation-studio/`) are merged into `main`.
+
+---
+
+## How It Works (Depot-First Architecture)
+
+In our current architecture, **buses do not run AI models onboard**. They collect and store road footage, and a **central GPU server at the bus depot** processes it using AI:
+
+1. **Capture:** Existing bus cameras record road footage while buses operate on their regular routes.
+2. **Store:** Footage is saved on onboard storage, along with synchronized GPS coordinates and UTC timestamps.
+3. **Upload:** When buses return to the depot, recorded footage and GPS logs are transferred over Wi-Fi or the depot local network.
+4. **AI Processing:** A central GPU server runs YOLO and OpenCV pipelines (`edge-ai/` + specialized detectors) to detect potholes, road surface damage, faded zebra crossings, damaged/missing signboards, waterlogging, damaged footpaths/dividers, and traffic/safety hazards.
+5. **Dashboard:** Structured events (Contract v1.0.0) are ingested by FastAPI, clustered into spatial hotspots, and mapped onto the MargDarshak Municipal GIS Dashboard for work-order dispatch and reporting.
+
+```text
+Bus Cameras + GPS (On Route)
+       │  (No onboard AI compute required)
+       ▼
+Onboard Storage (Video + GPS + Timestamps)
+       │
+       │  Depot Wi-Fi / Local Network Upload
+       ▼
+Central Depot GPU Server (YOLO + OpenCV + ByteTrack)
+       ├──► Road Defects (potholes, surface damage, faded zebra crossings)
+       ├──► Waterlogging (EfficientNet-B0 / YOLO)
+       ├──► Infrastructure (damaged/missing signboards, dividers)
+       └──► Traffic & Safety + On-Demand ALPR
+       │
+       ▼
+Event Validation + SQLite Outbox Sync (Contract v1.0.0)
+       │
+       ▼
+FastAPI Backend (:8000) ──► SQLite / PostgreSQL + PostGIS
+       │
+       ▼
+MargDarshak Municipal GIS Dashboard (:3000)
+```
+
+*(Note: For live demos, camera calibration, or optional onboard trials, the same `edge-ai/main.py` runner also supports live webcam, DroidCam USB/Wi-Fi, recorded video files, and synthetic streams alongside the Diagnostic Admin HUD on port `8088`.)*
+
+---
+
+## AI Modules & Integrated Models
+
+| Module | Location | Classes / Responsibility | Status |
+|---|---|---|---|
+| **Road Defect Detection** | `edge-ai/models/road-defects/` | Potholes, cracks, road surface damage (YOLOv8s P2-E) | Integrated pipeline (weights git-ignored) |
+| **Zebra Crossing Detection** | `annotation-studio/` | `clear_zebra_crossing`, `faded_zebra_crossing` (YOLOv8n `exp4` & `exp2`) | **Trained checkpoints committed** (`best.pt`) |
+| **Signboard & Infrastructure** | `edge-ai/models/infrastructure/`, `scripts/`, `models/` | `normal_signboard`, `damaged_signboard`, dividers, guardrails (`InfrastructureSignboardDetector`) | Pipeline, manifest & ONNX export merged (weights local/git-ignored) |
+| **Waterlogging Detection** | `edge-ai/models/waterlogging/` | Waterlogged road segments (EfficientNet-B0 / YOLO) | Integrated pipeline (weights git-ignored) |
+| **Traffic & Safety + ALPR** | `edge-ai/models/traffic-safety/`, `edge-ai/models/vigilant-alpr/` | Vehicle/pedestrian tracking (YOLO11n + ByteTrack) & on-demand plate OCR | Integrated pipeline (on-demand ALPR only) |
+
+> **On-Demand ALPR Principle:** ALPR is never run as a continuous OCR workload. It is triggered only on-demand from validated incident rules and keeps privacy flags attached.
+
+---
+
+## Implemented Technology Stack
+
+| Layer | Current Prototype Implementation | Production Target |
+|---|---|---|
+| **Government GIS Dashboard** | Next.js 16 + React 19 + Tailwind CSS v4 + Leaflet / OpenStreetMap (`frontend/dashboard/`, `:3000`) | Next.js + Leaflet / MapLibre |
+| **Legacy Map Prototype** | Vite 6 + React 18 + react-leaflet + Recharts + Zustand (`frontend/src/`, `:5173`) | Superseded by `frontend/dashboard/` |
+| **Central API Server** | Python + FastAPI + Pydantic v2 + SQLAlchemy 2.0 (`backend/`, `:8000`) | FastAPI multi-worker |
+| **Database** | SQLite WAL (`backend/margdarshak_backend.db` auto-seeded on startup) | PostgreSQL + PostGIS via `DATABASE_URL` |
+| **AI Processing & HUD** | OpenCV + PyTorch (CUDA/CPU) + Ultralytics YOLO + ONNX Runtime + ByteTrack + Diagnostic HUD (`edge-ai/`, `:8088`) | Central Depot GPU Server |
+| **Offline Queue & Sync** | `SQLiteOutbox` + `OutboxSyncWorker` -> `POST /api/v1/events/batch` | REST batch + optional MQTT |
+
+---
 
 ## Quickstart (Run Full System)
 
-To start the Central Backend API and Next.js Municipal Dashboard together and open your browser automatically:
+### Prerequisites
+- **Python 3.11+** (tested on Windows 11 with Python 3.14 & CUDA 12.6)
+- **Node.js LTS** and **pnpm** (`npm install -g pnpm`)
+
+### 1. Clone & Install Dependencies
 
 ```bash
-# From repository root
+git clone https://github.com/vanshranka0098/Hackxcraft.git
+cd Hackxcraft
+
+# Backend dependencies
+pip install -r backend/requirements.txt
+
+# AI processing dependencies (install CUDA PyTorch first if using a depot GPU)
+pip install -r edge-ai/requirements.txt
+
+# Next.js Municipal GIS Dashboard dependencies
+pnpm --prefix frontend/dashboard install
+```
+
+### 2. Start Everything Together
+
+```bash
+# From repository root (starts Backend :8000, Next.js Dashboard :3000, and AI Admin HUD :8088)
 npm run dev
 ```
 
-*(Or simply double-click `start.bat` on Windows)*
+*(On Windows, you can also double-click `start.bat`.)*
 
-- **Next.js Municipal Dashboard:** [http://localhost:3000](http://localhost:3000)
-- **Edge AI Diagnostic Admin HUD:** [http://localhost:8088](http://localhost:8088) *(Live optical feed & dynamic camera switch)*
-- **FastAPI Backend & Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Municipal GIS Dashboard:** [http://localhost:3000](http://localhost:3000)
+- **AI Processing & Diagnostic Admin HUD:** [http://localhost:8088](http://localhost:8088)
+- **FastAPI Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Backend Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
 
-### Connect Mobile Camera via In-Browser Admin HUD
-Once `start.bat` or `npm run dev` is running, open **[http://localhost:8088](http://localhost:8088)**:
-1. Under **Live Camera Stream & Object Tracking**, locate the **📱 Connect Mobile Camera** toolbar.
-2. Select your camera preset:
-   - **`📶 DroidCam Wi-Fi`**: Enter phone IP (e.g. `192.168.1.15`) and click **⚡ Connect**.
-   - **`🔌 DroidCam USB (ADB)`**: Connect via USB with ADB port forwarding (or automatically via the Windows **DroidCam Client** `"DroidCam Video"` DirectShow virtual camera if the desktop client is already streaming).
-   - **`📷 Webcam 0`**: Connect to onboard or USB webcam device index `0`.
-   - **`🧪 Synthetic Demo`**: Switch to continuous simulated road defect feed.
-3. The stream and connection mode update live with zero server restarts, running all **4 AI modules** (`Road Defect`, `Traffic Safety`, `Infrastructure`, and `Waterlogging`) concurrently with non-blocking background outbox sync.
-
-### Run Edge AI from Command Line (Optional)
-If running the Edge AI runner standalone from CLI:
+### 3. Process Depot Video / Live Feed via CLI
 
 ```bash
-# Connect via DroidCam over USB cable (ADB port-forward)
-python edge-ai/main.py --droidcam usb --gps-mode simulated --bus-id BUS-102
+# Process a recorded bus video uploaded at the depot
+python edge-ai/main.py --video path/to/depot_footage.mp4 --gps-mode simulated --bus-id BUS-102
 
-# Or connect via DroidCam over Wi-Fi / USB Tethering
-python edge-ai/main.py --droidcam <PHONE_IP>:4747 --gps-mode simulated --bus-id BUS-102
-
-# Or connect via DroidCam PC Client (virtual webcam index 0)
-python edge-ai/main.py --droidcam 0 --gps-mode simulated --bus-id BUS-102 --display
+# Live demo via Diagnostic Admin HUD (synthetic, webcam, or DroidCam USB/Wi-Fi)
+python edge-ai/main.py --admin --admin-port 8088 --camera-source synthetic
 ```
 
-## Why MargDarshak?
+---
 
-Urban authorities often depend on fixed CCTV cameras, manual inspections and citizen complaints to identify road defects, congestion, missing infrastructure and unsafe situations. These methods can leave gaps in coverage and delay action.
+## Standalone Model Pipelines
 
-Public buses already travel through large parts of a city. MargDarshak proposes using their cameras as a distributed, mobile sensing network—without continuously uploading raw video.
+### Signboard Damage Detection (`scripts/`, `models/`)
 
-## How it works
-
-1. **Capture:** Front, rear and side cameras provide video streams to an onboard edge computer.
-2. **Analyze locally:** Four specialized AI modules inspect only the relevant camera feeds and regions.
-3. **Create events:** Detection, tracking and rule-based logic produce structured events with confidence, timestamp, bus identity and GPS location.
-4. **Store offline:** Events are persisted in a local SQLite queue when connectivity is unavailable.
-5. **Synchronize:** When connectivity returns, queued events are transmitted securely to the central service.
-6. **Aggregate:** FastAPI validates and ingests events; PostgreSQL/PostGIS stores event and spatial data.
-7. **Visualize:** A web dashboard displays event locations, road-condition reports, traffic indicators, heatmaps and operational summaries.
-
-```text
-Bus cameras + GPS
-       |
-       v
-Edge capture and preprocessing
-       |
-       +--> Road Defect module
-       +--> Traffic & Safety module
-       +--> Infrastructure module
-       +--> On-demand ALPR module
-       |
-       v
-Event validation + evidence selection
-       |
-       v
-SQLite offline queue --> Sync client --> Network
-                                      |
-                                      v
-                              FastAPI ingestion
-                                      |
-                                      v
-                             PostgreSQL + PostGIS
-                                      |
-                         Aggregation / GIS queries
-                                      |
-                                      v
-                              Web dashboard
+```bash
+# Build balanced dataset, train, evaluate, and export ONNX
+python scripts/build_balanced_dataset.py
+python scripts/train.py --model yolov8n.pt --epochs 25 --imgsz 640 --batch 16 --workers 0 --name yolov8n_baseline
+python scripts/evaluate.py --weights models/best.pt --data configs/dataset.yaml --split test
+python scripts/export_model.py --weights models/signboard_yolov8n_v2.pt --format onnx --imgsz 800
+python scripts/predict.py --weights models/best.pt --source path/to/images_or_video --output-dir runs/predict
 ```
 
-## Four AI modules
+See [models/README.md](models/README.md) and [reports/final_project_report.md](reports/final_project_report.md) for manifest checksums and evaluation reports.
 
-| Module | Primary responsibility | Typical input |
-|---|---|---|
-| Road Defect Detection | Potholes, damaged road surfaces, faded/missing zebra crossings and waterlogging | Front camera; road-focused crop |
-| Traffic & Safety | Vehicle and pedestrian detection, vehicle classification/counting, tracking and traffic indicators | Front/rear cameras |
-| Infrastructure Detection | Road dividers, signboards and other roadside infrastructure conditions | Side/front camera feeds as configured |
-| ALPR / OCR | Detect and read a vehicle registration plate when an incident workflow requests it | Selected frame/crop after a trigger |
+### Zebra Crossing Detection (`annotation-studio/`)
 
-ALPR is designed as an **on-demand** module, not a continuously running OCR workload. A trigger should be produced by a separately validated incident/risk rule. A detector alone does not prove rash driving or responsibility for a collision.
+```bash
+# Run Exp4 live/camera inference or GUI tool
+python annotation-studio/test_exp4_live.py
+python annotation-studio/inference_tool.py
+```
 
-## Proposed technology stack
+See [annotation-studio/ZEBRA_CROSSING_MODEL_README.md](annotation-studio/ZEBRA_CROSSING_MODEL_README.md) for dataset schema and verified Exp4 metrics.
 
-| Area | Proposed technology |
-|---|---|
-| Edge video capture | OpenCV; RTSP/GStreamer where supported by cameras |
-| Detection models | YOLO-family compact models (model/version to be selected and benchmarked) |
-| Tracking | ByteTrack or an equivalent tracker |
-| Model deployment | ONNX Runtime; hardware-specific providers only after testing |
-| Edge local queue | SQLite |
-| Edge-to-server transport | MQTT for telemetry, with HTTPS/REST for management or controlled fallback |
-| Backend | Python + FastAPI |
-| Database | PostgreSQL + PostGIS |
-| Dashboard | React |
-| GIS | Leaflet or MapLibre/Mapbox-compatible mapping, subject to licensing and deployment choice |
-| Packaging | Docker for reproducible services; edge packaging validated for target hardware |
+---
 
-This is a proposed stack, not a claim that every dependency is already integrated.
-
-## Repository layout
+## Repository Layout
 
 ```text
-margdarshak/
+Hackxcraft/
 ├── README.md
-├── package.json                 # Root npm script runner ("npm run dev")
+├── package.json                 # Root script runner ("npm run dev")
+├── start.bat                    # Windows one-click full-stack launcher
 ├── scripts/
-│   └── dev.js                   # Full-stack orchestrator (Backend + Next.js Dashboard)
+│   ├── dev.js                   # Full-stack launcher (Backend + Next.js + AI Admin HUD)
+│   └── ...                      # Signboard dataset, train, eval, ONNX export & live tools
 ├── edge-ai/
-│   ├── main.py                  # Edge runner CLI (--droidcam, --gps-mode, --parallel, --admin)
-│   ├── admin/                   # Zero-dependency diagnostic HUD & live optical stream (:8088)
-│   ├── inference/               # Stream manager, DroidCam client, ONNX detector
+│   ├── main.py                  # AI runner CLI (--video, --droidcam, --gps-mode, --parallel, --admin)
+│   ├── admin/                   # Zero-dependency Diagnostic HUD & MJPEG stream (:8088)
+│   ├── inference/               # Stream manager, DroidCam client, ONNX & base detectors
 │   ├── models/                  # Road defect, Traffic, Infrastructure, Waterlogging, ALPR
-│   ├── monitoring/              # Thread-safe EdgeHealthMonitor & diagnostics
 │   ├── tracking/                # ByteTrack multi-camera tracker
 │   ├── gps/                     # NMEA parser, GPSManager, simulated & serial readers
 │   ├── event-generator/         # EventBuilder, EventRuleEngine, Contract v1.0.0 validator
-│   ├── storage/                 # Durable SQLiteOutbox, SyncWorker, and OutboxSyncWorker
-│   ├── experiments/             # ParallelEdgeRunner & RTX 3050 consolidation benchmarks
-│   ├── scripts/                 # Benchmarking, deployment verification & field validation
-│   └── tests/                   # 217 unit and pipeline tests
+│   ├── storage/                 # SQLiteOutbox & OutboxSyncWorker
+│   └── tests/                   # Edge AI unit & pipeline tests
+├── annotation-studio/           # Trained zebra crossing YOLOv8n checkpoints & tools
+├── models/                      # Signboard model manifest & export README
 ├── backend/
 │   ├── app/
-│   │   ├── main.py              # FastAPI application entrypoint
-│   │   ├── api/v1/              # Events, devices, work-orders, analytics, reports
-│   │   ├── core/                # Configuration and environment settings
-│   │   ├── database/            # SQLAlchemy models, session, migrations
-│   │   └── schemas/             # Pydantic v2 schemas conforming to Contract v1.0.0
-│   └── tests/                   # 13 backend API unit tests
+│   │   ├── main.py              # FastAPI entrypoint (:8000)
+│   │   ├── api/v1/              # /events, /devices, /work-orders, /analytics, /reports
+│   │   ├── core/                # Environment settings (DATABASE_URL, CORS_ORIGINS, etc.)
+│   │   ├── database/            # SQLAlchemy models, session & auto-seeding
+│   │   └── schemas/             # Pydantic v2 schemas (Contract v1.0.0)
+│   └── tests/                   # Backend API unit tests
 ├── frontend/
-│   ├── dashboard/               # Main Next.js 16 + React 19 Municipal Dashboard (:3000)
-│   │   ├── app/                 # Next.js app router pages (Overview, Map, Road, Fleet, etc.)
-│   │   └── components/maps/     # Embedded Leaflet + OpenStreetMap GIS map components
-│   └── src/                     # Standalone Vite React 18 map prototype (:5173)
+│   ├── dashboard/               # Main Next.js 16 Municipal GIS Dashboard (:3000)
+│   └── src/                     # Legacy Vite React 18 prototype (:5173)
 ├── shared/
-│   ├── schemas/                 # Canonical JSON schemas
-│   └── examples/                # Canonical golden JSON event fixtures
+│   ├── schemas/                 # Canonical event_envelope_v1.json
+│   └── examples/                # Golden JSON event fixtures
+├── reports/                     # Signboard model audit, training & evaluation reports
+├── docs/                        # API contract, architecture, and team status docs
 └── tests/
-    └── integration/             # End-to-end cross-module integration tests
+    └── integration/             # Cross-module end-to-end integration tests
 ```
 
-## Getting started
+---
 
-### Current state
-
-This repository documentation defines the intended system and integration contract. It does not assume that source code, trained model weights, credentials, camera hardware or deployment infrastructure are already present.
-
-### Prerequisites (when implementing)
-
-- Python 3.11+ for the edge and backend services (pin the actual version in project configuration).
-- Node.js LTS for the React dashboard.
-- PostgreSQL with PostGIS for centralized spatial storage.
-- An MQTT broker such as Mosquitto if MQTT transport is enabled.
-- Git and Docker Compose for local multi-service development.
-- Sample videos or accessible RTSP camera streams for edge testing.
-
-### Local development sequence
-
-1. Clone the repository.
-2. Create and activate a Python virtual environment.
-3. Install dependencies from the backend and edge dependency files once those files are committed.
-4. Start PostgreSQL/PostGIS and the MQTT broker using the repository's Compose configuration, when available.
-5. Apply database migrations.
-6. Start the FastAPI service.
-7. Start the dashboard.
-8. Run edge processing against a permitted sample video or test camera stream.
-9. Verify that generated events pass the API contract and appear in the dashboard.
-
-Example clone command (replace the URL with the actual GitHub repository URL):
+## Verification Tests
 
 ```bash
-git clone https://github.com/<YOUR-ORG-OR-USERNAME>/MargDarshak.git
-cd MargDarshak
+# Backend API tests (13 tests)
+python -m unittest discover -s backend/tests -v
+
+# Cross-module E2E integration tests (4 tests)
+python -m unittest discover -s tests/integration -v
+
+# Edge AI pipeline & detector tests (218 tests)
+cd edge-ai && python -m unittest discover -s tests -v
 ```
 
-There is intentionally no fabricated `pip install` or `npm run` command here: those commands should be added after the actual package files and scripts exist.
+---
 
-## Configuration:
+## Configuration & Privacy
 
-Do not commit secrets. Use environment variables or a local, ignored `.env` file. Expected configuration categories include:
+- Configure runtime values via `.env` (see [.env.example](.env.example)): `DATABASE_URL` (defaults to local SQLite; set to PostgreSQL/PostGIS in production), `CORS_ORIGINS`, `NEXT_PUBLIC_API_BASE_URL`, and `NEXT_PUBLIC_USE_MOCK_DATA`.
+- Never commit `.env`, credentials, raw video datasets, or sensitive plate images.
+- Model confidence is treated as an estimate for municipal triage and human review, not automated legal enforcement.
 
-- Backend database URL and migration settings.
-- MQTT broker host, port, username, password and TLS settings.
-- Device identity and authentication credentials.
-- Dashboard API base URL.
-- Evidence-storage configuration, if evidence upload is enabled.
-- Logging level and retention limits.
-
-Commit a `.env.example` containing placeholder values after the configuration keys are finalized. Never put real bus credentials, API keys, plate images or private deployment endpoints in Git.
-
-## Data and privacy principles
-
-- Process video on the bus wherever practical.
-- Transmit event metadata by default, not continuous raw video.
-- Upload a still image or short evidence clip only when required by an authorized event workflow and policy.
-- Apply access control, encryption in transit, retention limits and audit logging.
-- Restrict access to registration-plate data and incident evidence.
-- Avoid identifying a person's age from appearance. The system should describe pedestrian presence and observable crossing-risk conditions; any school-zone rule should use location/context data rather than asserting that a detected person is a child.
-- Treat model confidence as an estimate, not proof. Human review is required for consequential enforcement decisions.
-
-## Scope boundaries
-
-The prototype should demonstrate a complete, testable path from a video frame to a validated event, offline persistence, server ingestion, spatial storage and dashboard visualization. Fleet-scale deployment, legal enforcement, guaranteed incident attribution, citywide origin-destination inference and production-grade hardware certification require separate validation.
+---
 
 ## Documentation
 
-- [Project scope and requirements](docs/PROJECT_OVERVIEW.md)
-- [System architecture and component communication](docs/SYSTEM_ARCHITECTURE.md)
-- [API and JSON event contract](docs/API_CONTRACT.md)
-- [GitHub repository profile](docs/REPOSITORY_PROFILE.md)
-- [Edge AI Pipeline & Parallel Inference Guide](edge-ai/README.md)
-- [Team Coordination & Role Workflows](docs/README.md#2-team-workflow--role-status-docsteam)
-  - [AI Model Status](docs/team/AI_MODEL_STATUS.md) (`edge-ai/`)
-  - [Dashboard Status](docs/team/DASHBOARD_STATUS.md) (`frontend/`)
-  - [Backend & Integration Status](docs/team/AGI_BACKEND_STATUS.md) (`backend/`)
-  - [Integration Handoffs](docs/team/INTEGRATION_HANDOFF.md)
-  - [Development Log](docs/team/DEVELOPMENT_LOG.md)
-  - [Technical Decisions (ADRs)](docs/team/TECHNICAL_DECISIONS.md)
-  - [Parallel Inference Architecture](docs/team/PARALLEL_INFERENCE_ARCHITECTURE.md)
-  - [Production Parallel Inference Integration](docs/team/PRODUCTION_PARALLEL_INFERENCE_INTEGRATION.md)
-  - [End-to-End Pipeline Benchmark](docs/team/END_TO_END_PIPELINE_BENCHMARK.md)
-  - [Final Integration Validation](docs/team/FINAL_INTEGRATION_VALIDATION.md)
-
-## Edge AI Multi-Model & Parallel Inference Status
-
-The `edge-ai/` service runs three independent FP32 vision models on incoming road frames (`EdgePipeline` in `edge-ai/main.py`):
-
-- **Waterlogging:** `WaterloggingClassifierDetector` (EfficientNet-B0, `imgsz=224`, `conf=0.40`).
-- **Road Damage:** `RoadDefectDetector` (YOLOv8s P2-E, `imgsz=640`, `conf=0.25`).
-- **Human & Vehicle:** `TrafficSafetyDetector` (YOLO11n, `imgsz=640`, `conf=0.25`).
-
-When enabled with `--parallel` (`PipelineConfig.parallel_inference=True`), `ParallelEdgeRunner` executes each model in an isolated worker thread with a bounded queue and dedicated CUDA stream before merging detections into ByteTrack, `EventRuleEngine`, and `SQLiteOutbox`. Sequential mode remains the default fallback. On an RTX 3050 6GB Laptop GPU (3×50-frame integrated `EdgePipeline` benchmark), Sequential FP32 averaged **33.22 FPS** (`30.18 ms`) vs **41.53 FPS** (`24.08 ms`) in Parallel FP32 (**1.25×** speedup). See [edge-ai/README.md](edge-ai/README.md) for setup, checkpoint paths, tests, and benchmark commands.
-
-> **Validation Caveat:** Real-world dashcam video validation and Indian-road human/vehicle (`yolo11n`) accuracy validation remain **pending**; current results do not constitute complete production or field validation.
-
-## Contributing
-
-Contributions should include a clear problem statement, reproducible steps, tests for changed behavior and updates to the relevant contract/documentation. Do not silently change event field names or semantics; update `API_CONTRACT.md` and coordinate the change with edge, backend and dashboard developers.
+- [Project Scope & Requirements](docs/PROJECT_OVERVIEW.md)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [API & JSON Event Contract (v1.0.0)](docs/API_CONTRACT.md)
+- [Edge AI Pipeline & Benchmarks](edge-ai/README.md)
+- [Team Status & Handoffs](docs/team/)
 
 ## License
 
-No license is declared by this documentation. Add a `LICENSE` file only after the project owners choose the intended license and confirm that model weights, datasets, maps and third-party assets are compatible with it.
-
-## Signboard Damage Detection (YOLOv8 Pipeline)
-
-### Setup
-```bash
-pip install -r requirements.txt
-```
-
-### Build Balanced Dataset, Train, Evaluate & Predict
-```bash
-# 1. Build balanced 50:50 dataset (configs/dataset.yaml)
-python scripts/build_balanced_dataset.py
-
-# 2. Train YOLOv8n (workers=0 recommended on Windows)
-python scripts/train.py --model yolov8n.pt --epochs 25 --imgsz 640 --batch 16 --workers 0 --name yolov8n_baseline
-
-# 3. Evaluate on untouched test set
-python scripts/evaluate.py --weights models/best.pt --data configs/dataset.yaml --split test
-
-# 4. Run inference on image, folder, or video
-python scripts/predict.py --weights models/best.pt --source path/to/images_or_video --output-dir runs/predict
-
-# 5. Live Windows Desktop / Window Screen Capture (or double-click launch_screen_detection.bat)
-python scripts/screen_live_detect.py --weights models/best.pt --conf 0.30 --imgsz 640
-```
-
-See [reports/final_project_report.md](reports/final_project_report.md), [reports/dataset_audit.md](reports/dataset_audit.md), [reports/training_report.md](reports/training_report.md), and [reports/evaluation_report.md](reports/evaluation_report.md) for verified metrics and audit details.
+No license is declared yet. Add a `LICENSE` file once the project owners select an open-source or commercial license compatible with all model weights, datasets, and map tiles.
