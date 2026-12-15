@@ -109,3 +109,38 @@ class InfrastructureDetector(YOLODetector):
             mapped.append(replace(det, class_name=target_name))
 
         return mapped
+
+
+INFRASTRUCTURE_SIGNBOARD_CLASS_MAP: Dict[int, str] = {
+    0: "normal_signboard",
+    1: "damaged_signboard",
+}
+
+
+class InfrastructureSignboardDetector(InfrastructureDetector):
+    """YOLOv8 signboard condition detector (`normal_signboard` vs `damaged_signboard`)."""
+
+    def __init__(
+        self,
+        model_path: str | Path,
+        model_name: str = "infrastructure-signboard-yolo",
+        model_version: str = "2.0.0",
+        config: Optional[DetectorConfig] = None,
+        class_map: Optional[Dict[int, str]] = None,
+        model_factory: Optional[Callable[[str], Any]] = None,
+        normalize_boxes: bool = True,
+    ) -> None:
+        resolved_config = config or DetectorConfig(
+            conf_threshold=0.20,
+            iou_threshold=0.45,
+            imgsz=800,
+        )
+        super().__init__(
+            model_path=model_path,
+            model_name=model_name,
+            model_version=model_version,
+            config=resolved_config,
+            class_map=class_map or dict(INFRASTRUCTURE_SIGNBOARD_CLASS_MAP),
+            model_factory=model_factory,
+            normalize_boxes=normalize_boxes,
+        )
