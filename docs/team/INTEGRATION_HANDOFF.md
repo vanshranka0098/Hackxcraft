@@ -32,6 +32,29 @@ When creating a new handoff, copy this template to the top of the Active Handoff
 
 ## Active & Historical Handoffs
 
+### [HO-007] Footpath Detection & Encroachment Event Types (API Contract Extension)
+- **Handoff ID**: HO-007
+- **From Role**: AI Model Engineer
+- **To Role**: AGI / Backend & Integration Engineer
+- **Date**: 2026-12-14
+- **Task Description**: Register new footpath event types under the `infrastructure` module in `docs/API_CONTRACT.md` and `shared/schemas/` so `FootpathDetector` (`edge-ai/models/footpath/detector.py`) and geometric footpath encroachment checks can emit contract-compliant events.
+- **Current Implementation**:
+  - `edge-ai/models/footpath/detector.py` (`FootpathDetector` + `check_encroachment_on_footpath`) implemented and unit-tested (`6/6` tests passing).
+  - Fine-tuned `footpath-yolo11s-seg-v0.1` on IDD-20k-II (`19.54 MB`, held-out test `Mask mAP@50=0.504`, `Box mAP@50=0.471`).
+  - `docs/API_CONTRACT.md` v1.0.0 currently has no footpath-specific `event_type`.
+- **Required Implementation**:
+  - Approve and add `infrastructure.footpath.damaged` and `infrastructure.footpath.encroached` to `docs/API_CONTRACT.md` Section 4 and `shared/schemas/` / backend Pydantic validators.
+  - Confirm whether optional `attributes.mask_area_ratio` and `attributes.polygon` (normalized vertices) are permitted inside event `attributes`.
+- **API/Event Contract Requirements**: Backward-compatible minor addition (v1.1.0) under module `infrastructure`.
+- **Dependencies**: None.
+- **Acceptance Criteria**:
+  - [ ] `infrastructure.footpath.damaged` and `infrastructure.footpath.encroached` added to event type registry and backend schema validator.
+  - [ ] Sample fixture added in `shared/examples/`.
+  - [ ] `edge-ai/event-generator/validator.py` and `rules.py` updated after approval.
+- **Status**: PENDING
+
+---
+
 ### [HO-006] Edge AI Zero-Dependency Diagnostic Admin HUD & Live Optical Stream
 - **Handoff ID**: HO-006
 - **From Role**: Orchestra / Tech Lead & System Architect
