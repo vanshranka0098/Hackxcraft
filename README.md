@@ -262,3 +262,30 @@ Contributions should include a clear problem statement, reproducible steps, test
 ## License
 
 No license is declared by this documentation. Add a `LICENSE` file only after the project owners choose the intended license and confirm that model weights, datasets, maps and third-party assets are compatible with it.
+
+## Signboard Damage Detection (YOLOv8 Pipeline)
+
+### Setup
+```bash
+pip install -r requirements.txt
+```
+
+### Build Balanced Dataset, Train, Evaluate & Predict
+```bash
+# 1. Build balanced 50:50 dataset (configs/dataset.yaml)
+python scripts/build_balanced_dataset.py
+
+# 2. Train YOLOv8n (workers=0 recommended on Windows)
+python scripts/train.py --model yolov8n.pt --epochs 25 --imgsz 640 --batch 16 --workers 0 --name yolov8n_baseline
+
+# 3. Evaluate on untouched test set
+python scripts/evaluate.py --weights models/best.pt --data configs/dataset.yaml --split test
+
+# 4. Run inference on image, folder, or video
+python scripts/predict.py --weights models/best.pt --source path/to/images_or_video --output-dir runs/predict
+
+# 5. Live Windows Desktop / Window Screen Capture (or double-click launch_screen_detection.bat)
+python scripts/screen_live_detect.py --weights models/best.pt --conf 0.30 --imgsz 640
+```
+
+See [reports/final_project_report.md](reports/final_project_report.md), [reports/dataset_audit.md](reports/dataset_audit.md), [reports/training_report.md](reports/training_report.md), and [reports/evaluation_report.md](reports/evaluation_report.md) for verified metrics and audit details.

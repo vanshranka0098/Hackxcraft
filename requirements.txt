@@ -1,0 +1,10 @@
+# MargDarshak Edge AI & Signboard Training Dependencies
+ultralytics>=8.4.0
+torch>=2.0.0
+opencv-python>=4.8.0
+numpy>=1.26.0
+PyYAML>=6.0
+Pillow>=10.0.0
+tqdm>=4.66.0
+onnxruntime>=1.18.0
+onnx>=1.16.0

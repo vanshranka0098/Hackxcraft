@@ -140,6 +140,10 @@ checkpoints/
 # Datasets and large media files
 data/
 datasets/
+missing_sign_dataset/
+signboard_50_sample/
+roboflow_signboard_dataset/
+verified_signboard_dataset/
 *.mp4
 *.avi
 *.mkv

@@ -1,0 +1,8 @@
+path: J:\margdarshak_datasets\signboard_v2_yolo
+train: images/train
+val: images/valid
+test: images/test
+nc: 2
+names:
+  0: normal_signboard
+  1: damaged_signboard

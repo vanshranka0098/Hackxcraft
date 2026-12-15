@@ -1,0 +1,44 @@
+{
+  "model_name": "margdarshak-signboard-detector",
+  "version": "2.0.0",
+  "classes": {
+    "0": "normal_signboard",
+    "1": "damaged_signboard"
+  },
+  "recommended_inference": {
+    "imgsz": 800,
+    "conf_threshold": 0.2,
+    "iou_threshold": 0.45
+  },
+  "source_pytorch": {
+    "path": "models/signboard_yolov8n_v2.pt",
+    "size_mb": 6.2,
+    "sha256": "d33f5c1bdbd8054e3e4e3a68c592828d205d35722746b1f4a453843905d38d59"
+  },
+  "exported_artifacts": {
+    "onnx": {
+      "path": "models/exported/signboard_yolov8n_v2.onnx",
+      "size_mb": 12.25,
+      "sha256": "ac7e142a6c1283c965829f2bc753814911c53ead2ee485b4b6870909b69a2686",
+      "onnxruntime_check": {
+        "input_name": "images",
+        "input_shape": [
+          1,
+          3,
+          800,
+          800
+        ],
+        "output_name": "output0",
+        "output_shape": [
+          1,
+          6,
+          13125
+        ],
+        "providers": [
+          "CPUExecutionProvider"
+        ]
+      }
+    }
+  },
+  "integration_example": "from models.infrastructure import InfrastructureSignboardDetector; det = InfrastructureSignboardDetector(model_path='models/exported/signboard_yolov8n_v2.onnx'); det.load()"
+}
