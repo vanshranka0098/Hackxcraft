@@ -20,7 +20,13 @@ const navigation = [
   { label: 'Fleet', icon: Bus, href: '/fleet' },
 ]
 
-export function AppSidebar({ activeItem }: { activeItem: string }) {
+export function AppSidebar({
+  activeItem,
+  backendOffline = false,
+}: {
+  activeItem: string
+  backendOffline?: boolean
+}) {
   const prefersReducedMotion = useReducedMotion()
 
   return (
@@ -40,6 +46,7 @@ export function AppSidebar({ activeItem }: { activeItem: string }) {
             >
               <Link
                 href={href}
+                title={label}
                 className={`nav-item ${isActive ? 'is-active' : ''}`}
                 aria-current={isActive ? 'page' : undefined}
               >
@@ -49,7 +56,10 @@ export function AppSidebar({ activeItem }: { activeItem: string }) {
           )
         })}
       </nav>
-      <div className="sidebar-footer" role="status"><span className="online-dot" aria-hidden="true" /> All systems operational</div>
+      <div className={`sidebar-footer ${backendOffline ? 'is-mock' : ''}`} role="status">
+        <span className="online-dot" aria-hidden="true" />
+        <span>{backendOffline ? 'Backend offline (fallback data)' : 'All systems operational'}</span>
+      </div>
     </aside>
   )
 }

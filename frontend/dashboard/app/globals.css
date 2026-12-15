@@ -38,6 +38,25 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+html {
+  scrollbar-color: var(--color-ink-rule) var(--color-paper);
+  scrollbar-width: thin;
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 button,
 input,
 select,
@@ -408,6 +427,15 @@ select[aria-invalid='true'] {
   font-size: var(--text-xs);
 }
 
+.sidebar-footer.is-mock {
+  background: var(--color-warn-soft);
+  color: var(--color-warn-ink);
+}
+
+.sidebar-footer.is-mock .online-dot {
+  background: var(--color-accent-2);
+}
+
 .online-dot,
 .live-status i {
   width: 8px;
@@ -766,6 +794,19 @@ button.real-date-time .date-chevron {
   color: var(--color-ink);
 }
 
+.map-city-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
 .map-controls select {
   width: 140px;
   height: 32px;
@@ -848,7 +889,7 @@ button.real-date-time .date-chevron {
 }
 
 .map-pin-infra {
-  background: #7c3aed;
+  background: #0f766e;
   color: #ffffff;
 }
 
@@ -3820,5 +3861,36 @@ button.real-date-time .date-chevron {
   .traffic-chart-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2xs);
+  }
+
+  .topbar,
+  .road-topbar,
+  .traffic-topbar,
+  .reports-topbar,
+  .work-orders-topbar,
+  .fleet-topbar {
+    height: auto;
+    min-height: 60px;
+    padding: var(--space-xs) 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .city-badge,
+  .real-date-time {
+    max-width: 100%;
+    padding: 0 var(--space-sm);
+    font-size: var(--text-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn,
+  button,
+  select,
+  .nav-item,
+  .ui-switch-thumb,
+  .spotlight-beam {
+    transition: none;
   }
 }
