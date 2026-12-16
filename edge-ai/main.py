@@ -465,6 +465,7 @@ class DetectorModuleConfig:
     backend: Literal["yolo", "onnx", "classifier", "demo"] = "yolo"
     device: str = "auto"
     road_roi_top_ratio: Optional[float] = None
+    class_map: Optional[Dict[int, str]] = None
     # Optional list-style configuration fields (full-stack pipeline compatibility)
     module: Optional[str] = None
     model_name: Optional[str] = None
@@ -1168,6 +1169,7 @@ class EdgePipeline:
                 model_name=mod_cfg.model_name or "rdd2022-yolov8s",
                 model_version=mod_cfg.model_version,
                 config=det_cfg,
+                class_map=mod_cfg.class_map,
                 road_roi_top_ratio=mod_cfg.road_roi_top_ratio,
             )
         if module_name == "infrastructure":
@@ -1541,10 +1543,16 @@ class EdgePipeline:
             else:
                 x1, y1, x2, y2 = int(bb.x1), int(bb.y1), int(bb.x2), int(bb.y2)
 
-            # Clean, stable emerald-green detection frame with crisp readable label pill
-            frame_green = (60, 220, 90)
-            pill_bg = (22, 95, 40)
-            cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_green, 2)
+            # Potholes get a thicker red-orange border so they stand out in the admin HUD
+            if str(det.class_name).lower() == "pothole":
+                frame_color = (30, 60, 230)
+                pill_bg = (140, 25, 15)
+                box_thickness = 3
+            else:
+                frame_color = (60, 220, 90)
+                pill_bg = (22, 95, 40)
+                box_thickness = 2
+            cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_color, box_thickness)
             label = f"{det.class_name} {det.confidence:.2f}"
             if det.track_id:
                 label += f" [{det.track_id}]"
@@ -2099,6 +2107,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Path to road-damage model weights (.pt or .onnx)",
     )
     parser.add_argument(
+        "--pothole-model",
+        default=None,
+        help=(
+            "Path to single-class pothole model weights (.pt or .onnx), "
+            "e.g. projects/pothole-computer-vision/best.pt"
+        ),
+    )
+    parser.add_argument(
         "--infra-model",
         default=None,
         help="Optional path to infrastructure model weights (.pt or .onnx)",
@@ -2331,12 +2347,16 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
     rd_conf = args.conf_threshold if args.conf_threshold is not None else 0.25
     backend_req = getattr(args, "backend", "auto")
     demo_mode = bool(getattr(args, "demo_detections", False))
+    pothole_model = getattr(args, "pothole_model", None)
+    if args.road_model is not None and pothole_model is not None:
+        raise ValueError("Specify either --road-model or --pothole-model, not both")
 
     detectors_list: Tuple[DetectorModuleConfig, ...] = ()
     if demo_mode or (
         is_live_cli
         and args.traffic_model is None
         and args.road_model is None
+        and pothole_model is None
         and getattr(args, "infra_model", None) is None
         and getattr(args, "waterlogging_model", None) is None
     ):
@@ -2374,12 +2394,21 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         conf_threshold=ts_conf,
         device=args.device,
     )
+    road_model_path = pothole_model if pothole_model is not None else args.road_model
+    pothole_overrides: Dict[str, Any] = {}
+    if pothole_model is not None:
+        pothole_overrides = {
+            "model_name": "pothole-yolo",
+            "imgsz": 960,
+            "class_map": {0: "pothole"},
+        }
     road_cfg = DetectorModuleConfig(
-        enabled=args.road_model is not None,
-        model_path=args.road_model,
-        backend=_resolve_cli_backend(args.road_model, backend_req),
+        enabled=road_model_path is not None,
+        model_path=road_model_path,
+        backend=_resolve_cli_backend(road_model_path, backend_req),
         conf_threshold=rd_conf,
         device=args.device,
+        **pothole_overrides,
     )
     infra_model = getattr(args, "infra_model", None)
     infra_cfg = DetectorModuleConfig(
@@ -2513,7 +2542,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         name
         for name, flag in (
             ("traffic_safety", args.traffic_model),
-            ("road_defect", args.road_model),
+            ("road_defect", args.road_model or getattr(args, "pothole_model", None)),
             ("waterlogging", getattr(args, "waterlogging_model", None)),
         )
         if flag is not None

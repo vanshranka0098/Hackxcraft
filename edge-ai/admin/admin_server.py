@@ -385,10 +385,23 @@ class EdgeAdminServer:
                         ts_str = str(raw_ts)
                     else:
                         ts_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    raw_bbox = getattr(d, "bounding_box", None)
+                    bbox_payload = None
+                    if raw_bbox is not None:
+                        try:
+                            bbox_payload = [
+                                round(float(raw_bbox.x1), 4),
+                                round(float(raw_bbox.y1), 4),
+                                round(float(raw_bbox.x2), 4),
+                                round(float(raw_bbox.y2), 4),
+                            ]
+                        except (AttributeError, TypeError, ValueError):
+                            bbox_payload = None
                     self.state.recent_detections.appendleft({
                         "class_name": cls_name,
                         "confidence": conf,
                         "track_id": tid,
+                        "bbox": bbox_payload,
                         "timestamp": ts_str,
                     })
 

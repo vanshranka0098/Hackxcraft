@@ -2,7 +2,7 @@
 
 **Role Owner:** AI Model Engineer  
 **Target Module:** `edge-ai/`  
-**Last Updated:** 2026-11-27  
+**Last Updated:** 2026-12-16  
 **Current Baseline:** Merged (`origin/jeet` + `testing-ui-update`): Parallel Inference, Waterlogging, Health Monitoring, DroidCam Live Ingestion, Diagnostic Admin HUD & Outbox Batch Sync (`217` Edge AI tests; no weights or datasets committed)
 
 ---
@@ -13,6 +13,7 @@
 |---|---|---|---|---|
 | **Common Utilities** | `edge-ai/common/` | BBox, Detection dataclasses, coordinate transformations, `cv2_compat` | `IMPLEMENTED` | `BBox`, `Detection`, pure-Python PIL/NumPy fallback |
 | **Road Defect Detection** | `edge-ai/models/road-defects/` | Longitudinal cracks, transverse cracks, alligator cracks, potholes | `IMPLEMENTED` | `RoadDefectDetector` with ROI crop coordinate mapping, RDD2022 & canonical 4-class mapping |
+| **Pothole Live Detection** | `projects/pothole-computer-vision/` + `edge-ai/main.py` | Single-class `pothole` detection and live box overlay | `IMPLEMENTED` | `PotholeDetector` (`best.pt`, single class `0: pothole`, `imgsz=960`) plus `--pothole-model` wiring through `RoadDefectDetector(class_map={0: "pothole"})`; weights are local-only and not tracked |
 | **Traffic & Safety** | `edge-ai/models/traffic-safety/` | People (`pedestrian`) & vehicle (`car`, `motorcycle`, `bus`, `truck`) detection | `IMPLEMENTED` | `TrafficSafetyDetector` (`yolo11n.pt` verified on real street imagery, CPU & CUDA GPU) |
 | **Road Segmentation** | `edge-ai/inference/road_segmenter.py` | Semantic road-area binary mask (`road` via dynamic `id2label`) | `DEPRECATED` | `SegFormerRoadSegmenter` removed from active `EdgePipeline` (files/weights preserved on disk; replaced by `RoadDefectDetector`) |
 | **Infrastructure Detection** | `edge-ai/models/infrastructure/` | Damaged signboards, broken/missing dividers | `IMPLEMENTED` | `InfrastructureDetector` (`damaged_signboard`, `broken_divider`, `damaged_guardrail`, `damaged_sign_pole`) |

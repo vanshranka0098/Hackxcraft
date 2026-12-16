@@ -28,6 +28,28 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-12-16] Orchestra / Tech Lead — Merge Pothole Live Detection Branch & Admin Panel Bounding Boxes
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Merged `origin/feat/pothole-live-detection` (Ranjan Kumar Sharma / `SharmaJi-01`) into `main` with a merge commit.
+  - Wired the single-class pothole model (`best.pt`, class `0: pothole`) into `edge-ai/main.py` via `--pothole-model` and `RoadDefectDetector(class_map={0: "pothole"})` with `imgsz=960`.
+  - Updated the Edge AI Admin HUD (`:8088`) to draw a thicker red-orange border around potholes, return detection bbox coordinates in `/api/status`, and show a Bounding Box column in the live detections table.
+  - Untracked `projects/pothole-computer-vision/best.pt` from git while keeping the local file, per repository weight-exclusion rules.
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/admin/admin_server.py`, `edge-ai/admin/templates/index.html`
+  - `projects/pothole-computer-vision/.gitignore`
+  - `docs/team/AI_MODEL_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - `python -m pytest edge-ai/tests/test_main_pipeline.py edge-ai/tests/test_road_defect_detector.py -q` -> `36 passed`.
+  - CLI config smoke test -> `--pothole-model` enables `road_defect` with `class_map={0: "pothole"}` and `imgsz=960`; specifying both `--road-model` and `--pothole-model` raises `ValueError`.
+  - Real pothole model + Admin HUD check (`http://127.0.0.1:18088`) -> `recent_detections` returned `pothole` with bbox `[0.2554, 0.4451, 0.9125, 0.9453]`; `/api/snapshot.jpg` showed the red-orange border around the pothole with label `pothole 0.51`.
+- **Pending Tasks**:
+  - Run live pothole model on bus camera footage and review confidence thresholds.
+- **Handoffs Created / Updated**: None (internal `road_defect` module; no API contract change).
+- **Commit Reference**: `3fd7b7a` (merge commit)
+
+---
+
 ### [2026-11-27] Orchestra / Tech Lead — Live Dashboard Sync, Mahatma Mandir GPS Simulation & Stabilized Green Detection Frames
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:

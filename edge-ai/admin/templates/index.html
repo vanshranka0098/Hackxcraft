@@ -995,12 +995,13 @@
               <tr>
                 <th>Class</th>
                 <th>Confidence</th>
+                <th>Bounding Box</th>
                 <th>Track ID</th>
                 <th>Time (UTC)</th>
               </tr>
             </thead>
             <tbody id="detections-tbody">
-              <tr class="empty-row"><td colspan="4">Waiting for video frames from selected source...</td></tr>
+              <tr class="empty-row"><td colspan="5">Waiting for video frames from selected source...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1254,14 +1255,21 @@
         document.getElementById('det-count-badge').textContent = `${stats.detections_count || dets.length} detected`;
         const detBody = document.getElementById('detections-tbody');
         if (dets.length > 0) {
-          detBody.innerHTML = dets.map(d => `
+          detBody.innerHTML = dets.map(d => {
+            const bbox = Array.isArray(d.bbox)
+              ? '[' + d.bbox.map(v => Number(v).toFixed(2)).join(', ') + ']'
+              : '-';
+            const isPothole = String(d.class_name || '').toLowerCase() === 'pothole';
+            return `
             <tr>
-              <td><strong>${escapeHtml(d.class_name)}</strong></td>
+              <td><strong${isPothole ? ' style="color: var(--danger-ink)"' : ''}>${escapeHtml(d.class_name)}</strong></td>
               <td>${(Number(d.confidence || 0) * 100).toFixed(0)}%</td>
+              <td><code>${bbox}</code></td>
               <td><code>${escapeHtml(d.track_id || '-')}</code></td>
               <td>${escapeHtml((d.timestamp || '').slice(11, 19) || '--:--:--')}</td>
             </tr>
-          `).join('');
+          `;
+          }).join('');
         }
 
         const evs = s.recent_events || [];
