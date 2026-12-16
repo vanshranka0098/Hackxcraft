@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pothole Live Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+    <div><h1>Pothole Live Detection</h1><p>Live camera and MP4 detection with structured evidence management</p></div>
+    <span id="status" class="status idle">No session</span>
+</header>
+<main>
+    <section class="panel controls">
+        <h2>Start detection</h2>
+        <form id="start-form" novalidate>
+            <div class="mode-tabs" role="group" aria-label="Detection source">
+                <button id="camera-mode" type="button" class="mode-tab active" aria-pressed="true">Live camera</button>
+                <button id="upload-mode" type="button" class="mode-tab" aria-pressed="false">Upload MP4</button>
+            </div>
+            <label id="camera-field">Camera index<input id="source" type="number" min="0" step="1" value="0" required></label>
+            <label id="video-field" class="hidden">MP4 video<input id="video-file" type="file" accept="video/mp4,.mp4"></label>
+            <p id="file-info" class="file-info hidden"></p>
+            <label>Confidence<input id="confidence" type="number" min="0.01" max="1" step="0.01" value="{{ confidence }}" required></label>
+            <p id="confidence-hint" class="file-info">Live camera uses the selected confidence. MP4 uploads use a recall-oriented threshold automatically.</p>
+            <label>Model path<input id="model" type="text" placeholder="best.pt"></label>
+            <div class="actions"><button id="start" type="button">Start session</button><button id="stop" type="button" class="secondary" disabled>Stop session</button></div>
+        </form>
+        <p id="message" class="message"></p>
+    </section>
+    <section class="panel video-panel">
+        <div class="video-wrap"><img id="video" alt="Annotated pothole detection preview"><div id="placeholder">Start a camera session or upload an MP4</div></div>
+    </section>
+    <section class="panel metrics">
+        <h2>Live metrics</h2>
+        <div class="metric"><strong id="detections">0</strong><span>Current detections</span></div>
+        <div class="metric"><strong id="events">0</strong><span>Detection events</span></div>
+        <div class="metric"><strong id="fps">0.0</strong><span>FPS</span></div>
+        <div class="metric"><strong id="frames">0</strong><span>Frames processed</span></div>
+        <p class="session-id">Session: <code id="session-id">—</code></p>
+    </section>
+    <section class="panel events">
+        <h2>Detection events</h2>
+        <div class="table-wrap"><table><thead><tr><th>Time</th><th>Class</th><th>Confidence</th><th>Track</th><th>Box</th><th>Artifact</th></tr></thead><tbody id="event-body"><tr><td colspan="6">No events yet</td></tr></tbody></table></div>
+    </section>
+    <section class="panel sessions">
+        <h2>Stored sessions</h2>
+        <div class="table-wrap"><table><thead><tr><th>Session</th><th>Source</th><th>Created</th><th>Status</th><th>Events</th><th>Actions</th></tr></thead><tbody id="session-body"><tr><td colspan="6">No stored sessions</td></tr></tbody></table></div>
+    </section>
+</main>
+<script src="{{ url_for('static', filename='app.js', v=4) }}"></script>
+</body>
+</html>
