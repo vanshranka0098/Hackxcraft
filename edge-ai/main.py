@@ -125,6 +125,8 @@ RoadDefectDetector = _road_mod.RoadDefectDetector
 ROAD_DEFECT_CLASS_MAP = _road_mod.ROAD_DEFECT_CLASS_MAP
 InfrastructureDetector = _infra_mod.InfrastructureDetector
 INFRASTRUCTURE_CLASS_MAP = _infra_mod.INFRASTRUCTURE_CLASS_MAP
+InfrastructureSignboardDetector = _infra_mod.InfrastructureSignboardDetector
+INFRASTRUCTURE_SIGNBOARD_CLASS_MAP = _infra_mod.INFRASTRUCTURE_SIGNBOARD_CLASS_MAP
 WaterloggingDetector = _waterlogging_mod.WaterloggingDetector
 WATERLOGGING_CLASS_MAP = _waterlogging_mod.WATERLOGGING_CLASS_MAP
 WaterloggingClassifierDetector = _waterlogging_cls_mod.WaterloggingClassifierDetector
@@ -1134,10 +1136,15 @@ class EdgePipeline:
         )
 
         if mod_cfg.backend == "onnx":
+            is_signboard = "signboard" in str(mod_cfg.model_path).lower()
             class_map_lookup = {
                 "traffic_safety": TRAFFIC_SAFETY_CLASS_MAP,
                 "road_defect": ROAD_DEFECT_CLASS_MAP,
-                "infrastructure": INFRASTRUCTURE_CLASS_MAP,
+                "infrastructure": (
+                    INFRASTRUCTURE_SIGNBOARD_CLASS_MAP
+                    if is_signboard
+                    else INFRASTRUCTURE_CLASS_MAP
+                ),
                 "waterlogging": WATERLOGGING_CLASS_MAP,
             }
             providers = (
@@ -1171,6 +1178,13 @@ class EdgePipeline:
                 road_roi_top_ratio=mod_cfg.road_roi_top_ratio,
             )
         if module_name == "infrastructure":
+            if "signboard" in str(mod_cfg.model_path).lower():
+                return InfrastructureSignboardDetector(
+                    model_path=mod_cfg.model_path,
+                    model_name=mod_cfg.model_name or "infrastructure-signboard-yolo",
+                    model_version=mod_cfg.model_version,
+                    config=det_cfg,
+                )
             return InfrastructureDetector(
                 model_path=mod_cfg.model_path,
                 model_name=mod_cfg.model_name or "infrastructure-yolo",
