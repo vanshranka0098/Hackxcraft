@@ -61,6 +61,18 @@ MODEL_STYLES: Dict[str, Dict[str, Any]] = {
         "pill_bgr": (125, 35, 95),
         "hex": "#AA50E6",
     },
+    "zebra_crossing": {
+        "label": "Zebra Crossing",
+        "bgr": (35, 195, 225),
+        "pill_bgr": (20, 115, 135),
+        "hex": "#E1C323",
+    },
+    "footpath": {
+        "label": "Footpath",
+        "bgr": (165, 190, 35),
+        "pill_bgr": (95, 110, 20),
+        "hex": "#23BEA5",
+    },
 }
 DEFAULT_MODEL_STYLE: Dict[str, Any] = {
     "label": "Other",
@@ -75,7 +87,11 @@ _CLASS_TO_MODULE: Dict[str, str] = {
     "transverse_crack": "road_defect",
     "alligator_crack": "road_defect",
     "surface_damage": "road_defect",
-    "faded_zebra_crossing": "road_defect",
+    "clear_zebra_crossing": "zebra_crossing",
+    "faded_zebra_crossing": "zebra_crossing",
+    "footpath": "footpath",
+    "footpath_damaged": "footpath",
+    "footpath_obstruction": "footpath",
     "waterlogging": "waterlogging",
     "damaged_signboard": "infrastructure",
     "damaged_sign_pole": "infrastructure",

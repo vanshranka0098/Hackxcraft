@@ -28,6 +28,25 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-12-16] Orchestra / Tech Lead — Wire All 4 Trained Models Into Live Pipeline & Admin HUD
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Wired all 4 trained `.pt` models (`pothole`, `signboard`, `zebra_crossing`, `footpath`) into `edge-ai/main.py` via new `--zebra-model` and `--footpath-model` flags alongside `--pothole-model` and `--infra-model`.
+  - Added distinct bounding-box colors and class-to-module mappings for `zebra_crossing` and `footpath` in `edge-ai/admin/admin_server.py`, plus `footpath_damaged` / `footpath_obstruction` Contract v1.0.0 rules in `edge-ai/event-generator/rules.py`.
+  - Updated `scripts/dev.js` so `npm run dev` / `start.bat` automatically passes all 4 trained weights when present on disk (`projects/pothole-computer-vision/best.pt`, `models/signboard_yolov8n_v2.pt`, `annotation-studio/models/zebra_crossing/best.pt`, `edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt`).
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/admin/admin_server.py`, `edge-ai/event-generator/rules.py`, `scripts/dev.js`
+  - `README.md`, `docs/team/AI_MODEL_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - `cd edge-ai && python -m unittest tests/test_main_pipeline.py tests/test_event_rules.py tests/test_footpath_detector.py tests/test_infrastructure_detector.py -v` -> **63 tests ran, 63 PASSED**.
+  - Live Admin HUD (`GET http://localhost:8088/api/status`) -> **HTTP 200**, all 4 models `enabled=True` (`Road Defect / pothole-yolo`, `Infrastructure / infrastructure`, `Zebra Crossing / zebra-crossing-yolo`, `Footpath / footpath-yolo11s-seg`), `detector_errors=0`, ~10.1 FPS on RTX 3050 CUDA.
+- **Pending Tasks**:
+  - Optional: supply external weights for `traffic_safety` (`yolo11n.pt`) and `waterlogging` (`waterlogging-cls-best.pt`).
+- **Handoffs Created / Updated**: None.
+- **Commit Reference**: Pending
+
+---
+
 ### [2026-12-16] Orchestra / Tech Lead — Merge Teammate Model Branches into Main
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:

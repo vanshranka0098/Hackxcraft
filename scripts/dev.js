@@ -2,6 +2,8 @@ const { spawn, exec } = require('child_process');
 const path = require('path');
 const http = require('http');
 
+const fs = require('fs');
+
 const REPO_ROOT = path.resolve(__dirname, '..');
 const BACKEND_DIR = path.join(REPO_ROOT, 'backend');
 const DASHBOARD_DIR = path.join(REPO_ROOT, 'frontend', 'dashboard');
@@ -37,6 +39,17 @@ const dashboardProc = spawn(pnpmCmd, ['dev'], {
 console.log('🧠 Starting Edge AI Unit + Diagnostic Admin HUD on http://localhost:8088...');
 const edgeCmd = 'python';
 const edgeArgs = ['main.py', '--admin', '--admin-port', '8088', '--camera-source', 'synthetic'];
+const trainedModelFlags = [
+  ['--pothole-model', path.join(REPO_ROOT, 'projects', 'pothole-computer-vision', 'best.pt')],
+  ['--infra-model', path.join(REPO_ROOT, 'models', 'signboard_yolov8n_v2.pt')],
+  ['--zebra-model', path.join(REPO_ROOT, 'annotation-studio', 'models', 'zebra_crossing', 'best.pt')],
+  ['--footpath-model', path.join(EDGE_DIR, 'models', 'pretrained', 'footpath-yolo11s-seg-v1.0.pt')],
+];
+for (const [flag, modelPath] of trainedModelFlags) {
+  if (fs.existsSync(modelPath)) {
+    edgeArgs.push(flag, modelPath);
+  }
+}
 
 const edgeProc = spawn(edgeCmd, edgeArgs, {
   cwd: EDGE_DIR,

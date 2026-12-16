@@ -50,11 +50,12 @@ MargDarshak Municipal GIS Dashboard (:3000)
 
 | Module | Location | Classes / Responsibility | Status |
 |---|---|---|---|
-| **Road Defect Detection** | `edge-ai/models/road-defects/` | Potholes, cracks, road surface damage (YOLOv8s P2-E) | Integrated pipeline (weights git-ignored) |
-| **Zebra Crossing Detection** | `annotation-studio/` | `clear_zebra_crossing`, `faded_zebra_crossing` (YOLOv8n `exp4` & `exp2`) | **Trained checkpoints committed** (`best.pt`) |
-| **Signboard & Infrastructure** | `edge-ai/models/infrastructure/`, `scripts/`, `models/` | `normal_signboard`, `damaged_signboard`, dividers, guardrails (`InfrastructureSignboardDetector`) | Pipeline, manifest & ONNX export merged (weights local/git-ignored) |
-| **Waterlogging Detection** | `edge-ai/models/waterlogging/` | Waterlogged road segments (EfficientNet-B0 / YOLO) | Integrated pipeline (weights git-ignored) |
-| **Traffic & Safety + ALPR** | `edge-ai/models/traffic-safety/`, `edge-ai/models/vigilant-alpr/` | Vehicle/pedestrian tracking (YOLO11n + ByteTrack) & on-demand plate OCR | Integrated pipeline (on-demand ALPR only) |
+| **Road Defect Detection** | `edge-ai/models/road-defects/`, `projects/pothole-computer-vision/` | Potholes (`best.pt`), cracks, road surface damage | **Active in live pipeline** (`--pothole-model`) |
+| **Zebra Crossing Detection** | `annotation-studio/`, `edge-ai/main.py` | `clear_zebra_crossing`, `faded_zebra_crossing` (YOLOv8n `exp4`) | **Active in live pipeline** (`--zebra-model`) |
+| **Signboard & Infrastructure** | `edge-ai/models/infrastructure/`, `models/`, `scripts/` | `normal_signboard`, `damaged_signboard` (`signboard_yolov8n_v2.pt`) | **Active in live pipeline** (`--infra-model`) |
+| **Footpath Segmentation** | `edge-ai/models/footpath/`, `edge-ai/models/pretrained/` | `footpath`, `footpath_damaged`, `footpath_obstruction` (`footpath-yolo11s-seg-v1.0.pt`) | **Active in live pipeline** (`--footpath-model`) |
+| **Waterlogging Detection** | `edge-ai/models/waterlogging/` | Waterlogged road segments (EfficientNet-B0 / YOLO) | Pipeline ready (external weights optional) |
+| **Traffic & Safety + ALPR** | `edge-ai/models/traffic-safety/`, `edge-ai/models/vigilant-alpr/` | Vehicle/pedestrian tracking & on-demand plate OCR | Pipeline ready (external weights optional) |
 
 > **On-Demand ALPR Principle:** ALPR is never run as a continuous OCR workload. It is triggered only on-demand from validated incident rules and keeps privacy flags attached.
 
@@ -115,9 +116,15 @@ npm run dev
 # Process a recorded bus video uploaded at the depot
 python edge-ai/main.py --video path/to/depot_footage.mp4 --gps-mode simulated --bus-id BUS-102
 
-# Live demo via Diagnostic Admin HUD (synthetic, webcam, or DroidCam USB/Wi-Fi)
-python edge-ai/main.py --admin --admin-port 8088 --camera-source synthetic
+# Live demo with all 4 trained models active in Diagnostic Admin HUD (:8088)
+python edge-ai/main.py --admin --admin-port 8088 --camera-source synthetic \
+  --pothole-model projects/pothole-computer-vision/best.pt \
+  --infra-model models/signboard_yolov8n_v2.pt \
+  --zebra-model annotation-studio/models/zebra_crossing/best.pt \
+  --footpath-model edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt
 ```
+
+*(Running `npm run dev` or `start.bat` passes these 4 trained models automatically when their `.pt` files are present.)*
 
 ---
 

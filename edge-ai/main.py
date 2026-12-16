@@ -48,6 +48,7 @@ for _sub in (
     _EDGE_AI_ROOT / "models" / "traffic-safety",
     _EDGE_AI_ROOT / "models" / "road-defects",
     _EDGE_AI_ROOT / "models" / "infrastructure",
+    _EDGE_AI_ROOT / "models" / "footpath",
     _EDGE_AI_ROOT / "models" / "vigilant-alpr",
 ):
     _sub_str = str(_sub)
@@ -69,6 +70,7 @@ from inference.base_detector import BaseDetector, DetectorConfig
 from inference.droidcam import normalize_droidcam_source
 from inference.frame_router import FrameRouter
 from inference.onnx_detector import ONNXConfig, ONNXDetector
+from inference.yolo_detector import YOLODetector
 from inference.road_segmenter import resolve_torch_device
 from inference.stream_manager import FrameData, VideoSource, VideoStreamManager
 from monitoring import EdgeHealthMonitor, MonitoringConfig
@@ -123,6 +125,10 @@ _waterlogging_cls_mod = _load_hyphenated_module(
     "margdarshak_waterlogging_classifier",
     _EDGE_AI_ROOT / "models" / "waterlogging" / "classifier.py",
 )
+_footpath_mod = _load_hyphenated_module(
+    "margdarshak_footpath_detector",
+    _EDGE_AI_ROOT / "models" / "footpath" / "detector.py",
+)
 
 from controller import BufferConfig, FrameRingBuffer, IncidentTriggerController
 from ocr import (
@@ -146,6 +152,13 @@ INFRASTRUCTURE_SIGNBOARD_CLASS_MAP = _infra_mod.INFRASTRUCTURE_SIGNBOARD_CLASS_M
 WaterloggingDetector = _waterlogging_mod.WaterloggingDetector
 WATERLOGGING_CLASS_MAP = _waterlogging_mod.WATERLOGGING_CLASS_MAP
 WaterloggingClassifierDetector = _waterlogging_cls_mod.WaterloggingClassifierDetector
+FootpathDetector = _footpath_mod.FootpathDetector
+FOOTPATH_CLASS_MAP = _footpath_mod.FOOTPATH_CLASS_MAP
+
+ZEBRA_CROSSING_CLASS_MAP: Dict[int, str] = {
+    0: "clear_zebra_crossing",
+    1: "faded_zebra_crossing",
+}
 
 _parallel_mod = _load_hyphenated_module(
     "margdarshak_parallel_runner",
@@ -498,6 +511,8 @@ class DetectorModuleConfig:
             "traffic_safety",
             "infrastructure",
             "waterlogging",
+            "zebra_crossing",
+            "footpath",
         ):
             raise ValueError(f"Unsupported detector module '{self.module}'")
         if not (0.0 <= self.conf_threshold <= 1.0):
@@ -622,6 +637,12 @@ class PipelineConfig:
         default_factory=lambda: DetectorModuleConfig(
             enabled=False, conf_threshold=0.45, imgsz=960
         )
+    )
+    zebra_crossing: DetectorModuleConfig = field(
+        default_factory=lambda: DetectorModuleConfig(enabled=False, conf_threshold=0.35)
+    )
+    footpath: DetectorModuleConfig = field(
+        default_factory=lambda: DetectorModuleConfig(enabled=False, conf_threshold=0.35)
     )
     detectors: Sequence[DetectorModuleConfig] = ()
     routes: Optional[Dict[str, Sequence[str]]] = None
@@ -999,6 +1020,8 @@ class EdgePipeline:
                 ("road_defect", self.config.road_defect),
                 ("infrastructure", self.config.infrastructure),
                 ("waterlogging", self.config.waterlogging),
+                ("zebra_crossing", self.config.zebra_crossing),
+                ("footpath", self.config.footpath),
             ):
                 if dcfg.enabled:
                     model_list.append(
@@ -1163,6 +1186,8 @@ class EdgePipeline:
                     else INFRASTRUCTURE_CLASS_MAP
                 ),
                 "waterlogging": WATERLOGGING_CLASS_MAP,
+                "zebra_crossing": ZEBRA_CROSSING_CLASS_MAP,
+                "footpath": FOOTPATH_CLASS_MAP,
             }
             providers = (
                 ("CUDAExecutionProvider", "CPUExecutionProvider")
@@ -1219,6 +1244,21 @@ class EdgePipeline:
                 model_path=mod_cfg.model_path,
                 config=det_cfg,
                 road_roi_top_ratio=mod_cfg.road_roi_top_ratio,
+            )
+        if module_name == "zebra_crossing":
+            return YOLODetector(
+                model_path=mod_cfg.model_path,
+                model_name=mod_cfg.model_name or "zebra-crossing-yolo",
+                model_version=mod_cfg.model_version,
+                config=det_cfg,
+            )
+        if module_name == "footpath":
+            return FootpathDetector(
+                model_path=mod_cfg.model_path,
+                model_name=mod_cfg.model_name or "footpath-yolo11s-seg",
+                model_version=mod_cfg.model_version,
+                config=det_cfg,
+                class_map=mod_cfg.class_map or dict(FOOTPATH_CLASS_MAP),
             )
         return None
 
@@ -1363,6 +1403,12 @@ class EdgePipeline:
                     ),
                     "waterlogging": self._build_detector(
                         "waterlogging", self.config.waterlogging
+                    ),
+                    "zebra_crossing": self._build_detector(
+                        "zebra_crossing", self.config.zebra_crossing
+                    ),
+                    "footpath": self._build_detector(
+                        "footpath", self.config.footpath
                     ),
                 }
 
@@ -1583,6 +1629,8 @@ class EdgePipeline:
                 "traffic_safety",
                 "infrastructure",
                 "waterlogging",
+                "zebra_crossing",
+                "footpath",
             ) else 2
             cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_color, box_thickness)
             label = f"{det.class_name} {det.confidence:.2f}"
@@ -2162,6 +2210,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Optional path to infrastructure model weights (.pt or .onnx)",
     )
     parser.add_argument(
+        "--zebra-model",
+        default=None,
+        help="Path to zebra crossing detection weights (.pt or .onnx), e.g. annotation-studio/models/zebra_crossing/best.pt",
+    )
+    parser.add_argument(
+        "--footpath-model",
+        default=None,
+        help="Path to footpath segmentation weights (.pt or .onnx), e.g. edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt",
+    )
+    parser.add_argument(
         "--waterlogging-model",
         default=None,
         help="Path to dedicated waterlogging model weights (.pt or .onnx)",
@@ -2401,6 +2459,8 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         and pothole_model is None
         and getattr(args, "infra_model", None) is None
         and getattr(args, "waterlogging_model", None) is None
+        and getattr(args, "zebra_model", None) is None
+        and getattr(args, "footpath_model", None) is None
     ):
         detectors_list = (
             DetectorModuleConfig(
@@ -2493,6 +2553,25 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         device=args.device,
     )
 
+    zebra_model = getattr(args, "zebra_model", None)
+    zebra_cfg = DetectorModuleConfig(
+        enabled=zebra_model is not None,
+        model_path=zebra_model,
+        model_name="zebra-crossing-yolo",
+        backend=_resolve_cli_backend(zebra_model, backend_req),
+        conf_threshold=args.conf_threshold if args.conf_threshold is not None else 0.35,
+        device=args.device,
+    )
+    footpath_model = getattr(args, "footpath_model", None)
+    footpath_cfg = DetectorModuleConfig(
+        enabled=footpath_model is not None,
+        model_path=footpath_model,
+        model_name="footpath-yolo11s-seg",
+        backend=_resolve_cli_backend(footpath_model, backend_req),
+        conf_threshold=args.conf_threshold if args.conf_threshold is not None else 0.35,
+        device=args.device,
+    )
+
     sync_token_cli = getattr(args, "sync_token", None)
     sync_token = sync_token_cli if sync_token_cli is not None else os.environ.get("MARGDARSHAK_SYNC_TOKEN")
     outbox_cfg = OutboxConfig(db_path=args.outbox_db)
@@ -2537,6 +2616,8 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         road_defect=road_cfg,
         infrastructure=infra_cfg,
         waterlogging=waterlogging_cfg,
+        zebra_crossing=zebra_cfg,
+        footpath=footpath_cfg,
         detectors=detectors_list,
         gps=gps_cfg,
         outbox=outbox_cfg,
@@ -2585,7 +2666,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for name, flag in (
             ("traffic_safety", args.traffic_model),
             ("road_defect", args.road_model or getattr(args, "pothole_model", None)),
+            ("infrastructure", getattr(args, "infra_model", None)),
             ("waterlogging", getattr(args, "waterlogging_model", None)),
+            ("zebra_crossing", getattr(args, "zebra_model", None)),
+            ("footpath", getattr(args, "footpath_model", None)),
         )
         if flag is not None
     ]

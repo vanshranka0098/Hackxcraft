@@ -120,10 +120,26 @@ DEFAULT_CLASS_RULES: Dict[str, ClassRuleConfig] = {
     "faded_zebra_crossing": ClassRuleConfig(
         event_type="road.zebra_crossing.faded",
         module="road_defect",
-        min_confidence=0.70,
+        min_confidence=0.45,
         cooldown_seconds=15.0,
         severity="low",
-        model_name="road-defect-yolo",
+        model_name="zebra-crossing-yolo",
+    ),
+    "footpath_damaged": ClassRuleConfig(
+        event_type="road.surface_damage.detected",
+        module="road_defect",
+        min_confidence=0.45,
+        cooldown_seconds=15.0,
+        severity="medium",
+        model_name="footpath-yolo11s-seg",
+    ),
+    "footpath_obstruction": ClassRuleConfig(
+        event_type="infrastructure.divider.damaged",
+        module="infrastructure",
+        min_confidence=0.45,
+        cooldown_seconds=15.0,
+        severity="medium",
+        model_name="footpath-yolo11s-seg",
     ),
     "waterlogging": ClassRuleConfig(
         event_type="road.waterlogging.detected",
