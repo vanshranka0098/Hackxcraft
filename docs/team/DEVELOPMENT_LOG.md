@@ -28,6 +28,31 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-12-16] Orchestra / Tech Lead — Merge Teammate Model Branches into Main
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Fetched all remote branches and found new commits on 3 branches. Merged all 3 into `main` with `--no-ff` and no conflicts:
+    - `origin/Missing-Signboard-Model` (`f6f12a7`): signboard class auto-mapping in `InfrastructureDetector` and `edge-ai/main.py`, new test, and weights `models/signboard_yolov8n_v2.pt` (6.5 MB). `--infra-model models/signboard_yolov8n_v2.pt` now selects `InfrastructureSignboardDetector` with `normal_signboard` / `damaged_signboard` classes.
+    - `origin/vansh-zebra-crossing-model` (`633abcd`): Exp4 zebra crossing weights stored at `annotation-studio/models/zebra_crossing/best.pt`, scripts and README updated to that path.
+    - `origin/ai/footpath-detection-v1` (`b7ce3fb`): footpath v1.0 weights `edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt` (20.5 MB) plus cached `.pyc` files; detector code was already on `main`. Footpath is not one of the 4 admin HUD modules.
+  - Checked all remote branches again: `yolo11n.pt` (Traffic & Safety), `rdd2022-yolov8s.pt` (Road Defect full), and `waterlogging-cls-best.pt` (Waterlogging) are still missing everywhere.
+  - Note: the merged branches contain `.pt` binaries although `AGENTS.md` excludes weights from git. They were kept in `main` as pushed by teammates; pothole `best.pt` remains local-only.
+- **Files Changed**:
+  - `edge-ai/main.py`, `edge-ai/models/infrastructure/detector.py`, `edge-ai/models/infrastructure/__init__.py`, `edge-ai/tests/test_infrastructure_detector.py`
+  - `models/signboard_yolov8n_v2.pt`
+  - `.gitignore`, `annotation-studio/models/zebra_crossing/best.pt`, `annotation-studio/ZEBRA_CROSSING_MODEL_README.md`, `annotation-studio/inference_tool.py`, `annotation-studio/live_camera_inference.py`, `annotation-studio/test_exp4_live.py`
+  - `edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt`, `edge-ai/models/footpath/__pycache__/*.pyc`
+  - `docs/team/AI_MODEL_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - `python -m pytest edge-ai/tests/test_main_pipeline.py edge-ai/tests/test_road_defect_detector.py edge-ai/tests/test_tracker.py edge-ai/tests/test_infrastructure_detector.py edge-ai/tests/test_footpath_detector.py -q` -> `53 passed`.
+- **Pending Tasks**:
+  - Get the 3 remaining weight files (`yolo11n.pt`, `rdd2022-yolov8s.pt`, `waterlogging-cls-best.pt`) from teammates.
+  - Run the Admin HUD with pothole + signboard models together and confirm two colors.
+- **Handoffs Created / Updated**: None (branch merges only).
+- **Commit Reference**: `f6f12a7`, `633abcd`, `b7ce3fb` (merge commits)
+
+---
+
 ### [2026-12-16] Orchestra / Tech Lead — Live Admin HUD Run & Model Weight Audit
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:
