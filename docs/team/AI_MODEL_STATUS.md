@@ -116,3 +116,9 @@ Validated in Milestone 6.8 via `edge-ai/scripts/benchmark_edge_ai.py` (`640x480`
 1. **Real-Footage & Hardware Validation:** Run `edge-ai/scripts/field_validate.py` on real recorded bus/CCTV clips and test live camera/RTSP/serial GPS feeds on target Linux/Jetson edge hardware.
 2. **Backend Batch Sync (`HO-003`):** Coordinate with Backend role to implement `POST /api/v1/events/batch` in `backend/` and run an end-to-end `SyncWorker` acknowledgment test.
 3. **Model & Runtime Follow-ups:** Complete `Phase 7A` Indian road-damage retraining, acquire trained weights for `InfrastructureDetector` and `VigilantALPR`, and verify `ONNXDetector` in an environment with `onnxruntime` installed.
+4. **Missing Model Weights (`BLOCKED`, 2026-12-16):** A full audit of `main`, all remote branches (`Missing-Signboard-Model`, `ai/footpath-detection-v1`, `feat/pothole-live-detection`, `vansh-zebra-crossing-model`), tags, and history found no tracked checkpoints for 3 of the 4 admin modules. They are also absent from the local `edge-ai/models/pretrained/` and `models/` folders:
+   - Traffic & Safety: `yolo11n.pt` (expected at `edge-ai/models/pretrained/`)
+   - Road Defect (full model): `rdd2022-yolov8s.pt` (expected at `edge-ai/models/pretrained/`)
+   - Waterlogging: `waterlogging-cls-best.pt` (expected at `edge-ai/models/pretrained/`)
+   - Infrastructure: `signboard_yolov8n_v2.pt` / `.onnx` (only `models/model_manifest.json` and README exist on `Missing-Signboard-Model`; class order `0: normal_signboard, 1: damaged_signboard` differs from current `INFRASTRUCTURE_CLASS_MAP`)
+   - Existing in repo: only the two zebra-crossing `best.pt` files under `annotation-studio/...` (6.5 MB each) and the pothole `best.pt` on `feat/pothole-live-detection` (local copy only on `main`). Per repo rules, weight files must not be committed; a request was sent to teammates to share the missing files through an external link for local placement.

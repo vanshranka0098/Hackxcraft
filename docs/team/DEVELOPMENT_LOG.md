@@ -28,6 +28,27 @@ This document tracks all completed engineering work, file modifications, test ex
 
 ## Log Entries
 
+### [2026-12-16] Orchestra / Tech Lead — Live Admin HUD Run & Model Weight Audit
+- **Role**: Orchestra / Tech Lead & System Architect
+- **Completed Work**:
+  - Started the Edge AI server with `python edge-ai/main.py --admin --camera-source 0 --pothole-model projects/pothole-computer-vision/best.pt`. The pothole model loaded from `projects/pothole-computer-vision/best.pt` on CUDA, camera 0 opened at `640x480`, and the pipeline processed `164` frames at `11.9` FPS with no detector errors.
+  - Confirmed via `/api/status` and the Admin HUD (`http://localhost:8088`) that only one module (`Road Defect`, `pothole-yolo`, `RUNNING`) is active because only `--pothole-model` was passed. The other 3 modules (`Traffic & Safety`, `Infrastructure`, `Waterlogging`) stay off unless `--traffic-model`, `--infra-model`, or `--waterlogging-model` is passed with a weight file.
+  - Audited the remote repo `https://github.com/vanshranka0098/Hackxcraft.git` (branches `main`, `Missing-Signboard-Model`, `ai/footpath-detection-v1`, `feat/pothole-live-detection`, `vansh-zebra-crossing-model`; tags; history; releases; Git LFS) and the local disk. Only the two zebra-crossing `best.pt` files (6.5 MB each) are tracked on `main`; pothole `best.pt` exists on `feat/pothole-live-detection` and locally. No checkpoints exist for `yolo11n.pt`, `rdd2022-yolov8s.pt`, `waterlogging-cls-best.pt`, or `signboard_yolov8n_v2.pt/.onnx`.
+  - Drafted a request message for teammates to share the missing weight files through an external link (for example Google Drive or Hugging Face), because repository rules forbid committing `.pt`/`.onnx` weights. Also flagged the signboard class-order mismatch (`0: normal_signboard, 1: damaged_signboard` vs `INFRASTRUCTURE_CLASS_MAP`).
+  - Stopped the Edge AI server after testing. No source code changes in this session.
+- **Files Changed**:
+  - `docs/team/AI_MODEL_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
+- **Tests Actually Executed & Results**:
+  - Admin HUD + camera smoke run (`GET http://127.0.0.1:8088/api/status`) -> HTTP `200`, `frames_processed=164`, `fps=11.9`, `detector_errors=0`; `/api/status` listed 1 model (`Road Defect` / `pothole-yolo`).
+  - Remote weight audit (`git fetch --all --prune`, `git ls-tree -r -l` on all remote branches) -> only zebra-crossing `best.pt` files tracked on `main` (plus pothole on `feat/pothole-live-detection`); 4 expected model checkpoints missing.
+- **Pending Tasks**:
+  - Receive the missing weight files from teammates, place them locally, and run all 4 models together in the Admin HUD.
+  - Confirm the class map for the signboard model before wiring `--infra-model`.
+- **Handoffs Created / Updated**: None (documentation only).
+- **Commit Reference**: Pending
+
+---
+
 ### [2026-12-16] Orchestra / Tech Lead — Merge Pothole Live Detection Branch & Admin Panel Bounding Boxes
 - **Role**: Orchestra / Tech Lead & System Architect
 - **Completed Work**:
