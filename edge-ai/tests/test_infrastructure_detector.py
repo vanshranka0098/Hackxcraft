@@ -236,6 +236,29 @@ class TestInfrastructureSignboardDetector(unittest.TestCase):
             self.assertEqual(results[0].class_name, "normal_signboard")
             self.assertEqual(results[1].class_name, "damaged_signboard")
 
+    def test_infrastructure_detector_auto_maps_signboard_weights(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            weights = Path(td) / "signboard_yolov8n_v2.pt"
+            weights.write_bytes(b"stub")
+            boxes = _DummyBoxes(
+                xyxy=[[10.0, 20.0, 110.0, 120.0], [200.0, 100.0, 260.0, 180.0]],
+                conf=[0.88, 0.79],
+                cls=[0, 1],
+            )
+            mock_model = _MockYOLOModel(
+                results=[_DummyResult(boxes, {0: "normal_signboard", 1: "damaged_signboard"})],
+                names={0: "normal_signboard", 1: "damaged_signboard"},
+            )
+            det = InfrastructureDetector(
+                model_path=weights,
+                model_factory=lambda _: mock_model,
+            )
+            det.load()
+            results = det.predict(np.zeros((480, 640, 3), dtype=np.uint8), camera_id="CAM-SIDE")
+            self.assertEqual(len(results), 2)
+            self.assertEqual(results[0].class_name, "normal_signboard")
+            self.assertEqual(results[1].class_name, "damaged_signboard")
+
 
 if __name__ == "__main__":
     unittest.main()

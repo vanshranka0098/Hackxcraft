@@ -66,10 +66,11 @@ class InfrastructureDetector(YOLODetector):
         model_factory: Optional[Callable[[str], Any]] = None,
         normalize_boxes: bool = True,
     ) -> None:
+        is_signboard = "signboard" in str(model_path).lower()
         resolved_config = config or DetectorConfig(
-            conf_threshold=0.70,
+            conf_threshold=0.20 if is_signboard else 0.70,
             iou_threshold=0.45,
-            imgsz=640,
+            imgsz=800 if is_signboard else 640,
         )
         super().__init__(
             model_path=model_path,
@@ -79,10 +80,15 @@ class InfrastructureDetector(YOLODetector):
             model_factory=model_factory,
             normalize_boxes=normalize_boxes,
         )
+        self._explicit_class_map = class_map is not None
         self.class_map: Dict[int, str] = (
             dict(class_map)
             if class_map is not None
-            else dict(INFRASTRUCTURE_CLASS_MAP)
+            else (
+                dict(INFRASTRUCTURE_SIGNBOARD_CLASS_MAP)
+                if is_signboard
+                else dict(INFRASTRUCTURE_CLASS_MAP)
+            )
         )
 
     def _predict_raw(
@@ -102,8 +108,14 @@ class InfrastructureDetector(YOLODetector):
         )
 
         mapped: List[Detection] = []
+        active_map = self.class_map
+        if (
+            not self._explicit_class_map
+            and any(d.class_name == "normal_signboard" for d in raw_detections)
+        ):
+            active_map = INFRASTRUCTURE_SIGNBOARD_CLASS_MAP
         for det in raw_detections:
-            target_name = self.class_map.get(det.class_id)
+            target_name = active_map.get(det.class_id)
             if target_name is None:
                 continue
             mapped.append(replace(det, class_name=target_name))
