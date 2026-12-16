@@ -34,6 +34,77 @@ logger = logging.getLogger("margdarshak.edge_admin")
 _TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 _HTML_PATH = _TEMPLATES_DIR / "index.html"
 
+# Fixed per-model color identity used for detection boxes and the Admin HUD legend.
+# bgr / pill_bgr are OpenCV colors; hex is used by the web UI.
+MODEL_STYLES: Dict[str, Dict[str, Any]] = {
+    "road_defect": {
+        "label": "Road Defect",
+        "bgr": (30, 60, 230),
+        "pill_bgr": (140, 25, 15),
+        "hex": "#E63C1E",
+    },
+    "traffic_safety": {
+        "label": "Traffic & Safety",
+        "bgr": (90, 220, 60),
+        "pill_bgr": (22, 95, 40),
+        "hex": "#3CDC5A",
+    },
+    "infrastructure": {
+        "label": "Infrastructure",
+        "bgr": (255, 120, 50),
+        "pill_bgr": (150, 65, 20),
+        "hex": "#3278FF",
+    },
+    "waterlogging": {
+        "label": "Waterlogging",
+        "bgr": (230, 80, 170),
+        "pill_bgr": (125, 35, 95),
+        "hex": "#AA50E6",
+    },
+}
+DEFAULT_MODEL_STYLE: Dict[str, Any] = {
+    "label": "Other",
+    "bgr": (200, 200, 200),
+    "pill_bgr": (90, 90, 90),
+    "hex": "#9AA4B2",
+}
+
+_CLASS_TO_MODULE: Dict[str, str] = {
+    "pothole": "road_defect",
+    "longitudinal_crack": "road_defect",
+    "transverse_crack": "road_defect",
+    "alligator_crack": "road_defect",
+    "surface_damage": "road_defect",
+    "faded_zebra_crossing": "road_defect",
+    "waterlogging": "waterlogging",
+    "damaged_signboard": "infrastructure",
+    "damaged_sign_pole": "infrastructure",
+    "damaged_divider": "infrastructure",
+    "broken_divider": "infrastructure",
+    "damaged_guardrail": "infrastructure",
+    "car": "traffic_safety",
+    "motorcycle": "traffic_safety",
+    "bus": "traffic_safety",
+    "truck": "traffic_safety",
+    "pedestrian": "traffic_safety",
+    "pedestrian_crossing_risk": "traffic_safety",
+}
+
+
+def resolve_detection_module(det: Any) -> str:
+    """Return the AI module name that produced a detection."""
+    attrs = getattr(det, "attributes", None) or {}
+    module = attrs.get("module") if isinstance(attrs, dict) else None
+    if module in MODEL_STYLES:
+        return str(module)
+    class_name = str(getattr(det, "class_name", "")).lower()
+    return _CLASS_TO_MODULE.get(class_name, "other")
+
+
+def get_model_style(module: str) -> Dict[str, Any]:
+    """Return the color/label style for an AI module."""
+    return MODEL_STYLES.get(module, DEFAULT_MODEL_STYLE)
+
 
 @dataclass
 class EdgeAdminState:
@@ -397,10 +468,20 @@ class EdgeAdminServer:
                             ]
                         except (AttributeError, TypeError, ValueError):
                             bbox_payload = None
+                    det_attrs = getattr(d, "attributes", None) or {}
+                    module_key = resolve_detection_module(d)
+                    model_name = (
+                        det_attrs.get("model_name")
+                        if isinstance(det_attrs, dict)
+                        else None
+                    )
                     self.state.recent_detections.appendleft({
                         "class_name": cls_name,
                         "confidence": conf,
                         "track_id": tid,
+                        "module": module_key,
+                        "model_name": model_name or module_key,
+                        "color": get_model_style(module_key)["hex"],
                         "bbox": bbox_payload,
                         "timestamp": ts_str,
                     })

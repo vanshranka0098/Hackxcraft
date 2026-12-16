@@ -406,6 +406,42 @@
       border: 1px solid var(--border);
     }
 
+    .model-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 2px solid currentColor;
+      display: inline-block;
+      flex-shrink: 0;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
+    .legend-swatch.legend-box {
+      background: transparent !important;
+      border-color: inherit;
+    }
+
     /* Camera Connect Toolbar */
     .cam-toolbar {
       background: var(--bg-inset);
@@ -819,6 +855,13 @@
           <div>Frames Processed: <strong id="frames-count" class="val-info">0</strong></div>
         </div>
 
+        <div class="model-legend" aria-label="Detection box color per AI model">
+          <span class="legend-item"><span class="legend-swatch" style="color:#E63C1E;background:#E63C1E;"></span>Road Defect</span>
+          <span class="legend-item"><span class="legend-swatch" style="color:#3CDC5A;background:#3CDC5A;"></span>Traffic &amp; Safety</span>
+          <span class="legend-item"><span class="legend-swatch" style="color:#3278FF;background:#3278FF;"></span>Infrastructure</span>
+          <span class="legend-item"><span class="legend-swatch" style="color:#AA50E6;background:#AA50E6;"></span>Waterlogging</span>
+        </div>
+
         <div class="cam-toolbar">
           <div class="cam-toolbar-head">
             <span class="cam-toolbar-title">
@@ -993,6 +1036,7 @@
           <table>
             <thead>
               <tr>
+                <th>Model</th>
                 <th>Class</th>
                 <th>Confidence</th>
                 <th>Bounding Box</th>
@@ -1001,7 +1045,7 @@
               </tr>
             </thead>
             <tbody id="detections-tbody">
-              <tr class="empty-row"><td colspan="5">Waiting for video frames from selected source...</td></tr>
+              <tr class="empty-row"><td colspan="6">Waiting for video frames from selected source...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1254,15 +1298,22 @@
         const dets = s.recent_detections || [];
         document.getElementById('det-count-badge').textContent = `${stats.detections_count || dets.length} detected`;
         const detBody = document.getElementById('detections-tbody');
+        const MODULE_META = {
+          road_defect: { label: 'Road Defect', color: '#E63C1E' },
+          traffic_safety: { label: 'Traffic & Safety', color: '#3CDC5A' },
+          infrastructure: { label: 'Infrastructure', color: '#3278FF' },
+          waterlogging: { label: 'Waterlogging', color: '#AA50E6' }
+        };
         if (dets.length > 0) {
           detBody.innerHTML = dets.map(d => {
             const bbox = Array.isArray(d.bbox)
               ? '[' + d.bbox.map(v => Number(v).toFixed(2)).join(', ') + ']'
               : '-';
-            const isPothole = String(d.class_name || '').toLowerCase() === 'pothole';
+            const meta = MODULE_META[d.module] || { label: d.module || 'Other', color: '#9AA4B2' };
             return `
             <tr>
-              <td><strong${isPothole ? ' style="color: var(--danger-ink)"' : ''}>${escapeHtml(d.class_name)}</strong></td>
+              <td><span class="legend-swatch" style="color:${meta.color};background:${meta.color};"></span>${escapeHtml(meta.label)}</td>
+              <td><strong style="color:${meta.color}">${escapeHtml(d.class_name)}</strong></td>
               <td>${(Number(d.confidence || 0) * 100).toFixed(0)}%</td>
               <td><code>${bbox}</code></td>
               <td><code>${escapeHtml(d.track_id || '-')}</code></td>

@@ -30,7 +30,7 @@
 | **Stream Manager & DroidCam** | `edge-ai/inference/` | Video capture, USB/DroidCam/Iriun phone camera, RTSP, reconnect backoff, FPS pacing | `IMPLEMENTED` | `VideoStreamManager`, `FrameRouter`, `DroidCamMJPEGCapture`, `normalize_droidcam_source` |
 | **Inference Engine & YOLO Wrapper** | `edge-ai/inference/` | `BaseDetector` abstraction, `YOLODetector`, `ONNXDetector`, `HeuristicLiveDetector` | `IMPLEMENTED` | `BaseDetector`, `YOLODetector`, `ONNXDetector` (mock-tested), `HeuristicLiveDetector` |
 | **Edge Runner** | `edge-ai/main.py` | Video capture loop, frame router, pipeline orchestration, CLI | `IMPLEMENTED` | `EdgePipeline` + unified CLI (`--video`, `--camera`, `--camera-source`, `--droidcam`, `--parallel`, `--admin`) |
-| **Diagnostic Admin HUD** | `edge-ai/admin/` | Standard library HTTP server on port 8088, live MJPEG optical stream, telemetry & manual sync trigger | `IMPLEMENTED` | `EdgeAdminServer`, `admin_server.py`, `templates/index.html` (zero external dependencies) |
+| **Diagnostic Admin HUD** | `edge-ai/admin/` | Standard library HTTP server on port 8088, live MJPEG optical stream, per-model color-coded detection borders, telemetry & manual sync trigger | `IMPLEMENTED` | `EdgeAdminServer`, `admin_server.py`, `templates/index.html` (zero external dependencies; Road Defect red-orange, Traffic & Safety green, Infrastructure blue, Waterlogging purple) |
 | **Benchmark, Deployment & Field Scripts** | `edge-ai/scripts/` | CPU/CUDA benchmarking, pre-flight deployment check, field validation | `IMPLEMENTED` | `benchmark_edge_ai.py`, `verify_deployment.py`, `field_validate.py` (`217` automated tests collected) |
 
 ---

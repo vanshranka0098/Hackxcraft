@@ -54,7 +54,12 @@ for _sub in (
     if _sub_str not in sys.path:
         sys.path.insert(0, _sub_str)
 
-from admin_server import EdgeAdminServer, EdgeAdminState
+from admin_server import (
+    EdgeAdminServer,
+    EdgeAdminState,
+    get_model_style,
+    resolve_detection_module,
+)
 from builder import DeviceInfo, EventBuilder, LocationInfo
 from common import cv2_compat as cv2
 from common.bbox import BBox
@@ -72,6 +77,17 @@ from outbox import SQLiteOutbox
 from rules import DEFAULT_CLASS_RULES, ClassRuleConfig, EventRuleEngine, RuleEngineConfig
 from sync_worker import HttpSenderFn, OutboxSyncWorker, SyncConfig, SyncWorker
 from tracking.tracker import MultiCameraTracker, TrackerConfig
+
+
+def _tag_detection_source(
+    detection: Detection, module: str, model_name: Optional[str] = None
+) -> Detection:
+    """Attach source module provenance so each AI model keeps its own box color."""
+    attrs = dict(detection.attributes or {})
+    attrs["module"] = module
+    if model_name:
+        attrs["model_name"] = model_name
+    return _dc_replace(detection, attributes=attrs)
 
 
 def _load_hyphenated_module(module_name: str, file_path: Path) -> Any:
@@ -1543,15 +1559,17 @@ class EdgePipeline:
             else:
                 x1, y1, x2, y2 = int(bb.x1), int(bb.y1), int(bb.x2), int(bb.y2)
 
-            # Potholes get a thicker red-orange border so they stand out in the admin HUD
-            if str(det.class_name).lower() == "pothole":
-                frame_color = (30, 60, 230)
-                pill_bg = (140, 25, 15)
-                box_thickness = 3
-            else:
-                frame_color = (60, 220, 90)
-                pill_bg = (22, 95, 40)
-                box_thickness = 2
+            # Each AI model has its own border color so the source is easy to identify.
+            module_key = resolve_detection_module(det)
+            style = get_model_style(module_key)
+            frame_color = style["bgr"]
+            pill_bg = style["pill_bgr"]
+            box_thickness = 3 if module_key in (
+                "road_defect",
+                "traffic_safety",
+                "infrastructure",
+                "waterlogging",
+            ) else 2
             cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_color, box_thickness)
             label = f"{det.class_name} {det.confidence:.2f}"
             if det.track_id:
@@ -1607,7 +1625,14 @@ class EdgePipeline:
         if self._parallel_runner is not None:
             try:
                 combined: CombinedFrameOutput = self._parallel_runner.process_frame(frame)
-                frame_detections = list(combined.all_detections)
+                frame_detections = []
+                for mod_name, result in combined.results_by_model.items():
+                    det_obj = self._detectors.get(mod_name)
+                    model_name = det_obj.model_name if det_obj is not None else None
+                    for det in result.detections:
+                        frame_detections.append(
+                            _tag_detection_source(det, mod_name, model_name)
+                        )
 
                 if self._monitor is not None:
                     for mod_name, result in combined.results_by_model.items():
@@ -1664,7 +1689,10 @@ class EdgePipeline:
                         )
                     else:
                         dets = detector.predict(frame)
-                    frame_detections.extend(dets)
+                    frame_detections.extend(
+                        _tag_detection_source(det, mod_name, detector.model_name)
+                        for det in dets
+                    )
                 except Exception as exc:
                     self.stats.detector_errors += 1
                     if self._monitor is not None:

@@ -34,6 +34,7 @@ This document tracks all completed engineering work, file modifications, test ex
   - Merged `origin/feat/pothole-live-detection` (Ranjan Kumar Sharma / `SharmaJi-01`) into `main` with a merge commit.
   - Wired the single-class pothole model (`best.pt`, class `0: pothole`) into `edge-ai/main.py` via `--pothole-model` and `RoadDefectDetector(class_map={0: "pothole"})` with `imgsz=960`.
   - Updated the Edge AI Admin HUD (`:8088`) to draw a thicker red-orange border around potholes, return detection bbox coordinates in `/api/status`, and show a Bounding Box column in the live detections table.
+  - Added a fixed color per AI model for detection borders and the HUD legend: Road Defect red-orange (`#E63C1E`), Traffic & Safety green (`#3CDC5A`), Infrastructure blue (`#3278FF`), Waterlogging purple (`#AA50E6`). Each detection is tagged with its source module and shown with a Model column in the live table.
   - Untracked `projects/pothole-computer-vision/best.pt` from git while keeping the local file, per repository weight-exclusion rules.
 - **Files Changed**:
   - `edge-ai/main.py`, `edge-ai/admin/admin_server.py`, `edge-ai/admin/templates/index.html`
@@ -41,6 +42,8 @@ This document tracks all completed engineering work, file modifications, test ex
   - `docs/team/AI_MODEL_STATUS.md`, `docs/team/ORCHESTRA_STATUS.md`, `docs/team/DEVELOPMENT_LOG.md`
 - **Tests Actually Executed & Results**:
   - `python -m pytest edge-ai/tests/test_main_pipeline.py edge-ai/tests/test_road_defect_detector.py -q` -> `36 passed`.
+  - `python -m pytest edge-ai/tests/test_main_pipeline.py edge-ai/tests/test_road_defect_detector.py edge-ai/tests/test_tracker.py -q` -> `43 passed`.
+  - Four-model Admin HUD check -> all 4 modules returned distinct colors, the HUD legend and Model column were present, and `/api/snapshot.jpg` showed red-orange, green, blue, and purple borders for the four model detections.
   - CLI config smoke test -> `--pothole-model` enables `road_defect` with `class_map={0: "pothole"}` and `imgsz=960`; specifying both `--road-model` and `--pothole-model` raises `ValueError`.
   - Real pothole model + Admin HUD check (`http://127.0.0.1:18088`) -> `recent_detections` returned `pothole` with bbox `[0.2554, 0.4451, 0.9125, 0.9453]`; `/api/snapshot.jpg` showed the red-orange border around the pothole with label `pothole 0.51`.
 - **Pending Tasks**:
