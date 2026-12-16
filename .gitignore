@@ -120,6 +120,7 @@ logs/
 
 # Model weights, checkpoints, and serialized artifacts
 *.pt
+!annotation-studio/models/zebra_crossing/best.pt
 *.pth
 *.onnx
 *.engine

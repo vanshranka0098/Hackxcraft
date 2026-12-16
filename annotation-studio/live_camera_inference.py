@@ -5,12 +5,12 @@ MARGDARSHAK Zebra Crossing - Live Camera Inference
 Real-time zebra crossing detection using DroidCam feed on Windows.
 
 This script accesses the DroidCam virtual webcam via DirectShow (CAP_DSHOW)
-and runs YOLOv8n inference from the trained exp2 model.
+and runs YOLOv8n inference from the trained Exp4 model.
 
 Requirements:
 - DroidCam Android app running on Windows with phone connected via USB
 - Windows Python environment with ultralytics, torch, opencv installed
-- Model: annotation-studio/runs/train/zebra_crossing_exp2/weights/best.pt
+- Model: annotation-studio/models/zebra_crossing/best.pt
 
 Usage:
     python live_camera_inference.py
@@ -35,8 +35,8 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-# Paths - use absolute paths for Windows
-MODEL_PATH = PROJECT_DIR / "runs" / "train" / "zebra_crossing_exp2" / "weights" / "best.pt"
+# Paths - relative to script directory (independent of working directory)
+MODEL_PATH = PROJECT_DIR / "models" / "zebra_crossing" / "best.pt"
 INFERENCE_DIR = PROJECT_DIR / "inference_results"
 
 # Ensure inference directory exists
