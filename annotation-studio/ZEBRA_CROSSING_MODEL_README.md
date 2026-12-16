@@ -10,15 +10,14 @@ Dataset schema: `combined_dataset/data.yaml`
 ---
 
 ## Final Trained Model Checkpoint (Exp4)
-- **Final Checkpoint:** `runs/detect/runs/train/zebra_crossing_exp4/weights/best.pt` (`6.21 MB`)
+- **Final Checkpoint:** `annotation-studio/models/zebra_crossing/best.pt` (`6.21 MB`, Exp4)
 - **Verified Exp4 Metrics** (`exp4_verified_final_metrics.txt`, `combined_dataset/images/val`):
   - `IoU >= 0.25`: Precision `1.000`, Recall `85.7%`, F1 `0.923`
   - `IoU >= 0.50`: Precision `0.750`, Recall `75.0%`, F1 `0.750`
   - `IoU >= 0.75`: Precision `0.583`, Recall `63.6%`, F1 `0.609`
 
 > **Script Path Compatibility Note:**
-> - `test_exp4_live.py` loads the final **Exp4** checkpoint (`runs/detect/runs/train/zebra_crossing_exp4/weights/best.pt`).
-> - `inference_tool.py`, `live_camera_inference.py`, and `run_live_camera.bat` reference `runs/train/zebra_crossing_exp2/weights/best.pt` (`6.21 MB`), which is also included so all existing scripts run without modification.
+> - `inference_tool.py`, `live_camera_inference.py`, and `test_exp4_live.py` all resolve the model relative to `Path(__file__).resolve().parent / "models" / "zebra_crossing" / "best.pt"` (independent of working directory).
 
 ---
 
@@ -28,7 +27,7 @@ Dataset schema: `combined_dataset/data.yaml`
 ```python
 from ultralytics import YOLO
 
-model = YOLO("annotation-studio/runs/detect/runs/train/zebra_crossing_exp4/weights/best.pt")
+model = YOLO("annotation-studio/models/zebra_crossing/best.pt")
 results = model.predict(source="path/to/image_or_video", conf=0.25, iou=0.45)
 
 for r in results:

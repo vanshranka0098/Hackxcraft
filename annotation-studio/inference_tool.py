@@ -32,7 +32,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_DIR))
 
 # Paths
-MODEL_PATH = PROJECT_DIR / "runs" / "train" / "zebra_crossing_exp2" / "weights" / "best.pt"
+MODEL_PATH = PROJECT_DIR / "models" / "zebra_crossing" / "best.pt"
 INFERENCE_DIR = PROJECT_DIR / "inference_results"
 CLASS_NAMES = ["clear_zebra_crossing", "faded_zebra_crossing"]  # Our trained class names (for reference)
 
