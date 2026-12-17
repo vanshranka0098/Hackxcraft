@@ -2,4 +2,4 @@
 
 Thanks to everyone who contributes to this project.
 
-- jeet vyas (@jeetv3830-beep)
+- [Jeet Vyas](https://github.com/jeetv3830-beep)
