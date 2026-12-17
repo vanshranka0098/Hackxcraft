@@ -16,6 +16,7 @@ import {
   Waves,
   Zap,
 } from 'lucide-react'
+import { API_BASE_URL } from '@/lib/config'
 import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import {
@@ -42,7 +43,6 @@ type Defect = {
 const defects: Defect[] = [
   { id: 'P-1000', type: 'Pothole', priority: 'High', age: 'Recent', location: 'CC, Bhagal, 23', status: 'New', zone: 'Central', roadClass: 'Arterial' },
   { id: 'C-8739', type: 'Crack', priority: 'Low', age: 'From 3 days ago', location: 'AB, Gandhi rd., 1', status: 'In progress', zone: 'West', roadClass: 'Collector' },
-  { id: 'W-3848', type: 'Waterlogging', priority: 'Medium', age: 'From 15 days ago', location: 'Jiav-Budia rd., 98', status: 'Resolved', zone: 'South', roadClass: 'Local' },
   { id: 'S-7689', type: 'Signboards', priority: 'High', age: 'From 1 month ago', location: 'M.G. Road, A-09', status: 'In progress', zone: 'Central', roadClass: 'Arterial' },
   { id: 'Z-2432', type: 'Zebra Crossing', priority: 'Low', age: 'From 3 months ago', location: 'Shiv Road, near', status: 'New', zone: 'East', roadClass: 'Collector' },
   { id: 'D-2158', type: 'Missing/Broken Dividers', priority: 'Medium', age: 'From 1 week ago', location: 'CG Road, Ward 5', status: 'New', zone: 'Central', roadClass: 'Arterial' },
@@ -51,7 +51,7 @@ const defects: Defect[] = [
 const filterOptions = [
   { key: 'dateRange', label: 'Date Range', options: ['Last 3 days', 'Last 7 days', 'Last 30 days'] },
   { key: 'zone', label: 'Zone', options: ['All Zones', 'Central', 'East', 'West', 'South'] },
-  { key: 'type', label: 'Default Type', options: ['All Types', 'Pothole', 'Crack', 'Waterlogging', 'Signboards', 'Zebra Crossing', 'Missing/Broken Dividers'] },
+  { key: 'type', label: 'Default Type', options: ['All Types', 'Pothole', 'Signboards', 'Zebra Crossing', 'Missing/Broken Dividers'] },
   { key: 'severity', label: 'Severity', options: ['All', 'High', 'Medium', 'Low'] },
   { key: 'roadClass', label: 'Road Class', options: ['All', 'Arterial', 'Collector', 'Local'] },
 ] as const
@@ -78,7 +78,7 @@ export function RoadConditionsPage() {
   const router = useRouter()
 
   useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+    const apiBase = API_BASE_URL
     void (async () => {
       try {
         const [rcResp, evResp] = await Promise.all([
@@ -95,22 +95,21 @@ export function RoadConditionsPage() {
           if (Array.isArray(page.items) && page.items.length > 0) {
             const liveMapped: Defect[] = page.items
               .filter((ev: any) =>
-                ev.source?.module === 'road_defect' || ev.source?.module === 'infrastructure'
+                (ev.source?.module === 'road_defect' || ev.source?.module === 'infrastructure') &&
+                ev.event_type !== 'road.waterlogging.detected'
               )
               .map((ev: any, idx: number) => ({
                 id: `E-${1001 + idx}`,
                 type:
                   ev.event_type === 'road.pothole.detected'
                     ? 'Pothole'
-                    : ev.event_type === 'road.waterlogging.detected'
-                      ? 'Waterlogging'
-                      : ev.event_type?.includes('signboard')
-                        ? 'Signboards'
-                        : ev.event_type?.includes('zebra')
-                          ? 'Zebra Crossing'
-                          : ev.event_type?.includes('divider')
-                            ? 'Missing/Broken Dividers'
-                            : 'Crack',
+                    : ev.event_type?.includes('signboard')
+                      ? 'Signboards'
+                      : ev.event_type?.includes('zebra')
+                        ? 'Zebra Crossing'
+                        : ev.event_type?.includes('divider')
+                          ? 'Missing/Broken Dividers'
+                          : 'Crack',
                 priority:
                   ev.severity === 'critical' || ev.severity === 'high'
                     ? 'High'
@@ -155,12 +154,10 @@ export function RoadConditionsPage() {
   const defectSlices: DonutSlice[] = useMemo(() => {
     const total = visibleDefects.length
     const palette = [
-      { key: 'Pothole', label: 'Pothole', color: 'var(--color-accent)' },
-      { key: 'Crack', label: 'Crack', color: 'var(--color-accent-2)' },
-      { key: 'Waterlogging', label: 'Waterlogging', color: 'var(--color-error)' },
-      { key: 'Signboards', label: 'Sign Missing', color: 'var(--color-ink-2)' },
-      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: 'var(--color-success)' },
-      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: 'var(--color-muted)' },
+      { key: 'Pothole', label: 'Pothole', color: '#EF4444' },
+      { key: 'Signboards', label: 'Sign Missing', color: '#F59E0B' },
+      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: '#10B981' },
+      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: '#6366F1' },
     ]
     return palette.map((item) => {
       const count = visibleDefects.filter((d) => d.type === item.key).length
@@ -172,8 +169,6 @@ export function RoadConditionsPage() {
   const dynamicSummaryRows = useMemo(() => {
     const counts = {
       Pothole: 0,
-      Crack: 0,
-      Waterlogging: 0,
       Signboards: 0,
       'Zebra Crossing': 0,
       'Missing/Broken Dividers': 0,
@@ -185,8 +180,6 @@ export function RoadConditionsPage() {
     }
     return [
       { label: 'Potholes', count: counts.Pothole, icon: TrafficCone },
-      { label: 'Cracks', count: counts.Crack, icon: Zap },
-      { label: 'Waterlogging', count: counts.Waterlogging, icon: Droplets },
       { label: 'Missing Signboards', count: counts.Signboards, icon: Signpost },
       { label: 'Zebra Crossing', count: counts['Zebra Crossing'], icon: Waves },
       { label: 'Missing/Broken Dividers', count: counts['Missing/Broken Dividers'], icon: CircleAlert },

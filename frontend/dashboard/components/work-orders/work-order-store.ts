@@ -29,8 +29,7 @@ export type WorkOrderDraft = {
   related_event_id?: string
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+import { API_BASE_URL } from '@/lib/config'
 
 const emptyWorkOrders: WorkOrder[] = []
 let createdWorkOrders: WorkOrder[] = emptyWorkOrders

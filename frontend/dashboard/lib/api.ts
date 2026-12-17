@@ -1,14 +1,7 @@
+import { API_BASE_URL, IS_MOCK_MODE } from '@/lib/config'
 import type { DeviceSummary, EventEnvelope } from '@/lib/event-types'
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
-
-/**
- * Live Backend API mode is enabled by default so Edge AI events flow
- * directly into the GIS Dashboard. Set NEXT_PUBLIC_USE_MOCK_DATA=true
- * to force offline mock fixtures.
- */
-export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true'
+export { API_BASE_URL, IS_MOCK_MODE }
 
 const MOCK_EVENTS: EventEnvelope[] = [
   {
@@ -33,30 +26,6 @@ const MOCK_EVENTS: EventEnvelope[] = [
     severity: 'high',
     confidence: 0.94,
     attributes: { road_name: 'CG Road (Ward 5)' },
-    evidence: { available: false, image_ref: null, clip_ref: null, sha256: null },
-  },
-  {
-    schema_version: '1.0.0',
-    event_id: 'evt-ahm-002',
-    event_type: 'road.waterlogging.detected',
-    event_time: '2026-11-25T09:18:00.000Z',
-    device: { device_id: 'BUS-101-EDGE-01', bus_id: 'BUS_101' },
-    source: {
-      camera_id: 'CAM-FRONT',
-      module: 'road_defect',
-      model_name: 'road-defect-yolo',
-      model_version: '0.1.0',
-    },
-    location: {
-      latitude: 23.0271,
-      longitude: 72.5889,
-      accuracy_m: 6.0,
-      speed_kmh: 18.0,
-      heading_deg: 110,
-    },
-    severity: 'critical',
-    confidence: 0.91,
-    attributes: { road_name: 'Ashram Road' },
     evidence: { available: false, image_ref: null, clip_ref: null, sha256: null },
   },
   {
@@ -452,8 +421,6 @@ export async function fetchDashboardAnalytics({
         const byType = roadJson.by_event_type ?? {}
         const defects: DefectBarItem[] = [
           { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: 'var(--color-error)' },
-          { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: 'var(--color-accent-2)' },
-          { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: 'var(--color-accent)' },
           {
             label: 'Missing Signboards',
             value:
@@ -494,8 +461,6 @@ export async function fetchDashboardAnalytics({
 
   const defects: DefectBarItem[] = [
     { label: 'Potholes', value: scale(432), color: 'var(--color-error)' },
-    { label: 'Cracks', value: scale(261), color: 'var(--color-accent-2)' },
-    { label: 'Waterlogging', value: scale(189), color: 'var(--color-accent)' },
     { label: 'Missing Signboards', value: scale(145), color: 'var(--color-ink-2)' },
     { label: 'Others', value: scale(128), color: 'var(--color-success)' },
   ]

@@ -39,7 +39,7 @@ const SEVERITY_CLASS: Record<Severity, string> = {
 }
 
 interface IssuePointerStyle {
-  key: 'defect' | 'water' | 'infra' | 'traffic' | 'incident' | 'alpr'
+  key: 'defect' | 'infra' | 'traffic' | 'incident' | 'alpr'
   iconSvg: string
   toneClass: string
   label: string
@@ -48,8 +48,6 @@ interface IssuePointerStyle {
 const POINTER_SVGS = {
   defect:
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
-  water:
-    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
   infra:
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M18.5 6H6l-2 3 2 3h12.5a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/><path d="M12 12v9"/></svg>',
   traffic:
@@ -63,9 +61,6 @@ const POINTER_SVGS = {
 } as const
 
 function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
-  if (eventType === 'road.waterlogging.detected') {
-    return { key: 'water', iconSvg: POINTER_SVGS.water, toneClass: 'map-pin-water', label: 'Waterlogging' }
-  }
   if (eventType.startsWith('road.')) {
     return { key: 'defect', iconSvg: POINTER_SVGS.defect, toneClass: 'map-pin-defect', label: 'Road Defect' }
   }
@@ -85,11 +80,10 @@ function getIssuePointerStyle(eventType: EventType): IssuePointerStyle {
 }
 
 const LEGEND_ITEMS: Record<
-  'defect' | 'water' | 'infra' | 'traffic' | 'incident' | 'bus',
+  'defect' | 'infra' | 'traffic' | 'incident' | 'bus',
   { iconSvg: string; toneClass: string; label: string }
 > = {
   defect: { iconSvg: POINTER_SVGS.defect, toneClass: 'map-pin-defect', label: 'Road Defect' },
-  water: { iconSvg: POINTER_SVGS.water, toneClass: 'map-pin-water', label: 'Waterlogging' },
   infra: { iconSvg: POINTER_SVGS.infra, toneClass: 'map-pin-infra', label: 'Infrastructure' },
   traffic: { iconSvg: POINTER_SVGS.traffic, toneClass: 'map-pin-traffic', label: 'Traffic' },
   incident: { iconSvg: POINTER_SVGS.incident, toneClass: 'map-pin-incident', label: 'Safety / Incident' },
@@ -97,19 +91,24 @@ const LEGEND_ITEMS: Record<
 }
 
 const VARIANT_LEGEND_KEYS: Record<MapVariant, Array<keyof typeof LEGEND_ITEMS>> = {
-  operations: ['defect', 'water', 'infra', 'traffic', 'incident', 'bus'],
-  'road-conditions': ['defect', 'water', 'infra'],
-  'traffic-congestion': ['traffic', 'incident', 'bus'],
+  operations: ['defect', 'infra', 'incident', 'bus'],
+  'road-conditions': ['defect', 'infra'],
+  'traffic-congestion': ['incident', 'bus'],
 }
 
 const VARIANT_MODULES: Record<MapVariant, ModuleName[]> = {
-  operations: ['road_defect', 'traffic_safety', 'infrastructure', 'alpr'],
+  operations: ['road_defect', 'infrastructure', 'alpr'],
   'road-conditions': ['road_defect', 'infrastructure'],
-  'traffic-congestion': ['traffic_safety'],
+  'traffic-congestion': [],
 }
 
 function clusterEventsByZoom(events: EventEnvelope[], zoom: number) {
-  const geoEvents = events.filter((ev) => ev.location !== null)
+  const geoEvents = events.filter(
+    (ev) =>
+      ev.location !== null &&
+      String(ev.event_type) !== 'road.waterlogging.detected' &&
+      !ev.event_type.startsWith('traffic.')
+  )
   if (zoom >= 15) {
     return geoEvents.map((ev) => ({
       lat: ev.location!.latitude,

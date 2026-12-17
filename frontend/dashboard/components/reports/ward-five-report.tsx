@@ -1,7 +1,6 @@
 import {
   CircleDot,
   Cog,
-  Droplets,
   Footprints,
   Gauge,
   SeparatorHorizontal,
@@ -16,7 +15,6 @@ const mapReference = '/media/ward-five-transit-map.png'
 const defects = [
   { icon: CircleDot, name: 'Potholes', count: '184 active', active: '72', repaired: '112', locations: 'C.G. Road Corridor, key intersections' },
   { icon: Zap, name: 'Cracks', count: '14.8 km total length', active: '6.3 km', repaired: '8.5 km', locations: 'Stadium Rd, Navrangpura, main avenues' },
-  { icon: Droplets, name: 'Waterlogging', count: '12 chronic zones', active: '5', repaired: '7', locations: 'Vadaj Area, key junctions' },
   { icon: Signpost, name: 'Missing Signboards', count: '31 units', active: '9', repaired: '22', locations: 'Near schools, major crossroads, junctions' },
   { icon: Footprints, name: 'Zebra Crossing', count: '24 faded/missing', active: '8', repaired: '16', locations: 'Main transit routes, priority areas' },
   { icon: SeparatorHorizontal, name: 'Missing/Broken Dividers', count: '18 compromised spans', active: '7', repaired: '11', locations: 'C.G. Road, Stadium Rd medians' },
@@ -47,7 +45,7 @@ export function WardFiveReport({ onClose }: { onClose: () => void }) {
             <div className="ward-defect-table-scroll"><table className="ward-defect-table"><caption className="sr-only">Ward 5 road defects and repair status</caption><thead><tr><th scope="col">Defect Type</th><th scope="col">Total Count / Spread</th><th scope="col">Still Active</th><th scope="col">Repaired</th><th scope="col">Primary Ward Locations</th></tr></thead><tbody>{defects.map(({ icon: Icon, name, count, active, repaired, locations }) => <tr key={name}><th scope="row"><span><Icon aria-hidden="true" />{name}</span></th><td>{count}</td><td>{active}</td><td>{repaired}</td><td>{locations}</td></tr>)}</tbody></table></div>
           </section>
           <div className="ward-report-score"><Gauge aria-hidden="true" /><strong>Overall road score</strong><b>46 <span>/ 100</span></b><small>Aggregate score for total Ward 5 assets</small></div>
-          <ul className="ward-report-highlights"><li>Severely compromised transit routes impacting vehicle speeds</li><li>Structural degradation accelerated by monsoon waterlogging</li><li>Critical pedestrian hazards from faded zebra crossings &amp; broken dividers</li></ul>
+          <ul className="ward-report-highlights"><li>Severely compromised transit routes impacting vehicle speeds</li><li>Critical pedestrian hazards from faded zebra crossings &amp; broken dividers</li></ul>
         </div>
         <div className="ward-report-right-column">
           <section aria-labelledby="ward-map-title">

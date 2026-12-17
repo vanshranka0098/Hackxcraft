@@ -14,6 +14,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { API_BASE_URL } from '@/lib/config'
 import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { WardFiveReport } from '@/components/reports/ward-five-report'
@@ -60,7 +61,7 @@ export function ReportsPage() {
   const [viewingReport, setViewingReport] = useState<ReportRow | null>(null)
   const [notice, setNotice] = useState('')
 
-  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+  const apiBase = API_BASE_URL
 
   useEffect(() => {
     void (async () => {

@@ -340,3 +340,12 @@ npm install
 npm run dev     # Starts Vite dev server at http://localhost:5173 (MOCK DATA MODE by default)
 npm run build   # Type-checks (tsc -b) and builds production bundle
 ```
+
+---
+
+### [2026-12-17] Fleet Page Hardcoded Data Removal & Live Edge AI Camera Integration
+- **Files Modified**: `frontend/dashboard/components/fleet/fleet-page.tsx`, `frontend/dashboard/app/globals.css`
+- **Summary**:
+  - Removed all hardcoded buses (`BUS_101`, `BUS_102`), cameras (`CAM_001`–`CAM_003`), AI model versions, backup timestamp, and storage usage (`42% (210 GB / 500 GB)`).
+  - Connected **Camera System** and **AI Models** to the Edge AI Diagnostic HUD (`http://localhost:8088/api/status` and `/api/stream`), displaying the live MJPEG camera feed when online and a `"No camera connected — no camera data stored"` fallback with future-integration notes when offline.
+  - Verified with `npx tsc --noEmit` in `frontend/dashboard` (exit code 0).

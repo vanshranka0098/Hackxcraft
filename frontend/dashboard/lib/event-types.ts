@@ -12,7 +12,6 @@ export type EventType =
   | 'road.surface_damage.detected'
   | 'road.zebra_crossing.faded'
   | 'road.zebra_crossing.possible_missing'
-  | 'road.waterlogging.detected'
   | 'infrastructure.signboard.damaged'
   | 'infrastructure.signboard.possible_missing'
   | 'infrastructure.divider.damaged'

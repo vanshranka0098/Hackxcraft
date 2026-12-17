@@ -20,7 +20,6 @@ import {
 const workOrders: WorkOrder[] = [
   { id: 'WO-1000', issue: 'Potholes', location: 'AB, Gandhird., 1', issueDate: 'Sep 10, 2026', dueDate: 'Oct 10, 2026', status: 'Delayed' },
   { id: 'WO-1010', issue: 'Cracks', location: 'CC, Bhagal, 23', issueDate: 'Mar 29, 2025', dueDate: 'Apr 29, 2025', status: 'Pending' },
-  { id: 'WO-1020', issue: 'Waterlogging', location: 'Shiv Road, near', issueDate: 'Apr 15, 2023', dueDate: 'May 15, 2023', status: 'Delayed' },
   { id: 'WO-1030', issue: 'Missing Signboards', location: 'Jiav-Budia rd., 98', issueDate: 'Dec 8, 2020', dueDate: 'Feb 8, 2021', status: 'Completed' },
   { id: 'WO-1040', issue: 'Zebra Crossing', location: 'CC, Bhagal, 23', issueDate: 'Jan 1, 2024', dueDate: 'Mar 1, 2024', status: 'Pending' },
   { id: 'WO-1050', issue: 'Missing Dividers', location: 'M.G. Road, A-09', issueDate: 'Nov 30, 2018', dueDate: 'Dec 30, 2018', status: 'Completed' },

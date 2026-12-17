@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import {
   Bell,
   Bus,
+  CameraOff,
   ChartNoAxesColumn,
   Cpu,
   HardDrive,
@@ -13,6 +14,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import { API_BASE_URL } from '@/lib/config'
 import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { Button } from '@/components/ui/button'
@@ -28,20 +30,9 @@ type BusRecord = {
   lastSeen: string
 }
 
-const initialBuses: BusRecord[] = [
-  { id: 'BUS_101', route: 'Route 1, City Center', licensePlate: 'GJ05 LC 3525', isOnline: true, lastSeen: '10 Sep 2026, 16:22' },
-  { id: 'BUS_102', route: 'Route 2, Airport', licensePlate: 'GJ05 LM 1728', isOnline: false, lastSeen: '19 Jan 2025, 08:55' },
-]
-
-const cameras = [
-  { id: 'CAM_001', busId: 'BUS_101', location: 'Front', isOnline: true },
-  { id: 'CAM_002', busId: 'BUS_102', location: 'Rear', isOnline: false },
-  { id: 'CAM_003', busId: 'BUS_103', location: 'Left', isOnline: true },
-]
-
 const models = [
   { name: 'Road Surface Detection', version: '1.134.21' },
-  { name: 'ALPR (License Plate)', version: '1.11.873' },
+  { name: 'Infrastructure Detection', version: '1.11.873' },
   { name: 'Incident Detection', version: '1.423.22' },
 ]
 
@@ -55,7 +46,6 @@ const fleetSections = [
 
 const initialAlertSettings = [
   { id: 'critical', label: 'Critical incidents (hit and run, rash driving)', enabled: true },
-  { id: 'congestion', label: 'High Congestion Hotspots', enabled: true },
   { id: 'defects', label: 'Severe road defects (high severity)', enabled: true },
   { id: 'health', label: 'System health alerts (cameras / bus official)', enabled: true },
   { id: 'summary', label: 'Daily Summary Report (email)', enabled: true },
@@ -66,16 +56,17 @@ export function FleetPage() {
   const prefersReducedMotion = useReducedMotion()
   useScrollSequence(mainRef)
 
-  const [buses, setBuses] = useState(initialBuses)
+  const [buses, setBuses] = useState<BusRecord[]>([])
   const [activeSection, setActiveSection] = useState('bus-management')
   const [alertSettings, setAlertSettings] = useState(initialAlertSettings)
   const [retention, setRetention] = useState('6 months')
+  const [lastBackup, setLastBackup] = useState<string | null>(null)
   const [backupNotice, setBackupNotice] = useState('')
   const [editingBus, setEditingBus] = useState<BusRecord | null>(null)
   const [draftLicensePlate, setDraftLicensePlate] = useState('')
   const [deleteBusId, setDeleteBusId] = useState<string | null>(null)
 
-  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+  const apiBase = API_BASE_URL
 
   useEffect(() => {
     void (async () => {
@@ -83,20 +74,20 @@ export function FleetPage() {
         const resp = await fetch(`${apiBase}/devices`)
         if (resp.ok) {
           const devices = await resp.json()
-          if (Array.isArray(devices) && devices.length > 0) {
+          if (Array.isArray(devices)) {
             setBuses(
               devices.map((d: any) => ({
                 id: d.bus_id ?? d.device_id,
-                route: d.route ?? 'Route 1, City Center',
-                licensePlate: d.license_plate ?? 'GJ05 LC 3525',
+                route: d.route ?? 'Unassigned',
+                licensePlate: d.license_plate ?? 'N/A',
                 isOnline: d.status === 'active',
-                lastSeen: new Date(d.last_seen).toLocaleString(),
+                lastSeen: d.last_seen ? new Date(d.last_seen).toLocaleString() : 'N/A',
               }))
             )
           }
         }
       } catch {
-        // Fallback to initialBuses when backend is offline
+        // Backend offline: keep empty state without hardcoded fallback buses
       }
     })()
   }, [apiBase])
@@ -181,14 +172,35 @@ export function FleetPage() {
                   ))}
                 </tbody>
               </table>
-              {buses.length === 0 && <p className="fleet-empty-state">No buses are currently listed.</p>}
+              {buses.length === 0 && (
+                <div className="fleet-empty-box">
+                  <p className="fleet-empty-state">No buses are currently registered.</p>
+                  <p className="fleet-future-note">
+                    Future integration: Bus units automatically register here via the Edge AI heartbeat service and backend <code>/api/v1/devices</code> registry.
+                  </p>
+                </div>
+              )}
             </div>
           </section>
 
           <div className="fleet-info-grid" data-scroll-stage>
-            <section id="camera-system" className={`fleet-panel fleet-data-panel ${activeSection === 'camera-system' ? 'is-selected' : ''}`} aria-label="Camera system">
-              <div className="fleet-table-scroll"><table className="fleet-table fleet-camera-table"><caption className="sr-only">Camera status by bus and location</caption><thead><tr><th scope="col">Camera_ID</th><th scope="col">Bus_ID</th><th scope="col">Location</th><th scope="col">Status</th></tr></thead><tbody>{cameras.map((camera) => <tr key={camera.id}><td>{camera.id}</td><td>{camera.busId}</td><td>{camera.location}</td><td><span className={`fleet-live-status ${camera.isOnline ? 'is-online' : 'is-offline'}`} role="status"><i aria-hidden="true" />{camera.isOnline ? 'Online' : 'Offline'}</span></td></tr>)}</tbody></table></div>
+            <section id="camera-system" className={`fleet-panel fleet-data-panel fleet-camera-panel ${activeSection === 'camera-system' ? 'is-selected' : ''}`} aria-label="Camera system">
+              <div className="fleet-panel-header">
+                <div>
+                  <h2>Camera System</h2>
+                  <p>Edge AI camera integration</p>
+                </div>
+              </div>
+
+              <div className="fleet-camera-fallback" role="status">
+                <CameraOff aria-hidden="true" />
+                <strong>No camera connected — no camera data stored</strong>
+                <p className="fleet-future-note">
+                  When a camera is added, it will connect automatically to stream live detections and telemetry here.
+                </p>
+              </div>
             </section>
+
             <section id="ai-models" className={`fleet-panel fleet-data-panel ${activeSection === 'ai-models' ? 'is-selected' : ''}`} aria-label="AI models">
               <div className="fleet-table-scroll"><table className="fleet-table fleet-model-table"><caption className="sr-only">Installed AI model versions</caption><thead><tr><th scope="col">Model Name</th><th scope="col">Version</th></tr></thead><tbody>{models.map((model) => <tr key={model.name}><td>{model.name}</td><td>{model.version}</td></tr>)}</tbody></table></div>
             </section>
@@ -218,8 +230,8 @@ export function FleetPage() {
             </section>
             <section id="data-management" className={`fleet-panel fleet-management-panel ${activeSection === 'data-management' ? 'is-selected' : ''}`} aria-label="Data management">
               <div className="fleet-management-row fleet-backup-row">
-                <div><h2>Database Backup</h2><p>Last backup: 10 Sep 2026, 2:30 pm</p></div>
-                <Button variant="outline" type="button" onClick={() => setBackupNotice('Database backup snapshot saved.')}>Backup now</Button>
+                <div><h2>Database Backup</h2><p>{lastBackup ? `Last backup: ${lastBackup}` : 'No backup recorded in this session'}</p></div>
+                <Button variant="outline" type="button" onClick={() => { setLastBackup(new Date().toLocaleString()); setBackupNotice('Database backup snapshot saved.') }}>Backup now</Button>
               </div>
               {backupNotice && <p className="fleet-backup-notice" role="status">{backupNotice}</p>}
               <div className="fleet-management-row fleet-retention-row">
@@ -235,8 +247,8 @@ export function FleetPage() {
               <div className="fleet-storage">
                 <div><HardDrive aria-hidden="true" /><h2>Storage Usage</h2></div>
                 <div className="fleet-storage-progress">
-                  <progress value={42} max={100} aria-label="Storage usage: 42 percent" />
-                  <span>42% (210 GB / 500 GB)</span>
+                  <progress value={0} max={100} aria-label="Storage usage: no camera data stored" />
+                  <span>No camera data stored on dashboard</span>
                 </div>
               </div>
             </section>

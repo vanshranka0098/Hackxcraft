@@ -225,7 +225,11 @@ cd edge-ai && python -m unittest discover -s tests -v
 ## Documentation
 
 - [Project Scope & Requirements](docs/PROJECT_OVERVIEW.md)
+- [Project Architecture (Deployment View)](docs/PROJECT_ARCHITECTURE.md)
 - [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Step-by-Step Deployment Plan](docs/DEPLOYMENT_PLAN.md)
+- [Environment Variables Reference](docs/ENVIRONMENT_VARIABLES.md)
+- [AI Model Deployment & Safety](docs/MODEL_DEPLOYMENT.md)
 - [API & JSON Event Contract (v1.0.0)](docs/API_CONTRACT.md)
 - [Edge AI Pipeline & Benchmarks](edge-ai/README.md)
 - [Team Status & Handoffs](docs/team/)

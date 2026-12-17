@@ -123,6 +123,9 @@ logs/
 # Model weights, checkpoints, and serialized artifacts
 *.pt
 !annotation-studio/models/zebra_crossing/best.pt
+!projects/pothole-computer-vision/best.pt
+!edge-ai/models/pretrained/footpath-yolo11s-seg-v1.0.pt
+!models/signboard_yolov8n_v2.pt
 *.pth
 *.onnx
 *.engine

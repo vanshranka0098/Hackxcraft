@@ -26,6 +26,13 @@ def _parse_cors_origins(raw: str) -> List[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+def _normalize_database_url(raw: str) -> str:
+    """Normalize Render/Railway postgres:// URLs for SQLAlchemy 2.0 compatibility."""
+    if raw.startswith("postgres://"):
+        return "postgresql://" + raw[len("postgres://") :]
+    return raw
+
+
 @dataclass(frozen=True)
 class Settings:
     """Centralized application settings loaded from environment variables."""
@@ -41,13 +48,17 @@ class Settings:
         default_factory=lambda: os.getenv("ENVIRONMENT", "development")
     )
     database_url: str = field(
-        default_factory=lambda: os.getenv(
-            "DATABASE_URL",
-            f"sqlite:///{(Path(__file__).resolve().parents[2] / 'margdarshak_backend.db').as_posix()}",
+        default_factory=lambda: _normalize_database_url(
+            os.getenv(
+                "DATABASE_URL",
+                f"sqlite:///{(Path(__file__).resolve().parents[2] / 'margdarshak_backend.db').as_posix()}",
+            )
         )
     )
     cors_origins: List[str] = field(
-        default_factory=lambda: _parse_cors_origins(os.getenv("CORS_ORIGINS", ""))
+        default_factory=lambda: _parse_cors_origins(
+            os.getenv("CORS_ORIGINS") or os.getenv("ALLOWED_ORIGINS", "")
+        )
     )
     device_api_key: str = field(
         default_factory=lambda: os.getenv("DEVICE_API_KEY", "")

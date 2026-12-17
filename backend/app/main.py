@@ -13,11 +13,14 @@ FastAPI application wiring:
 
 from __future__ import annotations
 
+import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.devices import router as devices_router
@@ -64,10 +67,29 @@ def get_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @application.get("/", tags=["System"])
+    def root() -> Dict[str, Any]:
+        return {
+            "service": settings.app_name,
+            "version": settings.app_version,
+            "health": "/health",
+            "docs": "/docs",
+        }
+
     @application.get("/health", tags=["System"])
     def health_check() -> Dict[str, Any]:
+        db_status = "connected"
+        try:
+            session_factory = get_session_factory(settings.database_url)
+            with session_factory() as db:
+                db.execute(text("SELECT 1"))
+        except Exception as exc:
+            logging.getLogger("margdarshak.backend").warning("Health check DB error: %s", exc)
+            db_status = "unavailable"
+
         return {
-            "status": "healthy",
+            "status": "healthy" if db_status == "connected" else "degraded",
+            "database": db_status,
             "service": settings.app_name,
             "version": settings.app_version,
             "contract_version": CONTRACT_VERSION,
@@ -88,4 +110,6 @@ app = get_app()
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", os.getenv("APP_PORT", "8000")))
+    reload_enabled = os.getenv("APP_DEBUG", "false").lower() == "true"
+    uvicorn.run("app.main:app", host="0.0.0.0", port=port, reload=reload_enabled)
