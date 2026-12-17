@@ -80,7 +80,7 @@ DEFAULT_CLASS_RULES: Dict[str, ClassRuleConfig] = {
     "pothole": ClassRuleConfig(
         event_type="road.pothole.detected",
         module="road_defect",
-        min_confidence=0.70,
+        min_confidence=0.45,
         cooldown_seconds=10.0,
         severity="medium",
         model_name="rdd2022-yolov8s",
@@ -120,7 +120,7 @@ DEFAULT_CLASS_RULES: Dict[str, ClassRuleConfig] = {
     "faded_zebra_crossing": ClassRuleConfig(
         event_type="road.zebra_crossing.faded",
         module="road_defect",
-        min_confidence=0.45,
+        min_confidence=0.40,
         cooldown_seconds=15.0,
         severity="low",
         model_name="zebra-crossing-yolo",
@@ -152,7 +152,7 @@ DEFAULT_CLASS_RULES: Dict[str, ClassRuleConfig] = {
     "damaged_signboard": ClassRuleConfig(
         event_type="infrastructure.signboard.damaged",
         module="infrastructure",
-        min_confidence=0.70,
+        min_confidence=0.30,
         cooldown_seconds=15.0,
         severity="medium",
         model_name="infrastructure-yolo",

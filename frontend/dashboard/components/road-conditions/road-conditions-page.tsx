@@ -51,7 +51,7 @@ const defects: Defect[] = [
 const filterOptions = [
   { key: 'dateRange', label: 'Date Range', options: ['Last 3 days', 'Last 7 days', 'Last 30 days'] },
   { key: 'zone', label: 'Zone', options: ['All Zones', 'Central', 'East', 'West', 'South'] },
-  { key: 'type', label: 'Default Type', options: ['All Types', 'Pothole', 'Crack', 'Waterlogging', 'Signboards', 'Zebra Crossing', 'Missing/Broken Dividers'] },
+  { key: 'type', label: 'Default Type', options: ['All Types', 'Pothole', 'Signboards', 'Zebra Crossing', 'Missing/Broken Dividers'] },
   { key: 'severity', label: 'Severity', options: ['All', 'High', 'Medium', 'Low'] },
   { key: 'roadClass', label: 'Road Class', options: ['All', 'Arterial', 'Collector', 'Local'] },
 ] as const
@@ -155,12 +155,10 @@ export function RoadConditionsPage() {
   const defectSlices: DonutSlice[] = useMemo(() => {
     const total = visibleDefects.length
     const palette = [
-      { key: 'Pothole', label: 'Pothole', color: 'var(--color-accent)' },
-      { key: 'Crack', label: 'Crack', color: 'var(--color-accent-2)' },
-      { key: 'Waterlogging', label: 'Waterlogging', color: 'var(--color-error)' },
-      { key: 'Signboards', label: 'Sign Missing', color: 'var(--color-ink-2)' },
-      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: 'var(--color-success)' },
-      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: 'var(--color-muted)' },
+      { key: 'Pothole', label: 'Pothole', color: '#EF4444' },
+      { key: 'Signboards', label: 'Sign Missing', color: '#F59E0B' },
+      { key: 'Zebra Crossing', label: 'Zebra Crossing', color: '#10B981' },
+      { key: 'Missing/Broken Dividers', label: 'Missing/Broken Dividers', color: '#6366F1' },
     ]
     return palette.map((item) => {
       const count = visibleDefects.filter((d) => d.type === item.key).length
@@ -172,8 +170,6 @@ export function RoadConditionsPage() {
   const dynamicSummaryRows = useMemo(() => {
     const counts = {
       Pothole: 0,
-      Crack: 0,
-      Waterlogging: 0,
       Signboards: 0,
       'Zebra Crossing': 0,
       'Missing/Broken Dividers': 0,
@@ -185,8 +181,6 @@ export function RoadConditionsPage() {
     }
     return [
       { label: 'Potholes', count: counts.Pothole, icon: TrafficCone },
-      { label: 'Cracks', count: counts.Crack, icon: Zap },
-      { label: 'Waterlogging', count: counts.Waterlogging, icon: Droplets },
       { label: 'Missing Signboards', count: counts.Signboards, icon: Signpost },
       { label: 'Zebra Crossing', count: counts['Zebra Crossing'], icon: Waves },
       { label: 'Missing/Broken Dividers', count: counts['Missing/Broken Dividers'], icon: CircleAlert },

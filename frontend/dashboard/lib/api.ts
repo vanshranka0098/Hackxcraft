@@ -452,8 +452,6 @@ export async function fetchDashboardAnalytics({
         const byType = roadJson.by_event_type ?? {}
         const defects: DefectBarItem[] = [
           { label: 'Potholes', value: byType['road.pothole.detected'] ?? 0, color: 'var(--color-error)' },
-          { label: 'Cracks', value: byType['road.surface_damage.detected'] ?? 0, color: 'var(--color-accent-2)' },
-          { label: 'Waterlogging', value: byType['road.waterlogging.detected'] ?? 0, color: 'var(--color-accent)' },
           {
             label: 'Missing Signboards',
             value:
@@ -494,8 +492,6 @@ export async function fetchDashboardAnalytics({
 
   const defects: DefectBarItem[] = [
     { label: 'Potholes', value: scale(432), color: 'var(--color-error)' },
-    { label: 'Cracks', value: scale(261), color: 'var(--color-accent-2)' },
-    { label: 'Waterlogging', value: scale(189), color: 'var(--color-accent)' },
     { label: 'Missing Signboards', value: scale(145), color: 'var(--color-ink-2)' },
     { label: 'Others', value: scale(128), color: 'var(--color-success)' },
   ]

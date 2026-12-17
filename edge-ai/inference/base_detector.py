@@ -12,7 +12,7 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, List, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
@@ -51,6 +51,7 @@ class DetectorConfig:
     iou_threshold: float = 0.45
     imgsz: int = 640
     allowed_classes: Optional[Sequence[str]] = None
+    class_conf_thresholds: Optional[Dict[str, float]] = None
     device: str = "cpu"
 
     def __post_init__(self) -> None:
@@ -66,6 +67,15 @@ class DetectorConfig:
             raise ValueError(f"imgsz must be > 0, got {self.imgsz}")
         if self.allowed_classes is not None:
             object.__setattr__(self, "allowed_classes", tuple(self.allowed_classes))
+        if self.class_conf_thresholds is not None:
+            validated: Dict[str, float] = {}
+            for cname, cthresh in self.class_conf_thresholds.items():
+                if not (0.0 <= float(cthresh) <= 1.0):
+                    raise ValueError(
+                        f"class_conf_thresholds['{cname}'] must be in [0.0, 1.0], got {cthresh}"
+                    )
+                validated[str(cname)] = float(cthresh)
+            object.__setattr__(self, "class_conf_thresholds", validated)
 
 
 def validate_frame_array(frame: Any) -> np.ndarray:
@@ -191,7 +201,14 @@ class BaseDetector(ABC):
         )
         filtered: List[Detection] = []
         for det in raw_detections:
-            if det.confidence < self.config.conf_threshold:
+            min_conf = (
+                self.config.class_conf_thresholds.get(
+                    det.class_name, self.config.conf_threshold
+                )
+                if self.config.class_conf_thresholds
+                else self.config.conf_threshold
+            )
+            if det.confidence < min_conf:
                 continue
             if allowed is not None and det.class_name not in allowed:
                 continue

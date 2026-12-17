@@ -1314,7 +1314,7 @@
             <tr>
               <td><span class="legend-swatch" style="color:${meta.color};background:${meta.color};"></span>${escapeHtml(meta.label)}</td>
               <td><strong style="color:${meta.color}">${escapeHtml(d.class_name)}</strong></td>
-              <td>${(Number(d.confidence || 0) * 100).toFixed(0)}%</td>
+              <td><strong>${(Number(d.confidence || 0) * 100).toFixed(1)}%</strong> <span style="color:var(--text-muted)">(${Number(d.confidence || 0).toFixed(2)})</span></td>
               <td><code>${bbox}</code></td>
               <td><code>${escapeHtml(d.track_id || '-')}</code></td>
               <td>${escapeHtml((d.timestamp || '').slice(11, 19) || '--:--:--')}</td>

@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   Bus,
-  CarFront,
   FileChartColumn,
   FileClock,
   LayoutDashboard,
@@ -14,7 +13,6 @@ import {
 const navigation = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/' },
   { label: 'Road Conditions', icon: Road, href: '/road-conditions' },
-  { label: 'Traffic & Congestion', icon: CarFront, href: '/traffic-congestion' },
   { label: 'Reports', icon: FileChartColumn, href: '/reports' },
   { label: 'Work Order', icon: FileClock, href: '/work-order' },
   { label: 'Fleet', icon: Bus, href: '/fleet' },

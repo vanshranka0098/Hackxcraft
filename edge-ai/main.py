@@ -160,6 +160,122 @@ ZEBRA_CROSSING_CLASS_MAP: Dict[int, str] = {
     1: "faded_zebra_crossing",
 }
 
+
+class ZebraCrossingDetector(YOLODetector):
+    """
+    YOLOv8 zebra-crossing detector that disambiguates faded vs clear crosswalks
+    without increasing ordinary-road false positives.
+
+    - Standalone `faded_zebra_crossing` boxes require `standalone_faded_conf` (0.62)
+      to suppress false positives on plain asphalt.
+    - A detected `clear_zebra_crossing` box is reclassified to `faded_zebra_crossing`
+      when either:
+        (a) an overlapping `faded_zebra_crossing` candidate (IoU >= 0.30, conf >= 0.35)
+            is predicted on the same crosswalk, or
+        (b) the paint luminance inside the box is visibly faded
+            (95th-percentile gray < 160 and bright-white pixel ratio > 185 is < 1%).
+    """
+
+    def __init__(
+        self,
+        model_path: Union[str, Path],
+        model_name: str = "zebra-crossing-yolo",
+        model_version: str = "0.1.0",
+        config: Optional[DetectorConfig] = None,
+        standalone_faded_conf: float = 0.62,
+        overlap_faded_conf: float = 0.35,
+        faded_p95_max: float = 160.0,
+        faded_bright_ratio_max: float = 0.01,
+    ) -> None:
+        super().__init__(
+            model_path=model_path,
+            model_name=model_name,
+            model_version=model_version,
+            config=config,
+        )
+        self.standalone_faded_conf = standalone_faded_conf
+        self.overlap_faded_conf = overlap_faded_conf
+        self.faded_p95_max = faded_p95_max
+        self.faded_bright_ratio_max = faded_bright_ratio_max
+
+    def _is_visually_faded(self, image: np.ndarray, bbox: BBox) -> bool:
+        h, w = image.shape[:2]
+        if bbox.x2 <= 1.0001 and bbox.y2 <= 1.0001:
+            x1, y1 = int(bbox.x1 * w), int(bbox.y1 * h)
+            x2, y2 = int(bbox.x2 * w), int(bbox.y2 * h)
+        else:
+            x1, y1, x2, y2 = int(bbox.x1), int(bbox.y1), int(bbox.x2), int(bbox.y2)
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(w, x2), min(h, y2)
+        if x2 <= x1 or y2 <= y1:
+            return False
+        crop = image[y1:y2, x1:x2]
+        if crop.size == 0:
+            return False
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        p95 = float(np.percentile(gray, 95))
+        bright_ratio = float(np.mean(gray > 185))
+        return p95 < self.faded_p95_max and bright_ratio < self.faded_bright_ratio_max
+
+    def _predict_raw(
+        self,
+        image: np.ndarray,
+        camera_id: str,
+        timestamp: datetime,
+    ) -> List[Detection]:
+        raw = super()._predict_raw(image=image, camera_id=camera_id, timestamp=timestamp)
+        if not raw:
+            return raw
+
+        clear_dets = [d for d in raw if d.class_name == "clear_zebra_crossing"]
+        faded_dets = [d for d in raw if d.class_name == "faded_zebra_crossing"]
+        other_dets = [
+            d for d in raw
+            if d.class_name not in ("clear_zebra_crossing", "faded_zebra_crossing")
+        ]
+
+        used_faded: set[int] = set()
+        resolved: List[Detection] = list(other_dets)
+
+        for cdet in clear_dets:
+            best_f_idx = -1
+            best_f_conf = 0.0
+            for idx, fdet in enumerate(faded_dets):
+                if fdet.confidence < self.overlap_faded_conf:
+                    continue
+                if cdet.bounding_box.iou(fdet.bounding_box) >= 0.30 and fdet.confidence > best_f_conf:
+                    best_f_conf = fdet.confidence
+                    best_f_idx = idx
+
+            if best_f_idx >= 0:
+                used_faded.add(best_f_idx)
+                resolved.append(
+                    _dc_replace(
+                        cdet,
+                        class_id=1,
+                        class_name="faded_zebra_crossing",
+                        confidence=max(cdet.confidence, best_f_conf),
+                    )
+                )
+            elif self._is_visually_faded(image, cdet.bounding_box):
+                resolved.append(
+                    _dc_replace(
+                        cdet,
+                        class_id=1,
+                        class_name="faded_zebra_crossing",
+                    )
+                )
+            else:
+                resolved.append(cdet)
+
+        for idx, fdet in enumerate(faded_dets):
+            if idx in used_faded:
+                continue
+            if fdet.confidence >= self.standalone_faded_conf:
+                resolved.append(fdet)
+
+        return resolved
+
 _parallel_mod = _load_hyphenated_module(
     "margdarshak_parallel_runner",
     _EDGE_AI_ROOT / "experiments" / "parallel-inference" / "parallel_runner.py",
@@ -497,6 +613,7 @@ class DetectorModuleConfig:
     device: str = "auto"
     road_roi_top_ratio: Optional[float] = None
     class_map: Optional[Dict[int, str]] = None
+    class_conf_thresholds: Optional[Dict[str, float]] = None
     # Optional list-style configuration fields (full-stack pipeline compatibility)
     module: Optional[str] = None
     model_name: Optional[str] = None
@@ -656,6 +773,7 @@ class PipelineConfig:
     outbox: OutboxConfig = field(default_factory=OutboxConfig)
     sync: SyncConfig = field(default_factory=lambda: SyncConfig(enabled=False))
     monitoring: MonitoringConfig = field(default_factory=MonitoringConfig)
+    min_count_confidence: float = 0.0
     admin: AdminConfig = field(default_factory=AdminConfig)
     tracker_config: TrackerConfig = field(default_factory=TrackerConfig)
     max_cycles: Optional[int] = None
@@ -1172,6 +1290,7 @@ class EdgePipeline:
             conf_threshold=mod_cfg.conf_threshold,
             iou_threshold=mod_cfg.iou_threshold,
             imgsz=mod_cfg.imgsz,
+            class_conf_thresholds=mod_cfg.class_conf_thresholds,
             device=resolved_device,
         )
 
@@ -1246,7 +1365,7 @@ class EdgePipeline:
                 road_roi_top_ratio=mod_cfg.road_roi_top_ratio,
             )
         if module_name == "zebra_crossing":
-            return YOLODetector(
+            return ZebraCrossingDetector(
                 model_path=mod_cfg.model_path,
                 model_name=mod_cfg.model_name or "zebra-crossing-yolo",
                 model_version=mod_cfg.model_version,
@@ -1633,26 +1752,39 @@ class EdgePipeline:
                 "footpath",
             ) else 2
             cv2.rectangle(canvas, (x1, y1), (x2, y2), frame_color, box_thickness)
-            label = f"{det.class_name} {det.confidence:.2f}"
+            label = f"{det.class_name} {det.confidence * 100:.1f}% ({det.confidence:.2f})"
             if det.track_id:
                 label += f" [{det.track_id}]"
-            label_y = max(22, y1 - 6)
-            pill_w = min(fw - max(4, x1), max(90, len(label) * 7 + 12))
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            font_scale = 0.56
+            font_thickness = 2
+            get_text_size = getattr(cv2, "getTextSize", None)
+            if callable(get_text_size):
+                (text_w, text_h), baseline = get_text_size(
+                    label, font, font_scale, font_thickness
+                )
+            else:
+                text_w, text_h, baseline = len(label) * 10, 16, 4
+            pill_w = text_w + 12
+            pill_h = text_h + baseline + 8
+            pill_x1 = max(2, min(x1, max(2, fw - pill_w - 2)))
+            pill_y2 = max(pill_h + 2, y1)
+            pill_y1 = max(2, pill_y2 - pill_h)
             cv2.rectangle(
                 canvas,
-                (max(2, x1), max(2, label_y - 16)),
-                (max(2, x1) + pill_w, label_y + 4),
+                (pill_x1, pill_y1),
+                (min(fw - 2, pill_x1 + pill_w), min(fh - 2, pill_y2)),
                 pill_bg,
                 -1,
             )
             cv2.putText(
                 canvas,
                 label,
-                (max(6, x1 + 4), label_y),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.48,
+                (pill_x1 + 6, pill_y2 - baseline - 4),
+                font,
+                font_scale,
                 (255, 255, 255),
-                1,
+                font_thickness,
             )
 
         gps_str = (
@@ -1772,17 +1904,24 @@ class EdgePipeline:
                         exc,
                     )
 
-        self.stats.detections_count += len(frame_detections)
         tracked_detections = self._tracker.update(frame.camera_id, frame_detections)
         self._latest_detections[frame.camera_id] = list(tracked_detections)
 
-        if self._monitor is not None and frame_detections:
-            self._monitor.record_detections([d.class_name for d in frame_detections])
+        min_count_conf = self.config.min_count_confidence
+        counted_detections = (
+            [d for d in tracked_detections if d.confidence > min_count_conf]
+            if min_count_conf > 0.0
+            else list(tracked_detections)
+        )
+        self.stats.detections_count += len(counted_detections)
+
+        if self._monitor is not None and counted_detections:
+            self._monitor.record_detections([d.class_name for d in counted_detections])
 
         try:
             if isinstance(self._rule_engine, EventRuleEngine):
                 emitted_events = self._rule_engine.evaluate(
-                    tracked_detections,
+                    counted_detections,
                     location=location,
                     frame_width=float(frame.width),
                     frame_height=float(frame.height),
@@ -1791,7 +1930,7 @@ class EdgePipeline:
                 )
             else:
                 emitted_events = self._rule_engine.evaluate(
-                    tracked_detections,
+                    counted_detections,
                     location=location,
                     frame_width=float(frame.width),
                     frame_height=float(frame.height),
@@ -2503,21 +2642,24 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
             "model_name": "pothole-yolo",
             "imgsz": 960,
             "class_map": {0: "pothole"},
+            "conf_threshold": args.conf_threshold if args.conf_threshold is not None else 0.45,
         }
     road_cfg = DetectorModuleConfig(
         enabled=road_model_path is not None,
         model_path=road_model_path,
         backend=_resolve_cli_backend(road_model_path, backend_req),
-        conf_threshold=rd_conf,
+        conf_threshold=pothole_overrides.pop("conf_threshold", rd_conf),
         device=args.device,
         **pothole_overrides,
     )
     infra_model = getattr(args, "infra_model", None)
+    infra_is_signboard = infra_model is not None and "signboard" in str(infra_model).lower()
     infra_cfg = DetectorModuleConfig(
         enabled=infra_model is not None,
         model_path=infra_model,
         backend=_resolve_cli_backend(infra_model, backend_req),
-        conf_threshold=args.conf_threshold if args.conf_threshold is not None else 0.70,
+        conf_threshold=args.conf_threshold if args.conf_threshold is not None else 0.20,
+        imgsz=800 if infra_is_signboard else 640,
         device=args.device,
     )
     wl_model = getattr(args, "waterlogging_model", None)
@@ -2622,6 +2764,18 @@ def build_pipeline_config_from_args(args: argparse.Namespace) -> PipelineConfig:
         gps=gps_cfg,
         outbox=outbox_cfg,
         sync=sync_cfg,
+        min_count_confidence=(
+            0.0 if args.conf_threshold is not None else 0.65
+        ),
+        tracker_config=(
+            TrackerConfig(
+                track_high_thresh=0.25,
+                track_low_thresh=0.10,
+                new_track_thresh=0.20,
+            )
+            if any(x is not None for x in (pothole_model, infra_model, zebra_model, footpath_model))
+            else None
+        ),
         monitoring=monitoring_cfg,
         admin=admin_cfg,
         max_cycles=args.max_cycles,

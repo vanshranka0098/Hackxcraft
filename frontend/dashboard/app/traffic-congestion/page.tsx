@@ -1,5 +1,5 @@
-import { TrafficCongestionPage } from '@/components/traffic-congestion/traffic-congestion-page'
+import { redirect } from 'next/navigation'
 
-export default function Page() {
-  return <TrafficCongestionPage />
+export default function TrafficCongestionRedirectPage() {
+  redirect('/')
 }

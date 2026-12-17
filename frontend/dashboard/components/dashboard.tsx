@@ -5,25 +5,18 @@ import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'motion/react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
-import {
-  DynamicCongestionLineChart,
-  DynamicDefectsBarChart,
-} from '@/components/charts/DynamicCharts'
+import { DynamicDefectsBarChart } from '@/components/charts/DynamicCharts'
 import { ProjectCityMap, type MapVariant } from '@/components/maps'
 import { Button } from '@/components/ui/button'
 import { useScrollSequence } from '@/components/ui/scroll-sequence'
 import {
   fetchDashboardAnalytics,
   fetchDashboardOverview,
-  fetchTrafficOverview,
-  type CongestionPoint,
   type DashboardOverview,
   type DefectBarItem,
-  type TrafficOverview,
 } from '@/lib/api'
 import {
   AlertTriangle,
-  CarFront,
   Check,
   ClipboardList,
   Clock,
@@ -33,8 +26,6 @@ import {
   Settings2,
   ShieldAlert,
   TrafficCone,
-  Waves,
-  Zap,
 } from 'lucide-react'
 
 const metrics = [
@@ -83,11 +74,8 @@ export function Dashboard() {
 
   const [city, setCity] = useState('Gandhinagar')
   const [defectPeriod, setDefectPeriod] = useState('Last 24 Hours')
-  const [congestionPeriod, setCongestionPeriod] = useState('Today')
   const [defectBars, setDefectBars] = useState<DefectBarItem[]>([])
-  const [congestionPoints, setCongestionPoints] = useState<CongestionPoint[]>([])
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
-  const [trafficOverview, setTrafficOverview] = useState<TrafficOverview | null>(null)
   const [chartsLoading, setChartsLoading] = useState(true)
 
   useEffect(() => {
@@ -95,16 +83,13 @@ export function Dashboard() {
     async function loadAnalytics() {
       setChartsLoading(true)
       try {
-        const [analyticsRes, overviewRes, trafficRes] = await Promise.all([
-          fetchDashboardAnalytics({ city, defectPeriod, congestionPeriod }),
+        const [analyticsRes, overviewRes] = await Promise.all([
+          fetchDashboardAnalytics({ city, defectPeriod, congestionPeriod: 'Today' }),
           fetchDashboardOverview(),
-          fetchTrafficOverview(),
         ])
         if (!active) return
         setDefectBars(analyticsRes.defects)
-        setCongestionPoints(analyticsRes.congestion)
         setOverview(overviewRes)
-        setTrafficOverview(trafficRes)
       } finally {
         if (active) setChartsLoading(false)
       }
@@ -115,7 +100,7 @@ export function Dashboard() {
       active = false
       clearInterval(timer)
     }
-  }, [city, defectPeriod, congestionPeriod])
+  }, [city, defectPeriod])
 
   const liveMetrics = useMemo(() => {
     if (!overview) return metrics
@@ -131,22 +116,6 @@ export function Dashboard() {
     ]
   }, [overview])
 
-  const congestionStats = useMemo(() => {
-    if (congestionPoints.length === 0) {
-      return {
-        peak: { percent: 0, time: '00:00' },
-        lowest: { percent: 0, time: '00:00' },
-        avg: 0,
-      }
-    }
-    const peak = congestionPoints.reduce((a, b) => (b.percent > a.percent ? b : a))
-    const lowest = congestionPoints.reduce((a, b) => (b.percent < a.percent ? b : a))
-    const avg = Math.round(
-      congestionPoints.reduce((s, p) => s + p.percent, 0) / congestionPoints.length
-    )
-    return { peak, lowest, avg }
-  }, [congestionPoints])
-
   const defectStatMap = useMemo(
     () => Object.fromEntries(defectBars.map((b) => [b.label, b.value])),
     [defectBars]
@@ -156,15 +125,10 @@ export function Dashboard() {
 
   function handleTopbarRangeChange(range: string) {
     setTopbarRange(range)
-    if (range === 'Last 7 Days') {
+    if (range === 'Last 7 Days' || range === 'Last 30 Days') {
       setDefectPeriod('Last 7 Days')
-      setCongestionPeriod('This week')
-    } else if (range === 'Last 30 Days') {
-      setDefectPeriod('Last 7 Days')
-      setCongestionPeriod('This week')
     } else {
       setDefectPeriod('Last 24 Hours')
-      setCongestionPeriod('Today')
     }
   }
 
@@ -224,21 +188,6 @@ export function Dashboard() {
                     </div>
                   </div>
                 </section>
-                <section className="insight-card insight-traffic">
-                  <span className="insight-icon"><CarFront aria-hidden="true" /></span>
-                  <div>
-                    <h3>Traffic</h3>
-                    <p>
-                      {trafficOverview
-                        ? `${trafficOverview.totalVehiclesCounted.toLocaleString()} vehicles tracked · Avg ${trafficOverview.avgSpeedKmh} km/h (${trafficOverview.congestionEventsCount} alerts)`
-                        : 'Loading corridor traffic metrics...'}
-                    </p>
-                    <div className="insight-actions">
-                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/traffic-congestion')}>View Traffic</Button>
-                      <Button variant="outline" size="xs" type="button" onClick={() => router.push('/traffic-congestion')}>Analyze Route</Button>
-                    </div>
-                  </div>
-                </section>
                 <section className="insight-card insight-incident">
                   <span className="insight-icon"><ShieldAlert aria-hidden="true" /></span>
                   <div>
@@ -254,7 +203,7 @@ export function Dashboard() {
             </article>
           </section>
 
-          <section className="bottom-grid" data-scroll-stage>
+          <section className="bottom-grid" style={{ gridTemplateColumns: '1fr' }} data-scroll-stage>
             <article className="chart-panel panel">
               <header className="chart-heading">
                 <div>
@@ -269,30 +218,8 @@ export function Dashboard() {
               <DynamicDefectsBarChart bars={defectBars} loading={chartsLoading} />
               <div className="chart-stats">
                 <span><i className="stat-red"><TrafficCone aria-hidden="true" /></i><b>Potholes<strong>{defectStatMap['Potholes'] ?? 0}</strong></b></span>
-                <span><i className="stat-yellow"><Zap aria-hidden="true" /></i><b>Cracks<strong>{defectStatMap['Cracks'] ?? 0}</strong></b></span>
-                <span><i className="stat-blue"><Waves aria-hidden="true" /></i><b>Waterlogging<strong>{defectStatMap['Waterlogging'] ?? 0}</strong></b></span>
                 <span><i className="stat-amber"><TrafficCone aria-hidden="true" /></i><b>Missing Signboards<strong>{defectStatMap['Missing Signboards'] ?? 0}</strong></b></span>
                 <span><i className="stat-green"><Check aria-hidden="true" /></i><b>Others<strong>{defectStatMap['Others'] ?? 0}</strong></b></span>
-              </div>
-            </article>
-
-            <article className="chart-panel panel congestion-panel">
-              <header className="chart-heading">
-                <div>
-                  <h2><CarFront aria-hidden="true" />Congestion by Time of Day</h2>
-                  <p>Average congestion level (%) across {city}</p>
-                </div>
-                <select aria-label="Congestion chart period" value={congestionPeriod} onChange={(event) => setCongestionPeriod(event.target.value)}>
-                  <option>Today</option>
-                  <option>This week</option>
-                </select>
-              </header>
-              <DynamicCongestionLineChart points={congestionPoints} variant="dashboard" />
-              <div className="chart-stats congestion-stats">
-                <span><i className="stat-red"><CarFront aria-hidden="true" /></i><b>Peak Congestion<strong>{congestionStats.peak.percent}% <small>({congestionStats.peak.time})</small></strong></b></span>
-                <span><i className="stat-blue"><CarFront aria-hidden="true" /></i><b>Lowest Congestion<strong>{congestionStats.lowest.percent}% <small>({congestionStats.lowest.time})</small></strong></b></span>
-                <span><i className="stat-amber"><CarFront aria-hidden="true" /></i><b>Average Congestion<strong>{congestionStats.avg}% <small>(24h)</small></strong></b></span>
-                <span><i className="stat-green"><Check aria-hidden="true" /></i><b>Road Health<strong>{overview?.healthScore ?? '—'}/100 <small>({overview?.healthRating ?? '—'})</small></strong></b></span>
               </div>
             </article>
           </section>

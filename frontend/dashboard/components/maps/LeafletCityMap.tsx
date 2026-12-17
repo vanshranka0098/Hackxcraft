@@ -97,19 +97,24 @@ const LEGEND_ITEMS: Record<
 }
 
 const VARIANT_LEGEND_KEYS: Record<MapVariant, Array<keyof typeof LEGEND_ITEMS>> = {
-  operations: ['defect', 'water', 'infra', 'traffic', 'incident', 'bus'],
-  'road-conditions': ['defect', 'water', 'infra'],
-  'traffic-congestion': ['traffic', 'incident', 'bus'],
+  operations: ['defect', 'infra', 'incident', 'bus'],
+  'road-conditions': ['defect', 'infra'],
+  'traffic-congestion': ['incident', 'bus'],
 }
 
 const VARIANT_MODULES: Record<MapVariant, ModuleName[]> = {
-  operations: ['road_defect', 'traffic_safety', 'infrastructure', 'alpr'],
+  operations: ['road_defect', 'infrastructure', 'alpr'],
   'road-conditions': ['road_defect', 'infrastructure'],
-  'traffic-congestion': ['traffic_safety'],
+  'traffic-congestion': [],
 }
 
 function clusterEventsByZoom(events: EventEnvelope[], zoom: number) {
-  const geoEvents = events.filter((ev) => ev.location !== null)
+  const geoEvents = events.filter(
+    (ev) =>
+      ev.location !== null &&
+      ev.event_type !== 'road.waterlogging.detected' &&
+      !ev.event_type.startsWith('traffic.')
+  )
   if (zoom >= 15) {
     return geoEvents.map((ev) => ({
       lat: ev.location!.latitude,
